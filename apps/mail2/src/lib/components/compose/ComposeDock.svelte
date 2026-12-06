@@ -78,7 +78,7 @@
 				role="button"
 				tabindex="0"
 				aria-label="Minimized draft: {chipTitle(draft)}. Activate to reopen."
-				class="flex h-11 w-[220px] shrink-0 cursor-grab items-center gap-[9px] rounded-[10px] border border-[var(--z-line)] bg-[var(--z-surface)] pr-1.5 pl-[11px] shadow-[var(--z-shadow-menu)] select-none max-md:pr-0.5 transition-[transform,border-color,box-shadow] duration-[150ms] hover:border-[var(--z-faint)] max-md:w-auto max-md:min-w-[140px] max-md:flex-1 max-md:cursor-default {compose.trayDragId ===
+				class="flex h-11 w-[220px] shrink-0 cursor-grab items-center gap-[9px] rounded-[7px] border border-[var(--z-float-edge)] bg-[var(--z-surface)] pr-1.5 pl-[11px] shadow-[var(--z-shadow-menu)] select-none max-md:pr-0.5 transition-[transform,border-color,box-shadow] duration-[150ms] hover:border-[var(--z-faint)] max-md:w-auto max-md:min-w-[140px] max-md:flex-1 max-md:cursor-default {compose.trayDragId ===
 				draft.id
 					? '-translate-y-1 shadow-[var(--z-shadow-panel)]'
 					: ''}"

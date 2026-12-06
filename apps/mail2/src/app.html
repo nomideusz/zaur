@@ -25,8 +25,8 @@
 			its own tag wins (the first match does); the root layout then keeps
 			them all on the colour actually under the top edge.
 		-->
-		<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
-		<meta name="theme-color" content="#161d26" media="(prefers-color-scheme: dark)" />
+		<meta name="theme-color" content="#f4f6fa" media="(prefers-color-scheme: light)" />
+		<meta name="theme-color" content="#25282d" media="(prefers-color-scheme: dark)" />
 		<script nonce="%sveltekit.nonce%">
 			// The theme before first paint, so a dark preference does not flash light.
 			// Same key and shape as #lib/settings; "system" leaves the attribute off
@@ -36,7 +36,7 @@
 				var theme = JSON.parse(localStorage.getItem('mail2.prefs') || '{}').theme;
 				if (theme === 'light' || theme === 'dark') {
 					document.documentElement.dataset.theme = theme;
-					var bar = theme === 'dark' ? '#161d26' : '#ffffff';
+					var bar = theme === 'dark' ? '#25282d' : '#f4f6fa';
 					document.querySelectorAll('meta[name="theme-color"]').forEach(function (meta) {
 						meta.content = bar;
 					});

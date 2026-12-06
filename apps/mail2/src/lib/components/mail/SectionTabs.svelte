@@ -62,7 +62,7 @@
 	{/if}
 {/snippet}
 
-<nav class="z-group {className}" aria-label="Sections">
+<nav class="z-group z-group-bare {className}" aria-label="Sections">
 	{#each sections.filter((section) => offered(section.href, page.data.features)) as section (section.href)}
 		<a
 			href={section.href}

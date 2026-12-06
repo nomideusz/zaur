@@ -930,7 +930,7 @@
 		     day columns, so while the rail is open the sidebar steps out and the
 		     header's Calendars button stands in for it. -->
 		<aside
-			class="flex shrink-0 flex-col bg-[var(--z-surface)] {railOpen ? 'max-xl:hidden' : 'max-lg:hidden'}"
+			class="flex shrink-0 flex-col bg-[var(--z-canvas)] {railOpen ? 'max-xl:hidden' : 'max-lg:hidden'}"
 			style:width="{prefs.calendarSidebarWidth}px"
 			aria-label="Calendars"
 		>
@@ -1020,7 +1020,7 @@
 					height={gridHeight || 600}
 					borderRadius={0}
 					eventFill={0.2}
-					eventBar={3}
+					eventBar={0}
 					{readOnly}
 					{locale}
 					visibleHours={view === 'week' ? WEEK_HOURS : undefined}
@@ -1173,8 +1173,9 @@
 <style>
 	/*
 	 * The grid's look is the package's: each event a wash of its calendar's
-	 * colour with a rail on its leading edge (`eventFill`, `eventBar`), the
-	 * shell's tokens through `ZAUR_THEME`. What is left here is the phone.
+	 * colour (`eventFill`) with no rail on its edge (`eventBar` is 0: a stripe
+	 * down one side is decoration here), the shell's tokens through
+	 * `ZAUR_THEME`. What is left here is the phone.
 	 *
 	 * `:global` because the markup is not ours; the `.z-cal` in front both
 	 * fences it to this grid and outranks the package's own scoped rules.
@@ -1210,14 +1211,14 @@
 			}
 		}
 
-		/* All-day events are a wash with a rail, like the timed ones, not solid
-		   bars of saturated colour shouting over the hours under them. */
+		/* All-day events are a wash in a thin outline, not solid bars of
+		   saturated colour shouting over the hours under them. */
 		.wg-ad,
 		.tw-ad,
 		.mb-allday-chip {
 			background: color-mix(in srgb, var(--ev-color) 20%, var(--z-surface));
 			color: var(--z-ink);
-			box-shadow: inset 3px 0 0 var(--ev-color);
+			box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ev-color) 55%, var(--z-surface));
 		}
 		.wg-ad:hover,
 		.tw-ad:hover,

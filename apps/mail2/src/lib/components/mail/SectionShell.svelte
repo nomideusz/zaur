@@ -24,7 +24,7 @@
 		upright is the same story with the tabs in the header: the title gives way
 		first, and goes altogether once the bar is too short to keep it whole.
 	-->
-	<h1 class="min-w-0 shrink-[99] truncate text-[13px] font-semibold text-[var(--z-body)] {controls ? 'max-sm:sr-only @max-md:sr-only' : 'max-md:pl-1.5 max-md:text-[15px]'}">{title}</h1>
+	<h1 class="min-w-0 shrink-[99] truncate text-[15px] font-semibold text-[var(--z-ink)] {controls ? 'max-sm:sr-only @max-md:sr-only' : 'max-md:pl-1.5 max-md:text-[15px]'}">{title}</h1>
 
 	<div class="ml-auto flex min-w-0 items-center gap-2.5">
 		{@render controls?.()}

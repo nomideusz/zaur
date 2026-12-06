@@ -91,9 +91,8 @@ test('identity: the same person is the same tone, and teal is not one of them', 
 	);
 });
 
-test('attachments: a PDF is red, an image sky, an archive amber, the rest green', () => {
-	assert.equal(attachmentBadge('application/pdf').text, '#b91c1c');
-	assert.equal(attachmentBadge('image/png').text, '#0369a1');
-	assert.equal(attachmentBadge('application/zip').text, '#b45309');
-	assert.equal(attachmentBadge('text/plain').text, '#15803d');
+test('attachments: a file kind takes no colour (colour is state)', () => {
+	for (const type of ['application/pdf', 'image/png', 'application/zip', 'text/plain']) {
+		assert.deepEqual(attachmentBadge(type), { bg: 'transparent', border: 'var(--z-line)', text: 'var(--z-strong)' });
+	}
 });

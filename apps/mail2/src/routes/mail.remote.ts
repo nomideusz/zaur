@@ -20,7 +20,7 @@ import type { MailboxDTO, SharedMailboxDTO, ThreadListDTO, ThreadMessageDTO } fr
 import { connect, connectMail, refuse, requireAccount, requireAccountKey } from '#lib/server/account';
 import { pickPrincipal } from '#lib/share';
 import { aiSettings, categorizeInBackground } from '#lib/server/categorize';
-import { LABEL_FILTERS, filterKeyword, type ListFilter } from '#lib/mail/labels';
+import { LIST_FILTERS, filterKeyword, type FilterCounts, type ListFilter } from '#lib/mail/labels';
 import { stillIn, treeOrder } from '#lib/mail/folders';
 import { WEBMAIL_SETTINGS_SUBJECT } from '#lib/server/webmail-import';
 
@@ -197,6 +197,7 @@ export const threads = query(
 		const { emails, hasMore } = await listPages(limit, (limit, position) =>
 			client.queryEmails(mailboxId, limit, position, {
 				unseenOnly: filter === 'unseen',
+				hasAttachment: filter === 'attachment',
 				keyword: filterKeyword(filter)
 			})
 		);
@@ -213,19 +214,25 @@ export const threads = query(
 );
 
 /**
- * Unseen mail under each label in one folder — the sidebar's counts, the same
- * number a folder row shows, in one round trip of `Email/query` totals.
+ * How many messages of one folder each filter would show: `Email/query`
+ * totals in one round trip, nothing fetched. The menu at the head of the list
+ * shows them, and offers a category only while its total is above zero.
  */
-export const labelCounts = query(
+export const filterCounts = query(
 	schema<{ mailboxId: string; account?: string | null }>(),
-	async ({ mailboxId, account }): Promise<Record<string, number>> => {
+	async ({ mailboxId, account }): Promise<FilterCounts> => {
 		const client = await connectMail(account);
 		const response = await client.request(
-			LABEL_FILTERS.map((filter, index) => [
+			LIST_FILTERS.map((filter, index) => [
 				'Email/query',
 				{
 					accountId: client.getAccountId(),
-					filter: { inMailbox: mailboxId, notKeyword: '$seen', hasKeyword: filterKeyword(filter) },
+					filter: {
+						inMailbox: mailboxId,
+						...(filter === 'unseen' ? { notKeyword: '$seen' } : {}),
+						...(filter === 'attachment' ? { hasAttachment: true } : {}),
+						...(filterKeyword(filter) ? { hasKeyword: filterKeyword(filter) } : {})
+					},
 					limit: 1,
 					calculateTotal: true
 				},
@@ -233,10 +240,7 @@ export const labelCounts = query(
 			])
 		);
 		return Object.fromEntries(
-			LABEL_FILTERS.map((filter, index) => [
-				filter,
-				Number(response.methodResponses?.[index]?.[1]?.total) || 0
-			])
+			LIST_FILTERS.map((filter, index) => [filter, Number(response.methodResponses?.[index]?.[1]?.total) || 0])
 		);
 	}
 );

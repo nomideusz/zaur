@@ -2,12 +2,14 @@
 	import KeysSheet from '../ui/KeysSheet.svelte';
 
 	interface Props {
+		/** Only the sheet of keys behind `?`: no line along the foot of the screen. */
+		bare?: boolean;
 		mailboxName: string | null;
 		unseen: number;
 		quota: { used: number; limit: number } | null | undefined;
 	}
 
-	let { mailboxName, unseen, quota }: Props = $props();
+	let { mailboxName, unseen, quota, bare = false }: Props = $props();
 
 	const gb = (bytes: number) => (bytes / 1024 ** 3).toFixed(1);
 	const storageLabel = $derived(
@@ -55,6 +57,7 @@
 	count and 36px of hints is not what a small screen should spend; the hints
 	alone step out wherever the pointer is a finger, which has no keys to press.
 -->
+{#if !bare}
 <footer
 	class="flex h-9 shrink-0 items-center justify-between gap-4 border-t border-[var(--z-line)] bg-[var(--z-surface)] px-4 text-[12px] text-[var(--z-soft)] select-none max-md:hidden"
 >
@@ -106,5 +109,6 @@
 		</div>
 	{/if}
 </footer>
+{/if}
 
 <KeysSheet bind:this={sheet} keys={KEYS} />

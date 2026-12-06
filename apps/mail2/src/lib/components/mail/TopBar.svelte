@@ -2,7 +2,7 @@
 	import { Menu } from '@ark-ui/svelte/menu';
 	import { Portal } from '@ark-ui/svelte/portal';
 	import type { MailboxDTO } from '#lib/mail/types';
-	import { COUNT_BADGE, channelStyle, mailboxChannel } from '#lib/mail/colors';
+	import { channelStyle, mailboxChannel } from '#lib/mail/colors';
 	import { getShell, useShellBar } from '#lib/shell.svelte.ts';
 	import ActionIcon from './ActionIcon.svelte';
 
@@ -88,11 +88,11 @@
 
 {#snippet bar()}
 	<!-- Left: the sidebar toggle, the folder switcher -->
-	<div class="flex min-w-0 shrink-0 items-center gap-3 max-md:gap-2">
+	<div class="flex min-w-0 shrink-0 items-center gap-3 max-lg:gap-1">
 		{#if onToggleSidebar}
 			<button
 				type="button"
-				class="btn-tactile !size-8 !p-0"
+				class="z-icon-btn !size-8"
 				onclick={onToggleSidebar}
 				title={sidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'}
 				aria-label={sidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'}
@@ -115,14 +115,14 @@
 		     label some of its own, or the Offline glyph cut the field's edge. -->
 		{#if !sidebarOpen}
 			<div
-				class="flex min-w-0 shrink-0 items-center rounded-[8px] border border-[var(--z-line)] bg-[var(--z-surface)] shadow-[0_1px_2px_rgba(15,23,42,0.05)] {phoneSearchOpen
+				class="flex min-w-0 shrink-0 items-center {phoneSearchOpen
 					? 'max-md:hidden'
 					: ''}"
 			>
 				{#if onPrevMailbox}
 					<button
 						type="button"
-						class="flex h-[30px] w-7 pointer-coarse:h-10 pointer-coarse:w-10 items-center justify-center rounded-l-[7px] border-r border-[var(--z-line)] text-[var(--z-strong)] transition-colors hover:bg-[var(--z-hover)] max-lg:hidden"
+						class="flex h-[30px] w-7 pointer-coarse:h-10 pointer-coarse:w-10 items-center justify-center rounded-[5px] text-[var(--z-strong)] transition-colors hover:bg-[var(--z-hover)] max-lg:hidden"
 						onclick={onPrevMailbox}
 						title="Previous mailbox"
 						aria-label="Previous mailbox"
@@ -136,26 +136,11 @@
 				{#if mailboxes}
 					<Menu.Root positioning={{ placement: 'bottom-start', gutter: 8, overflowPadding: 12 }} lazyMount unmountOnExit>
 						<Menu.Trigger
-							class="flex h-[30px] w-[184px] pointer-coarse:h-10 items-center justify-center gap-[7px] bg-[var(--z-sunken)] px-2.5 text-[13px] font-semibold text-[var(--z-ink)] transition-colors hover:bg-[var(--z-sunken)] max-lg:w-[140px] max-lg:rounded-[7px] max-md:w-auto max-md:max-w-[46vw] max-md:bg-[var(--z-surface)]"
+							class="flex h-[30px] w-[184px] pointer-coarse:h-10 items-center justify-center gap-[7px] rounded-[5px] px-2.5 text-[14px] font-semibold text-[var(--z-ink)] transition-colors hover:bg-[color-mix(in_oklab,var(--z-ink)_5%,transparent)] max-lg:w-auto max-lg:max-w-[220px] max-lg:justify-start max-lg:px-1.5 max-md:max-w-[46vw]"
 						>
-							{#if activeMailbox}
-								{@const channel = mailboxChannel(activeMailbox.kind)}
-								<!-- The folder's channel swatch: the collapsed stand-in for its row in the list. -->
-								<span
-									class="inline-block size-2.5 shrink-0 rounded-[3px] border"
-									style:background-color={channel.fill}
-									style:border-color={channel.stroke}
-									aria-hidden="true"
-								></span>
-							{/if}
 							<span class="min-w-0 truncate">{activeMailbox?.name ?? 'Folder'}</span>
 							{#if activeMailbox && activeMailbox.unread > 0}
-								<span
-									class="z-count [--z-count-h:17px] !px-1 !text-[10px]"
-									style:--z-stroke={COUNT_BADGE.border}
-									style:--z-ink-on={COUNT_BADGE.text}
-									style:background-color={COUNT_BADGE.bg}
-								>
+								<span class="z-mono text-[12.5px] font-medium text-[var(--z-muted)]">
 									{activeMailbox.unread}
 								</span>
 							{/if}
@@ -195,7 +180,7 @@
 				{#if onNextMailbox}
 					<button
 						type="button"
-						class="flex h-[30px] w-7 pointer-coarse:h-10 pointer-coarse:w-10 items-center justify-center rounded-r-[7px] border-l border-[var(--z-line)] text-[var(--z-strong)] transition-colors hover:bg-[var(--z-hover)] max-lg:hidden"
+						class="flex h-[30px] w-7 pointer-coarse:h-10 pointer-coarse:w-10 items-center justify-center rounded-[5px] text-[var(--z-strong)] transition-colors hover:bg-[var(--z-hover)] max-lg:hidden"
 						onclick={onNextMailbox}
 						title="Next mailbox"
 						aria-label="Next mailbox"

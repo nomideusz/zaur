@@ -609,7 +609,9 @@ type RenderedBody = { html: string; blockedExternal: boolean; isHtml: boolean; l
 
 /** Plain text's links are made by the linkifier; they follow the same rule as HTML mail's. */
 function plainTextHtml(text: string): string {
-	const html = plainTextToSafeHtml(text);
+	// A blank line is the gap between two paragraphs: one line break and a
+	// part-line of space (`.z-email-gap`, frame.ts), not a whole empty line.
+	const html = plainTextToSafeHtml(text).replace(/(?:<br>){2,}/g, '<br><span class="z-email-gap"></span>');
 	if (!browser || !html.includes('<a ')) return html;
 	const container = parseInert(html);
 	hardenLinks(container);

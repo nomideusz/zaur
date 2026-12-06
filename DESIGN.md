@@ -1,314 +1,484 @@
 ---
 name: Zaur suite
-description: The shared design system of Zaur Mail, Register and Zaur Music, shipped as @zaur/ui.
+description: Graphite Seam, the shared design system of Zaur Mail, Register and Zaur Music, shipped as @zaur/ui.
 colors:
-  ground: "#eef1f5"
-  canvas: "#f6f7f9"
-  surface: "#ffffff"
-  sunken: "#f1f5f9"
-  hover: "#f8fafc"
-  ink: "#0b1220"
-  body: "#1e293b"
-  strong: "#334155"
-  muted: "#475569"
-  soft: "#64748b"
-  faint: "#94a3b8"
-  hairline: "#e2e8f0"
-  line: "#cbd5e1"
-  accent: "#2563eb"
-  accent-edge: "#1d4ed8"
-  accent-soft: "#dbeafe"
-  accent-ink: "#1e40af"
-  link: "#2563eb"
-  danger: "#b91c1c"
-  correspondence-fill: "#dbeafe"
-  correspondence-stroke: "#3b82f6"
-  correspondence-ink: "#1e40af"
-  confirmed-fill: "#dcfce7"
-  confirmed-stroke: "#16a34a"
+  ground: "#dfe3ea"
+  canvas: "#e8ebf1"
+  surface: "#f4f6fa"
+  sunken: "#dadee6"
+  selected: "#cdd2da"
+  hover: "#eef0f5"
+  ink: "#0e0f11"
+  body: "#1b1c20"
+  strong: "#2c2e34"
+  muted: "#474a52"
+  soft: "#5a5d66"
+  faint: "#9a9fa9"
+  hairline: "#c3c7d0"
+  line: "#adb2bb"
+  float-edge: "#5a5d66"
+  scrim: "rgba(14, 15, 17, 0.32)"
+  accent: "#313235"
+  accent-fg: "#ffffff"
+  accent-edge: "#17181b"
+  accent-tint: "#dfe3ea"
+  link: "#0e0f11"
+  link-hover: "#474a52"
+  danger: "#b3261e"
+  correspondence-stroke: "#313235"
+  correspondence-ink: "#0e0f11"
+  confirmed-stroke: "#1f9d55"
   confirmed-ink: "#14532d"
-  needs-fill: "#fde68a"
-  needs-stroke: "#d97706"
-  needs-ink: "#78350f"
-  flagged-fill: "#fbcfe8"
+  confirmed-fill: "color-mix(in oklab, #1f9d55 14%, #f4f6fa)"
+  needs-stroke: "#c96a00"
+  needs-ink: "#7a3f00"
+  needs-fill: "color-mix(in oklab, #c96a00 16%, #f4f6fa)"
   flagged-stroke: "#db2777"
-  flagged-ink: "#831843"
-  digest-fill: "#ddd6fe"
+  flagged-ink: "#8f1650"
+  flagged-fill: "color-mix(in oklab, #db2777 14%, #f4f6fa)"
   digest-stroke: "#7c3aed"
-  digest-ink: "#4c1d95"
-  discard-fill: "#fee2e2"
-  discard-stroke: "#ef4444"
-  discard-line: "#fca5a5"
-  discard-ink: "#b91c1c"
+  digest-ink: "#4a1f9e"
+  digest-fill: "color-mix(in oklab, #7c3aed 14%, #f4f6fa)"
+  discard-stroke: "#d6392f"
+  discard-ink: "#a3241c"
+  discard-fill: "color-mix(in oklab, #d6392f 12%, #f4f6fa)"
+  discard-hover: "color-mix(in oklab, #d6392f 7%, #f4f6fa)"
+  dark-ground: "#121316"
+  dark-canvas: "#1b1d21"
+  dark-surface: "#25282d"
+  dark-sunken: "#17191c"
+  dark-selected: "#31353b"
+  dark-hover: "#2b2e34"
+  dark-ink: "#e8eaed"
+  dark-body: "#d3d6db"
+  dark-strong: "#bfc3ca"
+  dark-muted: "#a6abb3"
+  dark-soft: "#9197a0"
+  dark-faint: "#5d626c"
+  dark-hairline: "#32363c"
+  dark-line: "#4a4f58"
+  dark-float-edge: "#7b818b"
+  dark-accent: "#e8eaed"
+  dark-accent-fg: "#1b1d21"
+  dark-accent-edge: "#ffffff"
+  dark-danger: "#ee8088"
+  dark-confirmed-stroke: "#7fd4a0"
+  dark-needs-stroke: "#f0a53a"
+  dark-flagged-stroke: "#f472b6"
+  dark-digest-stroke: "#a78bfa"
+  dark-discard-stroke: "#e06c75"
 typography:
   headline:
-    fontFamily: "Seravek, 'Gill Sans Nova', Ubuntu, Calibri, 'DejaVu Sans', source-sans-pro, sans-serif"
-    fontSize: "22px"
+    fontFamily: "'Source Sans 3', 'Source Sans Pro', Seravek, 'Gill Sans Nova', Ubuntu, Calibri, 'DejaVu Sans', sans-serif"
+    fontSize: "26px"
     fontWeight: 700
-    lineHeight: 1.15
-    letterSpacing: "-0.025em"
+    lineHeight: 1.2
+    letterSpacing: "-0.005em"
   title:
-    fontFamily: "Seravek, 'Gill Sans Nova', Ubuntu, Calibri, 'DejaVu Sans', source-sans-pro, sans-serif"
-    fontSize: "15px"
-    fontWeight: 600
-    lineHeight: 1.35
+    fontFamily: "'Source Sans 3', 'Source Sans Pro', Seravek, 'Gill Sans Nova', Ubuntu, Calibri, 'DejaVu Sans', sans-serif"
+    fontSize: "20px"
+    fontWeight: 700
+    lineHeight: "28px"
+  reading:
+    fontFamily: "'Source Sans 3', 'Source Sans Pro', Seravek, 'Gill Sans Nova', Ubuntu, Calibri, 'DejaVu Sans', sans-serif"
+    fontSize: "17px"
+    fontWeight: 400
+    lineHeight: "25px"
   body:
-    fontFamily: "Seravek, 'Gill Sans Nova', Ubuntu, Calibri, 'DejaVu Sans', source-sans-pro, sans-serif"
+    fontFamily: "'Source Sans 3', 'Source Sans Pro', Seravek, 'Gill Sans Nova', Ubuntu, Calibri, 'DejaVu Sans', sans-serif"
+    fontSize: "14px"
+    fontWeight: 400
+    lineHeight: 1.5
+    letterSpacing: "-0.01em"
+  control:
+    fontFamily: "'Source Sans 3', 'Source Sans Pro', Seravek, 'Gill Sans Nova', Ubuntu, Calibri, 'DejaVu Sans', sans-serif"
     fontSize: "13px"
     fontWeight: 500
-    lineHeight: 1.5
+    lineHeight: 1
+  row:
+    fontFamily: "'Source Sans 3', 'Source Sans Pro', Seravek, 'Gill Sans Nova', Ubuntu, Calibri, 'DejaVu Sans', sans-serif"
+    fontSize: "12px"
+    fontWeight: 400
   caption:
-    fontFamily: "Seravek, 'Gill Sans Nova', Ubuntu, Calibri, 'DejaVu Sans', source-sans-pro, sans-serif"
+    fontFamily: "'Source Sans 3', 'Source Sans Pro', Seravek, 'Gill Sans Nova', Ubuntu, Calibri, 'DejaVu Sans', sans-serif"
     fontSize: "12.5px"
     fontWeight: 400
     lineHeight: 1.4
+  figure:
+    fontFamily: "'Ioskeley Mono', ui-monospace, 'Cascadia Code', 'Source Code Pro', Menlo, Consolas, 'DejaVu Sans Mono', monospace"
+    fontSize: "12px"
+    fontWeight: 400
+    letterSpacing: "0em"
+    fontFeature: "'tnum'"
   label:
-    fontFamily: "'Ioskeley Mono', ui-monospace, Menlo, Consolas, monospace"
+    fontFamily: "'Ioskeley Mono', ui-monospace, 'Cascadia Code', 'Source Code Pro', Menlo, Consolas, 'DejaVu Sans Mono', monospace"
     fontSize: "11px"
     fontWeight: 600
     letterSpacing: "0.03em"
-  meta:
-    fontFamily: "'Ioskeley Mono', ui-monospace, Menlo, Consolas, monospace"
-    fontSize: "10.5px"
-    fontWeight: 400
 rounded:
-  chip: "5px"
-  control: "8px"
-  row: "10px"
-  pop: "12px"
-  panel: "14px"
+  chip: "3px"
+  menu-item: "4px"
+  control: "5px"
+  card: "5px"
+  pop: "7px"
+  panel: "0px"
   pill: "999px"
+spacing:
+  seam: "1px"
+  nav-gap: "3px"
+  control-gap: "6px"
+  list-inset: "14px"
+  card: "16px"
+  letter-inset: "25px"
 components:
-  button-tactile:
-    backgroundColor: "{colors.surface}"
-    textColor: "{colors.body}"
+  button-outline:
+    backgroundColor: "transparent"
+    textColor: "{colors.ink}"
+    typography: "{typography.control}"
     rounded: "{rounded.control}"
     padding: "0 11px"
     height: "30px"
-  button-tactile-hover:
-    backgroundColor: "{colors.hover}"
+  button-outline-disabled:
+    backgroundColor: "transparent"
+    textColor: "{colors.soft}"
   button-primary:
     backgroundColor: "{colors.accent}"
-    textColor: "{colors.surface}"
+    textColor: "{colors.accent-fg}"
     rounded: "{rounded.control}"
     padding: "0 11px"
     height: "30px"
   button-primary-hover:
     backgroundColor: "{colors.accent-edge}"
+  button-primary-disabled:
+    backgroundColor: "{colors.sunken}"
+    textColor: "{colors.faint}"
   button-danger:
-    backgroundColor: "{colors.surface}"
+    backgroundColor: "transparent"
     textColor: "{colors.danger}"
     rounded: "{rounded.control}"
+  button-danger-hover:
+    backgroundColor: "{colors.discard-hover}"
   button-destroy:
     backgroundColor: "{colors.discard-fill}"
     textColor: "{colors.discard-ink}"
     rounded: "{rounded.control}"
+  button-letter-action:
+    rounded: "{rounded.control}"
+    padding: "0 19px 0 15px"
+    height: "40px"
   field:
-    backgroundColor: "{colors.surface}"
+    backgroundColor: "transparent"
     textColor: "{colors.ink}"
+    typography: "{typography.control}"
     rounded: "{rounded.control}"
     padding: "0 10px"
     height: "34px"
+  search-field:
+    backgroundColor: "transparent"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.control}"
+    padding: "0 10px"
+    height: "32px"
   segment-active:
-    backgroundColor: "{colors.accent-soft}"
-    textColor: "{colors.correspondence-ink}"
-    rounded: "6px"
-    height: "26px"
-  chip:
-    backgroundColor: "{colors.surface}"
+    backgroundColor: "{colors.selected}"
+    textColor: "{colors.ink}"
     rounded: "{rounded.chip}"
-    padding: "1px 6px"
-    typography: "{typography.label}"
-  card:
+    padding: "0 11px"
+    height: "26px"
+  nav-row:
+    backgroundColor: "transparent"
+    textColor: "{colors.ink}"
+    typography: "{typography.body}"
+    rounded: "{rounded.control}"
+    padding: "0 8px 0 10px"
+    height: "29px"
+  nav-row-current:
+    backgroundColor: "{colors.selected}"
+    textColor: "{colors.ink}"
+  list-row:
+    backgroundColor: "{colors.canvas}"
+    textColor: "{colors.ink}"
+    typography: "{typography.row}"
+    rounded: "{rounded.panel}"
+    padding: "0 14px"
+    height: "35px"
+  list-row-open:
     backgroundColor: "{colors.surface}"
-    rounded: "{rounded.row}"
+  list-row-selected:
+    backgroundColor: "{colors.accent-tint}"
+  attachment:
+    backgroundColor: "transparent"
+    textColor: "{colors.ink}"
+    typography: "{typography.figure}"
+    rounded: "{rounded.control}"
+    padding: "4px 14px"
+    width: "248px"
   menu:
     backgroundColor: "{colors.surface}"
     rounded: "{rounded.pop}"
     padding: "6px"
+  menu-item-highlighted:
+    backgroundColor: "{colors.sunken}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.menu-item}"
+    padding: "7px 9px"
+  compose-window:
+    backgroundColor: "{colors.surface}"
+    rounded: "{rounded.pop}"
+  card:
+    backgroundColor: "{colors.surface}"
+    rounded: "{rounded.card}"
+  chip:
+    backgroundColor: "transparent"
+    typography: "{typography.label}"
+    rounded: "{rounded.chip}"
+    padding: "1px 6px"
+  keycap:
+    backgroundColor: "transparent"
+    textColor: "{colors.muted}"
+    rounded: "{rounded.chip}"
+    padding: "0 5px"
+    height: "19px"
+  avatar:
+    backgroundColor: "transparent"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.control}"
+    size: "30px"
 ---
 
 # Design System: Zaur suite
 
-The source of truth is `packages/ui/src/tokens.css` (tokens, both themes, fonts) and `packages/ui/src/base.css` (primitives).
+The source of truth is `packages/ui/src/tokens.css` (tokens, both themes, fonts) and `packages/ui/src/base.css` (primitives). `apps/mail2/tests/tokens.test.ts` pins the values that are contractual.
 - Mail and Music import `@zaur/ui/tokens.css` and `@zaur/ui/base.css` after `tailwindcss`.
 - Register imports them by path and commits the built `public/app.css`.
 - Every value below is read through a `--z-*` custom property, never hard-coded.
 
+**Scope of this record.** Graphite Seam was built and verified on Zaur Mail (light, dark, desktop, phone). Register only had its stylesheet rebuilt from the new tokens. Zaur Music inherits the tokens and was not opened. Rules below that name a Mail surface (the list row, the letter) are evidenced there; treat the other two apps as inheriting the tokens and primitives, not as verified.
+
 ## Overview
 
-**Creative North Star: "The Quiet Switchboard"**
+**Creative North Star: "The Graphite Seam"**
 
-Colour in this system routes meaning; it never decorates. Six channel hues say what kind of thing something is: a place your mail arrives, a thing confirmed, something that needs you, a flag, a digest, something gone. Everything else stays in a cool slate neutral ramp, so a hue on screen is always a signal.
+Mail is a seamed working surface. Three panels sit edge to edge, split by one-pixel seams. A conversation is one tight line. The open message is set as a letter, with no chrome around it.
 
-The chrome is quiet: white surfaces on a pale ground, hairline separators, sentence-case captions. The controls feel like hardware: white keys with a one-pixel shadow, a half-pixel press, and keycaps with a heavier bottom edge. Density is high and calm, because people use it all day, at a desk on the keyboard and one-handed on a phone.
+There is one step of elevation and it carries all the depth. The working ground holds the sidebar and the list. One step lighter is the reading panel, the open row, and anything that floats. One step darker says where you are. Nothing casts a shadow.
 
-The same switchboard runs every app in the suite. A new service joins it rather than bringing its own look.
+Ink and graphite do the work. A hue appears only as a small mark that says what something is: waiting on you, flagged, automated, gone. The words are in a humanist sans; the things that are counted or timed are in a mono. Light is the first theme. Dark is the graphite original, and it is a token swap, not a second design.
 
 **Key Characteristics:**
-- Six fixed channel hues, each a pastel fill, a matching stroke, a solid and a dark ink.
-- Identity (who) lives only on avatar tiles, from a separate, quieter tone ramp.
-- Tactile white controls; one filled blue control per surface.
-- Four structural shadow levels, and no more.
-- Light and dark from the same tokens: dark mode is a token swap, never a second design.
+- Panels meet square at one-pixel seams; no gaps, no cards around panels, no shadows.
+- One lighter step for what is open or floating, one darker step for where you are.
+- The accent is graphite. Accent, links, focus and selection carry no hue.
+- Six state channels, each used as a small mark, not a wash.
+- Source Sans 3 for words, Ioskeley Mono for times, counts, sizes and addresses.
+- One line per conversation, in fixed columns that never move.
+- A destructive control is dashed red and stands apart, with empty space around it.
 
 ## Colors
 
-The palette is a slate neutral ramp, with one blue accent for selection and six pastel channels for meaning.
+A cool graphite neutral ramp carries the interface; six hues exist only to mark state.
 
 ### Primary
-- **Switchboard Blue** (accent): filled controls (Send, Sign in, New message), checkboxes, the keyboard cursor's ring and every focus outline. The correspondence channel and selection are the same blue, everywhere. In dark mode it stays at the deeper value, so white text on it holds 5.2:1.
-- **Blue Edge** (accent-edge): the border and hover of a filled blue control.
-- **Selection Wash** (accent-soft): an active segment, a selected row's header.
+- **Graphite** (accent): the one filled control on a surface (New message, Reply, Send, Sign in), the focus ring, a ticked box. Its text is white (12.8:1). In dark it turns to porcelain (dark-accent) with graphite text.
+- **Pressed Graphite** (accent-edge): the filled control's border, and its fill under the pointer or pressed.
+- **Selection Tint** (accent-tint): a ticked message row.
+- **Ink Link** (link, link-hover): a link in running text is ink, semibold and underlined. The underline says "link"; no colour does.
 
 ### Secondary
-The six channels. Each has a fill (a pastel surface), a stroke (its border and rail), a solid (filled marks) and an ink (text on the fill):
-- **Correspondence** (blue): Inbox, Archive and custom folders, where mail arrives or is kept.
-- **Confirmed** (green): Drafts, Sent and Scheduled, mail you write.
-- **Needs you** (amber): the Important label.
-- **Flagged** (pink): the Flagged label.
-- **Digest** (violet): content categories (Receipts, Newsletters, Notifications).
-- **Discard** (red): Junk and Trash, and every destructive control.
+The six state channels. Each has a stroke (the mark), an ink (text on its fill) and a quiet fill for the rare notice that needs a ground. A fill is the stroke let down into the surface, so it follows the theme.
+- **Correspondence** (graphite): where mail arrives or is kept. It is the ink's own grey, so Inbox, Archive and custom folders carry no hue.
+- **Confirmed** (green): something done or sent; a success notice.
+- **Needs you** (amber): the Important mark; a warning that waits on the person.
+- **Flagged** (pink): the Flagged mark.
+- **Digest** (violet): content categories (Receipts, Transactions, Newsletters, Notifications).
+
+Amber, pink and violet are the first webmail's label colours, kept so a mark means what it always meant; the amber sits a shade deeper than it did on white, so it holds on the cool grey.
+- **Discard** (red): Junk's glyph and count, an error notice, a destructive control's dashed outline.
+- **Danger Ink** (danger): red text on a plain surface, for a destructive button's label or a menu's Sign out (6.0:1 on surface). The discard ink is for text on the discard fill only.
 
 ### Neutral
-- **Ground** (ground): behind the app column.
-- **Canvas** (canvas): pane grounds, settings bodies, card footers.
-- **Surface** (surface): cards, panels, menus, controls.
-- **Sunken** (sunken): inset wells, segmented frames, pressed controls.
-- **Ink → Faint** (ink, body, strong, muted, soft, faint):
-  - Ink is headings and unread mail.
-  - Body is reading copy.
-  - Strong and muted are labels.
-  - Soft is the lightest text allowed.
-  - Faint is rules and glyphs only.
-- **Hairline / Line** (hairline, line): row separators, and the borders of controls and panels.
+- **Ground** (ground): behind the app column, past its ceiling.
+- **Canvas** (canvas): the working ground. The sidebar, a list, a settings body, a card's foot.
+- **Surface** (surface): one step lighter. The reading panel, the open row, menus, cards, the compose window.
+- **Selected** (selected): one step darker. The open folder, a pressed segment.
+- **Sunken** (sunken): inset wells, skeleton bars, a menu's highlighted row, a disabled filled button.
+- **Ink to Soft** (ink, body, strong, muted, soft): ink is names, headings and controls; body is the letter's text; strong and muted are labels and meta; soft is captions and placeholders.
+- **Faint** (faint): rules and glyphs, never text (2.2:1).
+- **Hairline** (hairline): the seam, between panels and between rows.
+- **Line** (line): a control's outline.
+- **Float Edge** (float-edge): the edge of whatever floats over the panels.
 
 ### Named Rules
-**The Channel Not Identity Rule.** A hue says what kind of thing this is, never who sent it. People get avatar tiles from the identity ramp, and teal is reserved for the brand.
+**The Colour Is State Rule.** A hue is a small mark that says what a thing is: a 7px dot, a 14px glyph at the end of a subject, an 8px dot beside a filter's name. It is never a row's wash, a panel's tint, a button's fill or decoration.
 
-**The One Hue Per Meaning Rule.** No hue is both a label and a place. Folders are green, red or blue; labels are amber, pink or violet.
+**The Places And Filters Rule.** The sidebar names places and nothing else. What the list shows of a place is one control at the head of the list: a soft word, "All", with a small arrow, at the far end of the first day heading. It opens a menu: All and Unseen; Important, Flagged, Attachments; then the categories the open folder actually holds mail of; then a quiet link to Rules & categories. A filter that is on replaces the word with its name in ink at 600, underlined. In the menu the chosen item sits on the selected step at 600, like a sidebar row; a label is an 8px dot in its channel's stroke, Unseen is the list's own graphite dot, Attachments is the paperclip, and each item's count (the mono, soft) is how many messages it would show. Picking the chosen item lets go of it. A label never gets a sidebar row, a category nobody has mail in is never offered, and there is no second filter control beside this one.
 
-**The Soft Floor Rule.** `soft` is the lightest ink any text may use, and `faint` is never text. Text on a channel wash is tinted from that channel's ink, never grey, and holds 4.5:1.
+**The Graphite Accent Rule.** Accent, link, focus ring and selection are graphite in light and porcelain in dark. No hue stands in for "primary" or "selected"; the token test rejects the old blues by value.
+
+**The Soft Floor Rule.** `soft` is the lightest ink any text may use, and `faint` is never text. Soft holds 5.5:1 on canvas and 6.1:1 on surface (5.7:1 and 5.0:1 in dark). It drops to about 4.3:1 on `selected`, so text on the selected step is ink.
+
+**The Stored Colour Exception.** A calendar's colour is the person's own data and is drawn as stored. The picker's palette leads with teal, so a first calendar, and one the server stores no colour for, is never blue; blue stays in the palette as a colour a person may choose.
 
 ## Typography
 
-**Body Font:** the platform's humanist sans (Seravek, Gill Sans Nova, Ubuntu, Calibri, DejaVu Sans)
-**Label/Mono Font:** Ioskeley Mono (self-hosted, Latin subset, code ligatures dropped), falling back to the system mono. Mail content itself (plain-text bodies, code in a message) keeps the system mono.
+**Display Font:** none. The system has no display face; the largest type is the body face at 26px.
+**Body Font:** Source Sans 3 (variable 200 to 900, roman and italic, latin and latin-ext, self-hosted), falling back to Source Sans Pro, Seravek, Gill Sans Nova, Ubuntu, Calibri, DejaVu Sans.
+**Label/Mono Font:** Ioskeley Mono (self-hosted 400, 500, 600; Latin subset, code ligatures dropped), falling back to the system mono. Mail content itself (a plain-text body, code in a message) keeps the system mono, never Ioskeley.
 
-**Character:** a warm humanist sans does the talking. A narrow mono carries what is measured: times, sizes, counts, keycaps and channel names.
+**Character:** a humanist legibility sans sets everything that is read, tightened a touch (-0.01em) for interface sizes. A narrow mono sets what is measured. `font-size-adjust: 0.56` on the body evens out x-heights, so the webfont and its fallbacks read at one size and the swap does not jump; a nominal 12px in this face reads larger than 12px in a taller-drawn one.
 
 ### Hierarchy
-- **Headline** (700, 22px, 1.15, -0.025em): the one heading on a signed-out screen (Register's "Create your address").
-- **Title** (600, 15px, 1.35): a dialog's question, a card's title.
-- **Body** (500, 13px): UI text, menu items, controls. Reading text sits on the body ink at a measure of `--z-measure` (33em, about 70 characters), the same measure for reading and writing.
-- **Caption** (400, 12.5px, 1.4, soft): group headings such as Mailboxes or Today, in sentence case and never uppercase.
-- **Label** (mono 600, 11px, 0.03em, uppercase): channel chips only.
-- **Meta** (mono, 10.5–12px, tabular numerals): times, sizes, addresses, keycaps.
+- **Headline** (700, 26px, 1.2, -0.005em, balanced, max 26em): the open letter's subject. 22px in a panel narrower than 28rem.
+- **Title** (700, 20px on a 28px line): the letter's sender, and the title of an empty or failed panel. The wordmark is 21px/700.
+- **Reading** (400, 17px on a 25px line, body ink): the letter's text, held to `--z-measure` (30em, about 60 characters) against the left edge however wide the panel is. The same measure is used for writing.
+- **Body** (400, 14px, 1.5): navigation rows, the search field, day headings (500), reader notes. 16px in a phone drawer.
+- **Control** (500, 13px; 600 on the filled button): buttons, menu items, fields. The letter's two actions are 15px/600.
+- **Row** (400, 12px): a conversation line on the desk. 15px on a phone.
+- **Caption** (400, 12.5px, 1.4, soft): a heading over a group, in sentence case.
+- **Figure** (mono 400, 12px, tabular numerals): times, sizes, addresses. Counts are mono 500 at 13px.
+- **Label** (mono 600, 11px, 0.03em, uppercase): the status chip only.
 
 ### Named Rules
-**The Measured Mono Rule.** Mono marks things that are counted or typed: times, sizes, keys, channel names. It is never a costume for "technical".
+**The Words And Figures Rule.** If it is read, it is in the sans. If it is counted, timed, sized or typed as an address, it is in the mono with tabular numerals. Mono is never a costume for "technical".
+
+**The Regular Unread Rule.** Unread is a graphite dot alone. The sender and subject stay regular weight; bold in a list means nothing.
+
+**The Sentence Case Rule.** Captions and group headings are soft sentence case, never uppercase and never `faint`. The token test pins this.
 
 ## Layout
 
-- **Mail's shell** is one CSS grid (`.z-shell`):
-  - On a phone it is a single pane.
-  - On a tablet it is list plus reader, with the sidebar as an overlay drawer.
-  - On a desktop the sidebar becomes a column.
-  - Fixed columns: sidebar 240px, phone drawer 280px, list 480px (resizable 380–760).
-  - Shell chrome is a 52px top bar and a 36px status line.
-- **On phones,** chrome is essentials only. The bottom tab row holds the sections, the drawer holds mailboxes and labels, and touch targets are 44px.
-- **Spacing** is tight inside a group and generous between groups. Rows are packed and cards carry 16px padding.
-- **Z-order** comes from a named scale (`--z-menu` 40 through `--z-panel` 70), never ad-hoc numbers.
+- **The shell** is one CSS grid (`.z-shell`), one row exactly as tall as its slot; each pane scrolls inside.
+  - Phone (below 768px): a single pane, either the list or the letter.
+  - Tablet (768px and up): list, a 1px seam column, reader. The sidebar is an overlay drawer (280px).
+  - Desktop (1024px and up): the sidebar joins as a 203px column.
+- **The list's width** defaults to a third of the window, between 397px and 520px. The person can drag the seam; the list never takes more than half of what the sidebar leaves, so the letter is always the wider pane.
+- **The list row** has a 35px pitch and fixed columns: 44px time, 16px dot, sender at `clamp(96px, 33%, 176px)`, then the subject. Marks stand at the end of the subject's own column. Above 620px of list width a row also shows the first words of the message and the attachment clip.
+- **On a phone** the row is 58px and two lines: sender over subject, the time at the far end, marks at the end of the second line. A bottom tab row holds the sections; the drawer holds folders only, and the bar's filter button opens the same menu the list head has. Controls under a thumb are 44px; on any coarse pointer icon buttons grow to 40px and keycaps disappear.
+- **The letter** is inset 25px left and 22px right (16px in a narrow panel). Its head, its text, its files and its actions are separated by seams. The actions stick to the bottom of the panel.
+- **Spacing** is tight inside a group and opened by a seam between groups: sidebar rows are 29px with 3px between them, groups are split by a seam with 13px above and 9px below, lists inset 14px, cards pad 16px.
+- **Z-order** comes from a named scale (`--z-splitter` 5 through `--z-panel` 70), never ad-hoc numbers.
+
+### Named Rules
+**The Fixed Column Rule.** The time, the dot, the sender and the subject start at the same place in every row and every folder. A state restyles a row and never moves a field; a mark shortens one subject and moves none.
+
+**The Wider Letter Rule.** The reading panel is always the widest pane. The list is capped at half of what the sidebar leaves.
+
+**The Letter Column Rule.** The open letter is a column of at most `--z-letter-width` (640px) against the panel's left edge: its head, its seams and its actions all end there. On a wide screen the date stays over the text and Delete stays near Reply; the extra width is left empty on the right.
 
 ## Elevation & Depth
 
-Shadows are structural: they say what floats over what. There are four levels, and nothing glows.
+There are no shadows. Every `--z-shadow-*` token is `none`; the names remain only so older call sites resolve. Depth is one tonal step in each direction and a line.
 
-### Shadow Vocabulary
-- **Tactile** (`0 1px 2px rgba(15,23,42,0.06)`): buttons, chips, fields and cards at rest.
-- **Raised** (`0 1px 2px rgba(15,23,42,0.05), 0 0 0 1px rgba(15,23,42,0.02)`): unread rows.
-- **Menu** (`0 12px 32px rgba(11,18,32,0.14)`): menus, popovers, toasts, dock chips.
-- **Panel** (`0 24px 56px rgba(11,18,32,0.22)`): compose panels and dialogs, over a scrim.
-
-In dark mode the same four levels deepen to black at 0.3–0.6 alpha.
+- **Lighter (surface on canvas):** what is open. The reading panel, the open row, a card.
+- **Darker (selected on canvas):** where you are. The open folder, a pressed segment.
+- **Floating:** a menu, the compose window, a dialog, a toast, a docked draft. Each is the surface step with a 1px `float-edge` line and a 7px radius. A dialog also dims the page with the scrim.
 
 ### Named Rules
-**The Four Levels Rule.** Tactile, raised, menu, panel. A fifth shadow means something is in the wrong layer.
+**The Seam Rule.** Panels are divided by a one-pixel hairline, never by a shadow, a gap or a frame. Rows are divided by the same hairline, inset to the text so an open row's lighter ground can run edge to edge with no seam drawn against it.
+
+**The One Step Rule.** One step lighter means open or floating; one step darker means current. A third tone for emphasis means the thing is in the wrong layer.
+
+**The Float Edge Rule.** What floats is told apart by a darker line, not a cast shadow. A 1px ring drawn round a focused field is a line too.
 
 ## Shapes
 
-Corners grow with the size of the thing:
-- 5px for chips, counts and checkboxes.
-- 8px for controls, fields and menu rows.
-- 10px for cards and message rows.
-- 12px for menus, popovers and dialogs.
-- 14px for the app column.
+Corners are small and there are three sizes of them:
+- **0px** where panels meet at seams.
+- **5px** for controls: buttons, fields, navigation rows, cards, the attachment box. Small parts inside them are 3px (checkbox, chip, count, keycap, segment) or 4px (menu rows, icon buttons).
+- **7px** for what floats: menus, the compose window, dialogs, toasts.
 
-Borders are 1px hairlines or lines. A key's bottom edge is 2px, as on keycaps, checked checkboxes and the destroy button. Rails are 3px rounded bars inside a row, never a coloured border on the edge of a card.
+A full round is kept for the unread dot and the phone tab row's current-section pill. Borders are 1px throughout. Icons are line glyphs on a 16-unit grid with a 1.35 stroke, round caps and joins, drawn in `currentColor`; a state mark on a message row (Important, Flagged) is a solid glyph in its channel's stroke; in the filter menu a label is an 8px dot of the same stroke. A person is their initials in an outline, never a coloured tile.
 
 ## Components
 
+Controls are outlines on whatever ground they stand on. One control per surface is filled.
+
 ### Buttons
-Tactile and exact: a white key you can feel.
-- **Shape:** gently rounded (8px). 30px tall by default; settings use 32–34px and phones 44px.
-- **Tactile:** surface, line border, tactile shadow, 13px/500 body ink. On hover it takes the hover surface; when pressed it drops half a pixel onto sunken.
-- **Primary:** filled Switchboard Blue with a blue-edge border, white 600 text. There is one per surface.
-- **Danger:** red ink on the tactile key, with the discard wash on hover. Used for Discard and for Sign out in a menu.
-- **Destroy:** the discard fill and ink with a 2px discard-stroke bottom edge, in 600. It is the commit in a confirmation, and only there.
-- **Icon button:** 26px, borderless, 6px radius, muted glyph that turns to ink on a sunken hover. Grouped in a bordered `z-group`.
-- **Segmented control:** 26px members in a `z-group` frame. The active member takes the selection wash and correspondence ink.
-
-### Chips
-- **Style:** the channel's name in mono caps (11px) with the stroke as border, on white so it sits on the fill it labels. The filled variant takes the channel fill and is used on a white surface.
-- **Counts:** 19px mono, on white with the channel's stroke.
-
-### Cards / Containers
-- **Corner Style:** 10px.
-- **Background:** surface with a hairline frame and the tactile shadow.
-- **Parts:** a 44px head, a body with 16px padding under a hairline, and a foot band on canvas for the closing action.
-- **Signed-out card (`z-auth-card`):** the one card on Mail's sign-in and reset screens and Register's pages. 12px radius, window shadow, with a 3px accent bar along its top edge.
-
-### Alerts and notes
-- **Tones (`z-tone-<channel>`):** a class that sets the channel vars (`--z-fill`, `--z-stroke`, `--z-rail`, `--z-ink-on`), the same ones `channelStyle()` sets from script. It is for markup that can't take `style=""`, such as Register under its CSP.
-- **Alert (`z-railed z-alert z-tone-*`):** 10px radius, with the channel's stroke, fill and ink and its rail lit 9px in. It holds an optional `z-alert-title` (13px/600). An empty alert hides itself. Every error the app shows is the discard alert, form errors included; success is confirmed and information is correspondence.
-- **Note (`z-note`):** a sunken, hairline-framed line of muted 12.5px text for standing context with no channel meaning, e.g. "Empty Junk to delete everything in it for good."
-
-### Inputs / Fields
-- **Style:** 34px, 8px radius, line border, inset shadow, soft placeholder.
-- **Focus:** an accent border with a 3px soft blue ring.
-- **Error:** the discard stroke, wash and ink. **Disabled:** hover surface with faint text.
-- **Field row (`z-field z-field-row`):** a 40px field holding a 15px faint icon and a bare `z-field-row-input`. The row draws the focus ring; the input inside draws none. The input is 16px on a phone so iOS doesn't zoom.
-- **Link (`z-link`):** a link in running text, semibold in `--z-link`. That is the accent in light; in dark it is a lighter #60a5fa, because the accent reads at 3.4:1 on the dark canvas.
+- **Shape:** 5px radius, 1px border, no shadow. 30px tall by default; toolbars use 28px, settings 32 to 34px, phones 44px. The call site sets the height.
+- **Outlined (`btn-tactile`):** transparent ground, line border, ink text at 13px/500. Hover lays a 5% ink tint and darkens the border to soft; pressed is 9%. Disabled takes a hairline border and soft text. The class keeps its old name; nothing about it is raised.
+- **Primary (`btn-primary`):** filled graphite with a pressed-graphite border, white 600 text. Hover and pressed take the pressed graphite. Disabled sits on sunken with faint text.
+- **Danger (`btn-danger`):** danger-ink text inside a dashed discard-stroke outline, with the discard hover tint under the pointer. It is placed apart from the other actions.
+- **Destroy (`btn-destroy`):** the same dashed outline on the discard fill with discard ink at 600. The one commit in a confirmation that cannot be undone.
+- **Text button (`z-text-btn`):** a word that acts inside a row that is already its group: 28px, no outline, a 7% ink tint on hover.
+- **Icon button (`z-icon-btn`):** 26px, borderless, 4px radius, a muted glyph that turns to ink on a sunken hover. Sits in a bordered `z-group`.
+- **Segmented control (`z-segment`):** 26px members at 12px/600 in a `z-group` frame. The current member sits on the selected step in ink.
+- **Focus:** a 2px graphite outline at a 2px offset on every control.
 
 ### Navigation
-- **Folders and labels** are railed rows. The open one takes its channel's wash and stroke, and its 3px rail lights up. A square swatch marks a folder (a place, `aria-current`) and a dot marks a label (a switch, `aria-pressed`).
-- **Checkboxes** are only for picking messages.
+- **Wordmark (`z-wordmark`):** the mark and the product name at 21px/700, in a 62px head.
+- **Row (`z-nav-row`):** 29px (44px in a phone drawer), a 19px line glyph in strong, the name at 14px, the count at the far end in the mono. Hover is a 5% ink tint.
+- **Where you are:** the open folder sits on the selected step at 600. The current section (Mail, Contacts) is bold with no ground.
+- **Marks:** a folder's glyph is graphite. Junk's glyph and count are red. Nothing else in the sidebar wears a hue.
+- **Seam (`z-seam`):** the 1px hairline between groups: folders, shared mailboxes, sections.
+- **Account row:** the signed-in address at the sidebar's foot, in the mono at 12px, muted.
+- **Phone tab row:** an 18px glyph over a 12px/600 label; the current section's glyph sits in a 48 by 28px pill on the selected step.
 
-### Confirmation dialog
-A native modal `<dialog>` (role alertdialog), 400px wide, 12px radius, panel shadow over the scrim.
-- It shows a question as its title and the consequence in muted body text.
-- A canvas foot holds Cancel and an action named by its verb.
-- A destructive question starts on Cancel and commits with Destroy. A neutral one starts on Primary.
-- It rises 6px into place over 180ms.
-- Code calls it with `ask()` from `confirm.svelte.ts`.
+### Message row
+The signature component. One line per conversation: mono time in strong, the unread dot, the sender, the subject, then the marks.
+- **Rest:** on canvas, a hairline above it inset 14px to the text.
+- **Open:** the surface step edge to edge, with no hairline drawn against it.
+- **Ticked:** the selection tint. The checkbox stands where the time was; on a hover-capable desk it also appears under the pointer.
+- **Keyboard cursor:** a 1px ink outline inset by 1px, drawn whether or not the row holds DOM focus. It is a ring, not a fill, because fills are what open and ticked rows wear.
+- **Hover:** a 4% ink tint, desk only.
+- **Day heading:** sticky, 14px/500 in strong on canvas, with more room above (15px) than below (7px). The first one carries the filter (see The Places And Filters Rule).
+- **Empty and failed states:** words at the head of the list where rows would start: a 16px/700 title and 14px muted text, no illustration.
 
-### Keycap
-Mono 10px on hover-grey, 19px tall, with a 2px bottom border. The inverse variant sits on a filled blue button.
+### The letter
+The open message, with nothing around it.
+- **Head:** the sender at 20px/700, the address under it at 15px (it opens the full recipients), the date at the top right in the mono, then the subject as the headline.
+- **Text:** 17px on a 25px line in body ink at the 30em measure. The sandboxed mail frame repeats this typography so HTML mail reads the same. Links are ink, underlined. A quote is a 2px rule on the left with muted text.
+- **Attachment:** an outlined box (248px, 48px min, 5px radius) with the clip, and its name and size in the mono.
+- **Notes and folds:** a line of 14px context between seams (images held back, earlier messages), never a card.
+- **Actions:** 40px controls at 15px/600 over a seam. Reply is the filled one at the left, More is a plain word beside it, and Delete is the dashed red control alone at the far right.
+
+### Inputs / Fields
+- **Style (`z-field`):** 34px, 5px radius, a line border on a transparent ground, 13px text, soft placeholder.
+- **Focus:** the border turns graphite and gains a 1px graphite ring.
+- **Error:** the discard stroke, hover tint and ink. **Disabled:** hairline border, soft text.
+- **Search:** the same recipe at 32px with a 14px input, at the head of the list.
+- **Field row (`z-field-row`):** a 40px field holding a 15px faint icon and a bare input, on the signed-out screens. The input is 16px on a phone so iOS does not zoom.
+- **Checkbox (`z-check`, `hobday-checkbox`):** 18px, 3px radius, a soft outline. Ticked, it fills graphite with a white tick.
+
+### Menus and floating layers
+- **Menu (`z-menu`):** the surface step, a float-edge line, 7px radius, 6px padding. Items are 13px/500 in strong with a 4px radius; the highlighted one sits on sunken in ink. It rises 3px over 120ms.
+- **Compose window:** the surface step with a float-edge line and 7px radius; a full-screen sheet on a phone. Its fields are rows split by hairlines. Send is the filled control at the right of its foot; Discard is the dashed red icon alone at the left, behind a short seam.
+- **Confirmation dialog:** a native modal `<dialog>`, 400px wide, with the same edge and radius over the scrim. A destructive question starts on Cancel and commits with Destroy.
+
+### Cards / Containers
+- **Card (`z-card`):** 5px radius, a hairline frame on the surface step, no shadow. A 44px head, a body with 16px padding under a hairline, and a foot band on canvas.
+- **Signed-out card (`z-auth-card`):** 7px radius and a line border on the surface step. Used by Mail's sign-in and Register; not re-verified in this pass.
+
+### Notices
+- **Alert (`z-alert` with a `z-tone-<channel>`):** 5px radius, the channel's stroke as border, its fill as ground, its ink for text, 12.5px. An empty alert hides itself. Errors are discard, success is confirmed, a wait is needs.
+- **Note (`z-note`):** a hairline-framed line of muted 12.5px text for standing context with no channel meaning.
+
+### Small parts
+- **Status chip (`z-chip`):** the label style in a 3px outline, for a status word such as Offline. It does not appear in a message row.
+- **Count (`z-count`), keycap (`z-kbd`):** mono 10px/600 in a 19px, 3px-radius outline. Keycaps hide on touch devices.
+- **Avatar (`z-avatar`):** 30px, 5px radius, initials at 11px/700 in a line outline. It takes no tone.
 
 ## Do's and Don'ts
 
 ### Do:
-- **Do** read every colour, shadow and radius through `--z-*` tokens from `@zaur/ui`, so dark mode stays a token swap.
-- **Do** give a hue only to a channel meaning, using `channelStyle()`-style vars (`--z-fill`, `--z-stroke`, `--z-rail`, `--z-ink-on`).
-- **Do** keep one filled blue control per surface.
+- **Do** read every colour, radius and width through `--z-*` tokens from `@zaur/ui`, so dark stays a token swap.
+- **Do** divide panels and rows with the one-pixel hairline, and let an open row's lighter ground run edge to edge.
+- **Do** keep one filled graphite control per surface; every other control is an outline or a word.
+- **Do** give a destructive control the dashed red outline and stand it apart from the other actions with empty space.
+- **Do** mark state with one small glyph or dot in the channel's stroke.
+- **Do** set times, counts, sizes and addresses in the mono with tabular numerals.
+- **Do** hold reading and writing text to the 30em measure against the left edge.
+- **Do** tell a floating layer apart with the surface step and the float-edge line.
 - **Do** name actions by their verb: "Delete forever", "Empty Junk", "Stop sharing".
-- **Do** keep text at 4.5:1 or better in both themes, including text on washes, and respect reduced motion.
-- **Do** theme the browser's own surfaces (scrollbars, caret, selection, focus ring) from the tokens.
 
 ### Don't:
-- **Don't** use a channel hue for identity or decoration, or give one hue both a label and a place.
-- **Don't** set text in `faint`, or use grey text on a coloured wash.
-- **Don't** add a fifth shadow, a glow, or a coloured border thicker than 1px on a card or alert edge. Rails sit inside rows.
-- **Don't** use a checkbox glyph for navigation.
-- **Don't** use uppercase captions or eyebrows. Mono caps belong to channel chips only.
+- **Don't** cast a shadow from anything, or add a third tonal step for emphasis.
+- **Don't** put a hue on the accent, a link, the focus ring or selection.
+- **Don't** wash a row or a panel in a channel colour, or use a channel hue as decoration.
+- **Don't** bold a sender or subject to mean unread; the dot says it.
+- **Don't** let a state move a field in a row.
+- **Don't** set text in `faint`, or soft text on the selected step.
+- **Don't** set captions or group headings in uppercase.
+- **Don't** round a panel's corners or frame a panel as a card.
+- **Don't** put a destructive control next to the primary one.
+- **Don't** set mail content in Ioskeley Mono; a message keeps the system mono.
 - **Don't** let an app fork the tokens. A change belongs in `packages/ui` for every app at once.

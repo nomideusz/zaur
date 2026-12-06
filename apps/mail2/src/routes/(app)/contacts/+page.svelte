@@ -296,7 +296,7 @@
 					<p class="p-6 text-center text-[13px] text-[var(--z-soft)]">Nobody matches “{query}”.</p>
 				{:else}
 					{#each groups as group (group.letter)}
-						<div class="z-caption sticky top-0 z-10 border-b border-[var(--z-hairline)] bg-[color-mix(in_oklab,var(--z-surface)_95%,transparent)] px-4 py-1.5 backdrop-blur">
+						<div class="z-caption sticky top-0 z-10 border-b border-[var(--z-hairline)] bg-[var(--z-canvas)] px-4 py-1.5">
 							{group.letter}
 						</div>
 						<ul role="list">
@@ -305,14 +305,14 @@
 								<li>
 									<button
 										type="button"
-										class="flex w-full items-center gap-3 border-b border-[var(--z-sunken)] px-4 py-2 text-left transition-colors {isSelected ? 'bg-[var(--z-accent-tint)]' : 'hover:bg-[var(--z-hover)]'}"
+										class="flex w-full items-center gap-3 border-b border-[var(--z-hairline)] px-4 py-2 text-left transition-colors {isSelected ? 'bg-[var(--z-surface)]' : 'hover:bg-[color-mix(in_oklab,var(--z-ink)_4%,transparent)]'}"
 										onclick={() => open(contact)}
 										aria-current={isSelected ? 'true' : undefined}
 									>
 										<span class="z-avatar" style={avatar(contact)} aria-hidden="true">{initials(contact)}</span>
 										<span class="min-w-0 flex-1">
-											<span class="block truncate text-[13.5px] font-medium text-[var(--z-ink)]">{contactDisplayName(contact)}</span>
-											<span class="block truncate text-[12px] text-[var(--z-soft)]">
+											<span class="block truncate text-[14px] text-[var(--z-ink)] {isSelected ? 'font-semibold' : ''}">{contactDisplayName(contact)}</span>
+											<span class="block truncate text-[12.5px] text-[var(--z-muted)]">
 												{contact.emails[0]?.address ?? contact.phones[0]?.number ?? contact.organization}
 											</span>
 										</span>
@@ -350,7 +350,7 @@
 		</div>
 
 		<!-- Detail / editor -->
-		<div class="min-w-0 flex-1 {detailOpen ? '' : 'max-md:hidden'}">
+		<div class="min-w-0 flex-1 bg-[var(--z-surface)] {detailOpen ? '' : 'max-md:hidden'}">
 			{#if mode === 'new' || (mode === 'edit' && selected)}
 				<ContactEditor
 					bind:this={editor}

@@ -1,7 +1,11 @@
 /*
- * Mail 2.0 base — reset, shell ground, and the shared primitives of design
- * system v2. Component styles live beside their components; anything drawn in
- * more than one place is drawn once, here.
+ * Zaur base: reset, shell ground, and the shared primitives of Graphite Seam.
+ * Component styles live beside their components; anything drawn in more than
+ * one place is drawn once, here.
+ *
+ * The rules of the surface: a control is an outline on the ground it stands
+ * on, the one filled control is graphite, nothing in a panel casts a shadow,
+ * and a destructive control is a dashed red outline standing apart.
  */
 
 @layer base {
@@ -23,12 +27,27 @@
 		font-family: var(--font-sans);
 		font-weight: normal;
 		font-size: 14px;
-		/* Humanist system faces run small (Ubuntu 0.52, Calibri 0.47 x-height):
-		   scale whichever one resolves to one x-height. Line boxes keep using
-		   the unadjusted size, so layout does not shift. */
+		/* Humanist faces run small (Source Sans 3 0.49, Ubuntu 0.52, Calibri
+		   0.47 x-height): scale whichever one resolves to one x-height, so 13px
+		   reads as 13px and the fallback takes the webfont's place without a
+		   jump. Line boxes keep using the unadjusted size. */
 		font-size-adjust: 0.56;
 		line-height: 1.5;
+		/* Source Sans 3 is drawn loose for small print; at interface sizes it sets a touch tighter. */
+		letter-spacing: -0.01em;
 		-webkit-font-smoothing: antialiased;
+		caret-color: var(--z-ink);
+		scrollbar-color: var(--z-faint) transparent;
+	}
+
+	/* The parts the browser draws: selection in the selected step, thin scrollbars in the rule colour. */
+	::selection {
+		background: color-mix(in oklab, var(--z-accent) 24%, transparent);
+		color: var(--z-ink);
+	}
+
+	* {
+		scrollbar-width: thin;
 	}
 
 	input,
@@ -69,7 +88,7 @@
 	button:focus-visible,
 	a:focus-visible,
 	[role='button']:focus-visible {
-		/* `--z-accent` is the shell's blue; rails and fills use their own vars,
+		/* `--z-accent` is the shell's graphite; marks use their own vars,
 		   because a row setting a channel must not repaint the focus ring inside it. */
 		outline: 2px solid var(--z-accent);
 		outline-offset: 2px;
@@ -94,14 +113,16 @@
 	.z-mono {
 		font-family: var(--font-mono);
 		font-variant-numeric: tabular-nums;
+		letter-spacing: 0;
 	}
 
 	/* ── Controls ─────────────────────────────────────────────────────── */
 
 	/*
-	 * The tactile button: white, 8px radius, line border, a 1px shadow, and a
-	 * half-pixel press. 30px by default (top bar, compose); toolbars use 28,
-	 * settings 32–34, phones 32–36 — call sites set the height.
+	 * The outlined button: a line border on whatever ground it stands on, 5px
+	 * radius, no shadow. 30px by default (compose); toolbars use 28, settings
+	 * 32-34, phones 32-36: call sites set the height. (The class keeps its old
+	 * name; nothing about it is raised any more.)
 	 */
 	.btn-tactile {
 		display: inline-flex;
@@ -110,40 +131,35 @@
 		gap: 7px;
 		height: 30px;
 		padding: 0 11px;
-		border-radius: 8px;
-		border: 1px solid var(--z-line);
-		background: var(--z-surface);
-		color: var(--z-body);
+		border-radius: 5px;
+		border: 1px solid var(--z-tactile-border);
+		background: var(--z-tactile-bg);
+		color: var(--z-ink);
 		font-size: 13px;
 		font-weight: 500;
 		line-height: 1;
-		box-shadow: var(--z-shadow-tactile);
 		transition:
 			background-color 120ms ease,
 			border-color 120ms ease,
-			color 120ms ease,
-			transform 80ms ease;
+			color 120ms ease;
 		cursor: pointer;
 		user-select: none;
 	}
 
 	.btn-tactile:hover {
 		background: var(--z-tactile-bg-hover);
-		border-color: var(--z-faint);
+		border-color: var(--z-tactile-border-hover);
 	}
 
 	.btn-tactile:active {
 		background: var(--z-tactile-bg-active);
-		transform: translateY(0.5px);
 	}
 
 	.btn-tactile:disabled {
 		border-color: var(--z-hairline);
-		background: var(--z-hover);
+		background: transparent;
 		color: var(--z-soft);
-		box-shadow: none;
 		cursor: default;
-		transform: none;
 	}
 
 	/* The one filled control on a surface: Send, Sign in, New message. */
@@ -152,7 +168,6 @@
 		background: var(--z-accent);
 		color: var(--z-accent-fg);
 		font-weight: 600;
-		box-shadow: var(--z-shadow-primary);
 	}
 
 	.btn-primary:hover {
@@ -171,29 +186,32 @@
 	}
 
 	/*
-	 * Destructive: red ink on the surface, and the discard channel on hover.
-	 * `--z-danger`, not the channel's ink: that one is for text on the channel's
-	 * fill, and in dark it is a pale pink that stops reading as red on a button.
+	 * Destructive: red ink inside a dashed red outline, the one dashed edge in
+	 * the system, so it cannot be mistaken for the control beside it. It is
+	 * also placed apart from the others, with empty space around it (the call
+	 * site's job). `--z-danger`, not the channel's ink: that one is for text on
+	 * the channel's fill.
 	 */
 	.btn-danger {
+		border-style: dashed;
+		border-color: var(--z-ch-discard-stroke);
 		color: var(--z-danger);
 	}
 
 	.btn-danger:hover:not(:disabled) {
 		background: var(--z-ch-discard-hover);
-		border-color: var(--z-ch-discard-line);
+		border-color: var(--z-ch-discard-stroke);
 	}
 
 	/*
 	 * The one destructive commit on a surface: Delete forever, Revoke, Sign out
-	 * in a confirmation. The discard channel's fill and ink, with a firmer
-	 * bottom edge, so the thing that cannot be undone is the heaviest control
-	 * without turning into a red slab.
+	 * in a confirmation. The dashed outline again, now on the discard fill, so
+	 * the thing that cannot be undone is the heaviest control without turning
+	 * into a red slab.
 	 */
 	.btn-destroy {
-		border-color: var(--z-ch-discard-line);
-		border-bottom-color: var(--z-ch-discard-stroke);
-		border-bottom-width: 2px;
+		border-style: dashed;
+		border-color: var(--z-ch-discard-stroke);
 		background: var(--z-ch-discard-fill);
 		color: var(--z-ch-discard-ink);
 		font-weight: 600;
@@ -244,7 +262,7 @@
 		width: 26px;
 		height: 26px;
 		border: 0;
-		border-radius: 6px;
+		border-radius: 4px;
 		background: transparent;
 		color: var(--z-muted);
 		transition:
@@ -268,10 +286,20 @@
 		display: flex;
 		align-items: center;
 		padding: 2px;
-		border-radius: 8px;
+		border-radius: 5px;
 		border: 1px solid var(--z-line);
-		background: var(--z-surface);
-		box-shadow: var(--z-shadow-tactile);
+		background: transparent;
+	}
+
+	/* The same group with no frame of its own: the sections in a header. */
+	.z-group-bare {
+		padding: 0;
+		border-color: transparent;
+	}
+
+	/* A phone's bar: its controls are glyphs, not boxes; only the filled one keeps a body. */
+	.z-bar-bare .btn-tactile:not(.btn-primary) {
+		border-color: transparent;
 	}
 
 	/* Segmented control member: All | Unseen, Mail | Settings. */
@@ -282,7 +310,7 @@
 		height: 26px;
 		padding: 0 11px;
 		border: 0;
-		border-radius: 6px;
+		border-radius: 3px;
 		background: transparent;
 		font-size: 12px;
 		font-weight: 600;
@@ -299,8 +327,8 @@
 
 	.z-segment[aria-pressed='true'],
 	.z-segment[aria-current='page'] {
-		background: var(--z-accent-soft);
-		color: var(--z-ch-correspondence-ink);
+		background: var(--z-selected);
+		color: var(--z-ink);
 	}
 
 	/* ── Checkboxes ───────────────────────────────────────────────────── */
@@ -324,9 +352,9 @@
 		flex-shrink: 0;
 		width: 18px;
 		height: 18px;
-		border-radius: 5px;
-		border: 1.5px solid var(--z-faint);
-		background: var(--z-surface);
+		border-radius: 3px;
+		border: 1px solid var(--z-soft);
+		background: transparent;
 		color: transparent;
 		transition:
 			background-color 120ms ease,
@@ -342,9 +370,9 @@
 		flex-shrink: 0;
 		width: 18px;
 		height: 18px;
-		border-radius: 5px;
-		border: 1.5px solid var(--z-faint);
-		background: var(--z-surface);
+		border-radius: 3px;
+		border: 1px solid var(--z-soft);
+		background: transparent;
 		color: transparent;
 		cursor: pointer;
 		transition:
@@ -365,16 +393,15 @@
 
 	.hobday-checkbox[data-checked='true'],
 	.z-check:checked {
-		border-color: color-mix(in oklab, var(--z-check, var(--z-accent)) 80%, var(--z-surface));
-		border-bottom-width: 2px;
-		background: color-mix(in oklab, var(--z-check, var(--z-accent)) 28%, var(--z-surface));
-		color: color-mix(in oklab, var(--z-check, var(--z-accent)) 30%, var(--z-ink));
+		border-color: var(--z-check, var(--z-accent));
+		background: var(--z-check, var(--z-accent));
+		color: var(--z-accent-fg);
 	}
 
 	@media (hover: hover) {
 		.hobday-checkbox:not([data-checked='true']):hover,
 		.z-check:not(:checked):hover {
-			border-color: var(--z-soft);
+			border-color: var(--z-ink);
 		}
 	}
 
@@ -387,13 +414,12 @@
 	 */
 	.z-field {
 		height: 34px;
-		border-radius: 8px;
+		border-radius: 5px;
 		border: 1px solid var(--z-line);
-		background: var(--z-surface);
+		background: transparent;
 		padding: 0 10px;
 		font-size: 13px;
 		color: var(--z-ink);
-		box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.04);
 		transition:
 			border-color 120ms ease,
 			box-shadow 120ms ease;
@@ -408,7 +434,7 @@
 	.z-field:focus-within {
 		border-color: var(--z-accent);
 		outline: none;
-		box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.16);
+		box-shadow: 0 0 0 1px var(--z-accent);
 	}
 
 	.z-field[aria-invalid='true'] {
@@ -418,12 +444,12 @@
 	}
 
 	.z-field[aria-invalid='true']:focus {
-		box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.15);
+		box-shadow: 0 0 0 1px var(--z-ch-discard-stroke);
 	}
 
 	.z-field:disabled {
-		background: var(--z-hover);
-		color: var(--z-faint);
+		border-color: var(--z-hairline);
+		color: var(--z-soft);
 		box-shadow: none;
 	}
 
@@ -532,7 +558,7 @@
 	 * the layout inside (an icon, a Retry) is the caller's.
 	 */
 	.z-alert {
-		border-radius: 10px;
+		border-radius: 5px;
 		border: 1px solid var(--z-stroke);
 		background: var(--z-fill);
 		padding: 10px 12px 10px 18px;
@@ -559,9 +585,9 @@
 	 * it is a small tactile button at its end.
 	 */
 	.z-note {
-		border-radius: 10px;
+		border-radius: 5px;
 		border: 1px solid var(--z-hairline);
-		background: var(--z-sunken);
+		background: transparent;
 		padding: 8px 14px;
 		font-size: 12.5px;
 		line-height: 1.375;
@@ -578,7 +604,7 @@
 		position: relative;
 		width: 100%;
 		overflow: hidden;
-		border-radius: 12px;
+		border-radius: 7px;
 		border: 1px solid var(--z-line);
 		background: var(--z-surface);
 		box-shadow: var(--z-shadow-window);
@@ -592,10 +618,13 @@
 		background: var(--z-accent);
 	}
 
-	/* A link inside running text: semibold, in the link blue (lighter in dark, where the accent is too dim to read). */
+	/* A link inside running text: ink, semibold, underlined. No colour says "link" here; the underline does. */
 	.z-link {
 		font-weight: 600;
 		color: var(--z-link);
+		text-decoration: underline;
+		text-decoration-thickness: 1px;
+		text-underline-offset: 0.18em;
 	}
 
 	.z-link:hover {
@@ -604,7 +633,7 @@
 
 	/* ── Small things ─────────────────────────────────────────────────── */
 
-	/* A keycap: mono, a 2px bottom border so it reads as a key. */
+	/* A keycap: mono in a one-pixel outline. */
 	.z-kbd {
 		display: inline-flex;
 		align-items: center;
@@ -612,27 +641,116 @@
 		height: 19px;
 		min-width: 19px;
 		padding: 0 5px;
-		border-radius: 5px;
-		border: 1px solid var(--z-hairline);
-		border-bottom-width: 2px;
-		background: var(--z-hover);
+		border-radius: 3px;
+		border: 1px solid var(--z-line);
+		background: transparent;
 		font-family: var(--font-mono);
 		font-size: 10px;
 		font-weight: 600;
 		color: var(--z-muted);
 	}
 
-	/* A keycap on a filled blue button: the edge draws the key, so the
-	   white glyph keeps the button's own 5:1 instead of a lighter wash's 4. */
+	/* A keycap on the filled graphite button: the edge draws the key. */
 	.z-kbd-inverse {
-		border-color: rgba(255, 255, 255, 0.45);
+		border-color: color-mix(in oklab, var(--z-accent-fg) 45%, transparent);
 		background: transparent;
 		color: inherit;
 	}
 
 	/*
-	 * The identity tile: a person, drawn from their tone. Reads `--z-id-fill`,
-	 * `--z-id-stroke`, `--z-id-ink` (set by `identityStyle` in #lib/mail/colors).
+	 * The left column's pieces: the wordmark at its head, the seam between its
+	 * groups, and a row (a glyph, a name, a count in the mono). Where you are
+	 * sits one step darker and bold; nothing else marks it. A place is
+	 * `aria-current`, a switch is `aria-pressed`. The section you are in
+	 * (`aria-current='page'`) is bold and no more.
+	 */
+	.z-wordmark {
+		display: flex;
+		align-items: center;
+		gap: 11px;
+		height: 62px;
+		padding-left: 1px;
+		font-size: 21px;
+		font-weight: 700;
+		letter-spacing: -0.005em;
+		color: var(--z-ink);
+		white-space: nowrap;
+	}
+
+	.z-seam {
+		height: 1px;
+		background: var(--z-hairline);
+	}
+
+	.z-nav-row {
+		display: flex;
+		align-items: center;
+		gap: 11px;
+		width: 100%;
+		height: 29px;
+		padding: 0 8px 0 10px;
+		border-radius: 5px;
+		font-size: 14px;
+		/* Room for a descender: the name is clipped to its line (it truncates), and a line of 1 cut the g. */
+		line-height: 1.5;
+		color: var(--z-ink);
+		text-align: left;
+		transition: background-color 120ms ease;
+	}
+
+	.z-nav-row:focus-visible {
+		outline-offset: -2px;
+	}
+
+	.z-nav-row[aria-current],
+	.z-nav-row[aria-pressed='true'] {
+		background: var(--z-selected);
+		font-weight: 600;
+	}
+
+	.z-nav-row[aria-current='page'] {
+		background: transparent;
+	}
+
+	/* Something dragged over a row that will take it. */
+	.z-nav-drop {
+		outline: 1px solid var(--z-ink);
+		outline-offset: -1px;
+	}
+
+	.z-nav-glyph {
+		display: flex;
+		flex-shrink: 0;
+		color: var(--z-strong);
+	}
+
+	.z-nav-count {
+		flex-shrink: 0;
+		font-family: var(--font-mono);
+		font-size: 13px;
+		font-weight: 500;
+		font-variant-numeric: tabular-nums;
+		letter-spacing: 0;
+	}
+
+	@media (hover: hover) {
+		.z-nav-row:not([aria-current='true'], [aria-pressed='true']):hover {
+			background: color-mix(in oklab, var(--z-ink) 5%, transparent);
+		}
+	}
+
+	/* In a drawer under a thumb: rows a fingertip tall. */
+	@media (max-width: 767px) {
+		.z-nav-row {
+			height: 44px;
+			font-size: 16px;
+		}
+	}
+
+	/*
+	 * The identity tile: a person's initials in an outline. It takes no tone:
+	 * `identityStyle` (#lib/mail/colors) still sets `--z-id-*`, and nothing
+	 * here reads them.
 	 */
 	.z-avatar {
 		display: flex;
@@ -641,10 +759,11 @@
 		flex-shrink: 0;
 		width: 30px;
 		height: 30px;
-		border-radius: 8px;
-		border: 1px solid var(--z-id-stroke, var(--z-soft));
-		background: var(--z-id-fill, var(--z-id-steel-fill));
-		color: var(--z-id-ink, var(--z-body));
+		border-radius: 5px;
+		/* A person is their initials in an outline. Colour is state here, and a person is not one. */
+		border: 1px solid var(--z-line);
+		background: transparent;
+		color: var(--z-ink);
 		font-size: 11px;
 		font-weight: 700;
 		letter-spacing: 0.01em;
@@ -662,9 +781,9 @@
 		gap: 5px;
 		flex-shrink: 0;
 		padding: 1px 6px;
-		border-radius: 5px;
+		border-radius: 3px;
 		border: 1px solid var(--z-stroke, var(--z-line));
-		background: var(--z-surface);
+		background: transparent;
 		font-family: var(--font-mono);
 		font-size: 11px;
 		font-weight: 600;
@@ -689,9 +808,9 @@
 		height: var(--z-count-h);
 		min-width: var(--z-count-h);
 		padding: 0 5px;
-		border-radius: 5px;
+		border-radius: 3px;
 		border: 1px solid var(--z-stroke, var(--z-line));
-		background: var(--z-surface);
+		background: transparent;
 		font-family: var(--font-mono);
 		font-size: 10px;
 		font-weight: 600;
@@ -730,10 +849,9 @@
 	 * set the padding.
 	 */
 	.z-card {
-		border-radius: 10px;
+		border-radius: 5px;
 		border: 1px solid var(--z-hairline);
 		background: var(--z-surface);
-		box-shadow: var(--z-shadow-tactile);
 	}
 
 	/*
@@ -765,7 +883,7 @@
 		gap: 8px;
 		padding: 8px 16px;
 		border-top: 1px solid var(--z-hairline);
-		border-radius: 0 0 9px 9px;
+		border-radius: 0 0 4px 4px;
 		background: var(--z-canvas);
 		font-size: 12px;
 		color: var(--z-muted);
@@ -800,8 +918,8 @@
 	 * card, a selected folder. Reads the same vars as `.z-chip`.
 	 */
 	.z-hue-wash {
-		background: var(--z-fill, color-mix(in oklab, var(--z-rail) 7%, #ffffff));
-		border-color: var(--z-stroke, color-mix(in oklab, var(--z-rail) 30%, #ffffff));
+		background: var(--z-fill, color-mix(in oklab, var(--z-rail) 10%, var(--z-surface)));
+		border-color: var(--z-stroke, color-mix(in oklab, var(--z-rail) 40%, var(--z-surface)));
 	}
 
 	/*
@@ -824,8 +942,7 @@
 		min-height: 17px;
 		padding: 0 5px;
 		border: 1px solid var(--z-stroke);
-		border-bottom-width: 2px;
-		border-radius: 6px;
+		border-radius: 3px;
 		background: var(--z-fill);
 		color: var(--z-ink-on);
 		font-size: 11.5px;
@@ -860,7 +977,7 @@
 		justify-content: center;
 		width: 40px;
 		height: 40px;
-		border-radius: 10px;
+		border-radius: 5px;
 		border: 1px solid var(--z-stroke, var(--z-line));
 		background: var(--z-fill, var(--z-surface));
 		color: var(--z-ink-on, var(--z-muted));
@@ -885,12 +1002,38 @@
 	/* An open menu holds focus itself; the highlighted item shows where the keys are,
 	   so the browser's own ring round the whole menu says nothing. */
 	.z-menu {
-		border-radius: 12px;
-		border: 1px solid var(--z-line);
+		border-radius: 7px;
+		border: 1px solid var(--z-float-edge);
 		background: var(--z-surface);
 		padding: 6px;
 		box-shadow: var(--z-shadow-menu);
 		outline: none;
+	}
+
+	/* A menu arrives from its trigger: a short rise, over before the hand has moved. */
+	@media (prefers-reduced-motion: no-preference) {
+		.z-menu[data-state='open'] {
+			animation: z-menu-in 120ms var(--z-ease-out);
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.z-menu[data-state='open'] {
+			animation: z-fade-in 80ms linear;
+		}
+	}
+
+	@keyframes z-menu-in {
+		from {
+			opacity: 0;
+			transform: translateY(3px);
+		}
+	}
+
+	@keyframes z-fade-in {
+		from {
+			opacity: 0;
+		}
 	}
 
 	.z-menu-caption {
@@ -904,7 +1047,7 @@
 		align-items: center;
 		gap: 9px;
 		width: 100%;
-		border-radius: 8px;
+		border-radius: 4px;
 		padding: 7px 9px;
 		font-size: 13px;
 		font-weight: 500;
@@ -969,6 +1112,8 @@
 	 * to the tallest pane (a long sidebar) and pushes the others, and the status
 	 * line under them, off the bottom of the window. Each pane scrolls inside.
 	 *
+	 * Until the person drags the splitter the list takes a third of the window,
+	 * between the token's width and 520px, so a wider screen shows whole subjects.
 	 * The list's width is the person's (`--z-list-w`, from the splitter) only
 	 * while the window has room for it: it never takes more than half of what
 	 * the sidebar leaves, so the message is always the wider pane.
@@ -981,14 +1126,14 @@
 
 	@media (min-width: 768px) {
 		.z-shell {
-			grid-template-columns: min(var(--z-list-w, 480px), 50%) 1px minmax(0, 1fr);
+			grid-template-columns: min(var(--z-list-w, clamp(var(--z-list-width), 33vw, 520px)), 50%) 1px minmax(0, 1fr);
 		}
 	}
 
 	@media (min-width: 1024px) {
 		.z-shell[data-sidebar='open'] {
 			grid-template-columns:
-				var(--z-sidebar-width) min(var(--z-list-w, 480px), (100% - var(--z-sidebar-width)) / 2)
+				var(--z-sidebar-width) min(var(--z-list-w, clamp(var(--z-list-width), 33vw, 520px)), (100% - var(--z-sidebar-width)) / 2)
 				1px minmax(0, 1fr);
 		}
 	}

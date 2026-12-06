@@ -78,8 +78,9 @@ test('events stay visible when any of their calendars is shown', () => {
 });
 
 test('next calendar color skips colors already in use', () => {
-	assert.equal(nextCalendarColor(['#2563eb', '#7c3aed']), '#db2777');
-	assert.equal(nextCalendarColor(['#2563EB']), '#7c3aed');
+	assert.equal(nextCalendarColor([]), '#0d9488');
+	assert.equal(nextCalendarColor(['#0d9488', '#7c3aed']), '#db2777');
+	assert.equal(nextCalendarColor(['#0D9488']), '#7c3aed');
 });
 
 test('shareWith patches add, update, and remove principals', () => {

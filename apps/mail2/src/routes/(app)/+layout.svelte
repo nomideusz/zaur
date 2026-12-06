@@ -9,6 +9,7 @@
 	import { uploadFile } from '#lib/compose/attachments';
 	import { compose } from '#lib/compose/store.svelte.ts';
 	import PhoneTabBar from '#lib/components/mail/PhoneTabBar.svelte';
+	import SectionRail from '#lib/components/mail/SectionRail.svelte';
 	import ShellHeader from '#lib/components/mail/ShellHeader.svelte';
 	import { provideShell } from '#lib/shell.svelte.ts';
 	import { LiveUpdates } from '#lib/mail/live';
@@ -21,6 +22,7 @@
 	let { children }: { children: Snippet } = $props();
 
 	const shell = provideShell();
+	const onMail = $derived(page.route.id === '/(app)');
 
 	type BadgeNavigator = Navigator & {
 		setAppBadge?: (count: number) => Promise<void>;
@@ -182,14 +184,29 @@
 	     what floats on a phone's bottom edge (the dock, notices) above the tabs. -->
 	<div
 		bind:this={shell.frame}
-		class="relative flex h-full w-full max-w-[1780px] flex-col overflow-hidden bg-[var(--z-surface)]"
+		class="relative flex h-full w-full max-w-[1780px] flex-col overflow-hidden bg-[var(--z-canvas)]"
 		style:--z-tabbar-h={shell.tabs ? '56px' : '0px'}
 	>
 		<!-- Mail's bar claims the header (and steps it out on a phone) only once the
 		     page hydrates; until then the server's markup would show it empty above
 		     Mail's own phone bar, and the list would jump up when it went. -->
-		<ShellHeader bar={shell.bar} class={shell.bar ? shell.barClass : page.route.id === '/(app)' ? 'max-md:hidden' : ''} />
-		{@render children()}
+		<!-- A wide screen has a left column in every section: Mail's is its sidebar
+		     (the page's own), a sibling section's is the rail, with the same head and
+		     foot. Hidden with the sidebar (`[`), when the header carries them again. -->
+		<div class="flex min-h-0 w-full flex-1">
+			{#if !onMail}
+				<SectionRail class="max-lg:hidden {prefs.sidebarOpen ? '' : 'lg:hidden'}" />
+			{/if}
+			<div class="flex min-h-0 min-w-0 flex-1 flex-col">
+				<ShellHeader
+					bar={shell.bar}
+					railed={!onMail && prefs.sidebarOpen}
+					drawered={onMail}
+					class={shell.bar ? shell.barClass : onMail ? 'max-md:hidden' : ''}
+				/>
+				{@render children()}
+			</div>
+		</div>
 		<Toasts />
 		{#if shell.tabs}<PhoneTabBar />{/if}
 	</div>

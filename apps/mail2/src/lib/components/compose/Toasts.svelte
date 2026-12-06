@@ -40,7 +40,7 @@
 	<div class="z-toasts absolute flex flex-col items-center gap-2" style:z-index={compose.zTop + 2} data-docked={docked}>
 		{#each compose.toasts as toast (toast.id)}
 			<div
-				class="z-railed flex max-w-[min(380px,calc(100vw-3rem))] items-center gap-2.5 rounded-[10px] border border-[var(--z-line)] bg-[var(--z-surface)] py-2.5 pr-2 pl-[18px] shadow-[var(--z-shadow-menu)] max-md:max-w-none max-md:py-1.5 max-md:pr-1.5"
+				class="z-railed flex max-w-[min(380px,calc(100vw-3rem))] items-center gap-2.5 rounded-[7px] border border-[var(--z-float-edge)] bg-[var(--z-surface)] py-2.5 pr-2 pl-[18px] shadow-[var(--z-shadow-menu)] max-md:max-w-none max-md:py-1.5 max-md:pr-1.5"
 				style:--z-rail={TONE[toast.tone ?? 'info']}
 				style:--z-rail-inset="10px"
 				role="status"

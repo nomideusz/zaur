@@ -573,14 +573,6 @@
 
 <svelte:window onpointerdown={releaseKeys} onfocusin={releaseKeys} />
 
-<!-- Step markers, in the shell's status-dot vocabulary: the same ringed blue
-     dot that marks a draft with content in the dock. -->
-{#snippet stepDot(done: boolean)}
-	<span
-		class="size-[7px] shrink-0 rounded-full border {done ? 'border-[var(--z-accent-stroke)] bg-[var(--z-accent)]' : 'border-[var(--z-line)] bg-[var(--z-line)]'}"
-		aria-hidden="true"
-	></span>
-{/snippet}
 
 <!-- Primary, and recessed until there is a recipient — in any of the three rows; the key sits inside it on a desk. -->
 {#snippet sendButton(compact: boolean)}
@@ -606,7 +598,6 @@
 	{@const list = draft[field]}
 	{@const items = suggestionsFor(field)}
 	<div class="flex min-h-[28px] shrink-0 items-start gap-2.5 border-b border-[var(--z-hairline)] py-2 max-md:min-h-8 max-md:py-2.5">
-		<span class="flex h-[26px] shrink-0 items-center max-md:h-8">{@render stepDot(list.length > 0)}</span>
 
 		<!-- svelte-ignore a11y_no_static_element_interactions -->
 		<!-- svelte-ignore a11y_click_events_have_key_events -->
@@ -745,7 +736,7 @@
 					id={listboxId(field)}
 					role="listbox"
 					aria-label="Contact suggestions"
-					class="absolute top-[calc(100%+4px)] right-0 left-0 z-5 max-h-[214px] overflow-y-auto rounded-[10px] border border-[var(--z-line)] bg-[var(--z-surface)] p-1.5 shadow-[var(--z-shadow-menu)] {typed
+					class="absolute top-[calc(100%+4px)] right-0 left-0 z-5 max-h-[214px] overflow-y-auto rounded-[7px] border border-[var(--z-float-edge)] bg-[var(--z-surface)] p-1.5 {typed
 						? 'pointer-fine:hidden'
 						: items.length === 0
 							? 'pointer-events-none'
@@ -957,7 +948,7 @@
 	aria-label="Compose: {title}"
 	class="absolute flex flex-col overflow-hidden bg-[var(--z-surface)] {sheet
 		? 'inset-0'
-		: 'rounded-[12px] border border-[var(--z-line)] shadow-[0_24px_56px_rgba(11,18,32,0.26)]'} {draft.gesture
+		: 'rounded-[7px] border border-[var(--z-float-edge)]'} {draft.gesture
 		? 'transition-none'
 		: 'transition-[left,top,width,height] duration-[180ms]'}"
 	style:left={sheet ? undefined : `${rect.x}px`}
@@ -1098,7 +1089,6 @@
 				aria-label="Edit recipients"
 				onclick={unfold}
 			>
-				{@render stepDot(draft.to.length > 0)}
 				<span class="min-w-0 flex-1 truncate text-[var(--z-ink)]">
 					{#each foldedRows as row, index (row.label)}
 						{#if index > 0}<span class="mx-1.5 text-[var(--z-faint)]">·</span>{/if}
@@ -1113,7 +1103,6 @@
 			</button>
 		{:else if compose.identities.length > 1}
 			<label class="flex h-[45px] items-center gap-2.5 border-b border-[var(--z-hairline)] max-md:h-[54px]">
-				{@render stepDot(true)}
 				<span class="shrink-0 text-sm text-[var(--z-soft)]">From</span>
 				<select
 					value={draft.from}
@@ -1140,7 +1129,6 @@
 
 		<!-- Subject -->
 		<div class="{cramped ? 'hidden' : 'flex'} h-[45px] shrink-0 items-center gap-2.5 border-b border-[var(--z-hairline)] max-md:h-[54px] {subjectDim} transition-opacity duration-[160ms]">
-			{@render stepDot(step === 2)}
 			<input
 				id={subjectId}
 				type="text"
@@ -1337,7 +1325,7 @@
 			title={formatOpen ? 'Hide formatting' : 'Formatting'}
 			onclick={toggleFormat}
 		>
-			<span aria-hidden="true"><span class="font-serif">A</span>a</span>
+			<span aria-hidden="true">Aa</span>
 		</button>
 		<RichToolbar id={toolsId} off={draft.plain || !formatOpen} large={viewport.phone} class="overflow-x-auto {viewport.phone ? 'pr-4' : ''}" />
 		{#if viewport.phone && formatOpen && !draft.plain}

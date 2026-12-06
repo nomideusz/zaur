@@ -4,8 +4,9 @@
 	import BirdMark from '../BirdMark.svelte';
 
 	/**
-	 * The brand mark and the shell's home button (#lib/brand): Zaur's bird, in
-	 * its own colours as on the app icon, or elsewhere a plain envelope in the
+	 * The brand mark and the shell's home button (#lib/brand): Zaur's bird as a
+	 * silhouette in the ink (its colours are the app icon's, not the interface's),
+	 * or elsewhere a plain envelope in the
 	 * `--z-strong` ink and 1.3 stroke of the glyphs beside it. It is a button
 	 * among buttons, the same `btn-tactile` body. Clicking goes home (Mail); on
 	 * Mail it marks itself the current page.
@@ -46,10 +47,10 @@
 			onNavigate();
 		}
 	}}
-	class="btn-tactile !size-8 shrink-0 !p-0 {className}"
+	class="z-icon-btn !size-8 shrink-0 !text-[var(--z-ink)] {className}"
 >
 	{#if hasBird}
-		<BirdMark class="w-[22px]" />
+		<BirdMark mono class="w-[22px]" />
 	{:else}
 		<svg class="size-4 text-[var(--z-strong)]" viewBox="0 0 16 16" fill="none" aria-hidden="true">
 			<g stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round">

@@ -1,9 +1,6 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { identityStyle } from '#lib/mail/colors';
 	import { offered } from '#lib/features';
-	import { initials } from '#lib/mail/rows';
-	import { whoami } from '../../../routes/session.remote';
 	import { sectionIcon, sections } from './SectionTabs.svelte';
 
 	/**
@@ -14,13 +11,11 @@
 	 * switching lives there. The shell leaves the row out while Mail reads a
 	 * thread; it also steps aside for the keyboard.
 	 */
-	const who = whoami();
-	const session = $derived(who.current ?? null);
 	const shown = $derived(sections.filter((section) => offered(section.href, page.data.features)));
 </script>
 
 <nav
-	class="z-tabbar grid h-14 shrink-0 border-t border-[var(--z-line)] bg-[var(--z-surface)] select-none md:hidden"
+	class="z-tabbar grid h-14 shrink-0 border-t border-[var(--z-hairline)] bg-[var(--z-surface)] select-none md:hidden"
 	aria-label="Sections"
 	style="grid-template-columns: repeat({shown.length}, minmax(0, 1fr))"
 >
@@ -39,13 +34,7 @@
 			}}
 		>
 			<span class="grid h-7 w-12 place-items-center rounded-full {current ? 'bg-[var(--z-accent-soft)]' : ''}">
-				{#if section.href === '/settings' && session}
-					<span class="z-avatar !size-6 !text-[11px]" style={identityStyle(session.username)} aria-hidden="true">
-						{initials(session.displayName ?? '', session.username)}
-					</span>
-				{:else}
-					{@render sectionIcon(section.href, 'size-[18px]')}
-				{/if}
+				{@render sectionIcon(section.href, 'size-[18px]')}
 			</span>
 			{section.label}
 		</a>

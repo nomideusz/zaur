@@ -97,7 +97,7 @@ export const AI_CONFIDENCE_FLOOR: Record<AiConfidence, number> = { cautious: 0.7
 
 export const DEFAULT_PREFS: Prefs = {
 	sidebarOpen: true,
-	listWidth: 480,
+	listWidth: 397,
 	calendarSidebarWidth: 240,
 	pageSize: 50,
 	markReadOnOpen: true,
@@ -193,7 +193,7 @@ export function mergeAccountPrefs(local: Prefs, remote: Partial<AccountPrefs> | 
 	return merged;
 }
 
-export const LIST_MIN = 380;
+export const LIST_MIN = 320;
 export const LIST_MAX = 760;
 export const CALENDAR_SIDEBAR_MIN = 200;
 export const CALENDAR_SIDEBAR_MAX = 440;

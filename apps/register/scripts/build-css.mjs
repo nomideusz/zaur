@@ -1,5 +1,5 @@
 // Builds public/app.css from src/app.css (@zaur/ui's tokens + base, plus register's
-// own bits) and copies @zaur/ui's Ioskeley Mono next to it. The Docker image has no
+// own bits) and copies @zaur/ui's faces (Source Sans 3, Ioskeley Mono) next to it. The Docker image has no
 // build step, so both outputs are committed: run this after touching any of
 // the inputs, or packages/ui.
 import { execFileSync } from 'node:child_process';
@@ -17,9 +17,19 @@ execFileSync(join(root, 'node_modules/.bin/tailwindcss'), ['-i', 'src/app.css', 
 });
 
 // tokens.css points at ./fonts/ beside itself; here they are served from /fonts/.
-writeFileSync(out, readFileSync(out, 'utf8').replace(/url\([^)]*?(IoskeleyMono-[\w-]+\.woff2)\)/g, 'url(/fonts/$1)'));
+writeFileSync(out, readFileSync(out, 'utf8').replace(/url\([^)]*?((?:IoskeleyMono|SourceSans3)-[\w-]+\.woff2)\)/g, 'url(/fonts/$1)'));
 
 mkdirSync(join(root, 'public/fonts'), { recursive: true });
-for (const file of ['IoskeleyMono-Regular.woff2', 'IoskeleyMono-Medium.woff2', 'IoskeleyMono-SemiBold.woff2', 'OFL.txt']) {
+for (const file of [
+  'SourceSans3-latin-normal.woff2',
+  'SourceSans3-latin-ext-normal.woff2',
+  'SourceSans3-latin-italic.woff2',
+  'SourceSans3-latin-ext-italic.woff2',
+  'SourceSans3-OFL.txt',
+  'IoskeleyMono-Regular.woff2',
+  'IoskeleyMono-Medium.woff2',
+  'IoskeleyMono-SemiBold.woff2',
+  'OFL.txt',
+]) {
   copyFileSync(join(fonts, file), join(root, 'public/fonts', file));
 }

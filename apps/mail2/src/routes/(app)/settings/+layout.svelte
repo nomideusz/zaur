@@ -4,7 +4,6 @@
 	import SectionShell from '#lib/components/mail/SectionShell.svelte';
 	import { offered } from '#lib/features';
 	import { SETTINGS_GROUPS, settingsSection } from '#lib/settings/sections';
-	import { CHANNELS, channelStyle } from '#lib/mail/colors';
 	import { adoptAccountPrefs } from '#lib/settings.svelte.ts';
 	import { getShell } from '#lib/shell.svelte.ts';
 	import { prefNotSaved } from '#lib/accounts';
@@ -25,7 +24,6 @@
 		adoptAccountPrefs(accountPrefsResource.current ?? null, setAccountPrefs, prefNotSaved);
 	});
 
-	const selected = channelStyle(CHANNELS.correspondence);
 	// Only the pages this server has something for (#lib/features).
 	const groups = $derived(
 		SETTINGS_GROUPS.map((group) => ({ ...group, items: group.items.filter((item) => offered(item.href, page.data.features)) }))
@@ -39,7 +37,7 @@
 	<div class="flex min-h-0 flex-1 pointer-coarse:[&_:is(.btn-tactile,.z-segment,.z-field)]:min-h-10 pointer-coarse:[&_:is(.btn-tactile,.z-segment)]:min-w-10 max-md:[&_select]:text-base">
 		<!-- The pages, as mail's sidebar lists folders: same column, same rows. -->
 		<nav
-			class="w-[var(--z-sidebar-width)] shrink-0 overflow-y-auto border-r border-[var(--z-line)] bg-[var(--z-surface)] px-3 py-4 select-none max-md:hidden"
+			class="w-[var(--z-sidebar-width)] shrink-0 overflow-y-auto border-r border-[var(--z-hairline)] bg-[var(--z-canvas)] px-3 py-4 select-none max-md:hidden"
 			aria-label="Settings"
 		>
 			{#each groups as group, index (group.label)}
@@ -50,12 +48,9 @@
 						<li>
 							<a
 								href={item.href}
-								aria-current={on ? 'page' : undefined}
+								aria-current={on ? 'true' : undefined}
 								data-sveltekit-preload-data="hover"
-								class="z-railed flex w-full items-center rounded-[8px] border py-[7px] pr-2 pl-[18px] text-[13.5px] transition-[background-color,border-color] duration-[120ms] {on
-									? 'z-hue-wash font-semibold text-[var(--z-ink-on)]'
-									: 'border-transparent font-medium text-[var(--z-strong)] hover:bg-[var(--z-hover)]'}"
-								style="{selected};--z-rail-inset:6px;--z-rail-strength:{on ? '1' : '0'}"
+								class="z-nav-row"
 							>
 								<span class="min-w-0 truncate">{item.label}</span>
 							</a>
@@ -65,7 +60,7 @@
 			{/each}
 		</nav>
 
-		<div class="min-h-0 flex-1 overflow-y-auto bg-[var(--z-canvas)]">
+		<div class="min-h-0 flex-1 overflow-y-auto bg-[var(--z-surface)]">
 			<div class="flex max-w-[720px] flex-col gap-4 px-8 py-7 max-md:px-4 max-md:py-4">
 				<!-- On a phone, Account is the settings home: the profile card says what it is. -->
 				<header class="flex items-start gap-2.5 {isRoot ? 'max-md:sr-only' : ''}">

@@ -1,11 +1,10 @@
 <script lang="ts">
-	import { goto } from '$app/navigation';
 	import type { MailboxDTO, SharedMailboxDTO } from '#lib/mail/types';
-	import { channelStyle, identityStyle, labelChannel, mailboxChannel, type Channel } from '#lib/mail/colors';
-	import { LABEL_FILTERS, filterName, type ListFilter } from '#lib/mail/labels';
-	import { initials } from '#lib/mail/rows';
 	import { acceptsMoves } from '#lib/mail/folders';
 	import { whoami } from '../../../routes/session.remote';
+	import NavIcon, { mailboxIcon, type NavIconName } from './NavIcon.svelte';
+	import SideBrand from './SideBrand.svelte';
+	import SideSections from './SideSections.svelte';
 
 	interface Props {
 		mailboxes: MailboxDTO[] | undefined;
@@ -15,11 +14,6 @@
 		activeAccount?: string | null;
 		activeMailboxId: string | null;
 		onSelectMailbox: (id: string, account: string | null) => void;
-		/** The list's filter; the Labels group sets it. */
-		filter: ListFilter;
-		onFilter: (value: ListFilter) => void;
-		/** Unseen mail under each label in the open folder, keyed by filter. */
-		labelCounts: Record<string, number> | undefined;
 		onNewMessage: () => void;
 		/** Set when the sidebar is a drawer: on a phone it gets a header and a way to close. Settled once it is shut. */
 		onClose?: () => void | Promise<void>;
@@ -33,9 +27,6 @@
 		activeAccount = null,
 		activeMailboxId,
 		onSelectMailbox,
-		filter,
-		onFilter,
-		labelCounts,
 		onNewMessage,
 		onClose,
 		onDropThread
@@ -50,25 +41,19 @@
 </script>
 
 <!--
-	A row in a channel: the open folder (or the label in force) takes the
-	channel's fill and stroke and its rail lights. Its swatch names the hue the
-	way the Move to menu does: a square for a folder, where you are
-	(`aria-current`); a dot for a label, a switch (`aria-pressed`). Checkboxes
-	are kept for picking messages.
+	A row of the sidebar: a glyph, a name, an unseen count in the mono. Where
+	you are sits one step darker and bold; nothing else marks it. The sidebar
+	names places and nothing else: what the list shows of a place (unseen,
+	flagged, a category) is picked at the head of the list (`FilterMenu`).
+	Colour is state: a folder takes red only while junk is waiting in it.
 -->
-{#snippet navRow(name: string, channel: Channel, on: boolean, count: number, onclick: () => void, toggle = false, depth = 0, dropId: string | null = null)}
+{#snippet navRow(name: string, icon: NavIconName, on: boolean, count: number, onclick: () => void, options: { depth?: number; dropId?: string | null; alarm?: boolean } = {})}
+	{@const dropId = options.dropId ?? null}
 	<button
 		type="button"
-		class="z-railed flex w-full items-center gap-2.5 rounded-[8px] border py-[7px] pr-2 pl-[18px] text-left text-[13.5px] transition-[background-color,border-color] duration-[120ms] focus-visible:outline-offset-[-1px] max-md:min-h-11 max-md:text-[15px] {on
-			? 'z-hue-wash font-semibold'
-			: 'border-transparent font-medium text-[var(--z-strong)] hover:bg-[var(--z-hover)]'} {dropId && dropOn === dropId
-			? '!border-[var(--z-stroke)] bg-[var(--z-hover)]'
-			: ''}"
-		style="{channelStyle(channel)};--z-rail-inset:6px;--z-rail-strength:{on ? '1' : '0'}"
-		style:color={on ? channel.ink : undefined}
-		style:padding-left={depth ? `${18 + depth * 14}px` : undefined}
-		aria-current={!toggle && on ? 'true' : undefined}
-		aria-pressed={toggle ? on : undefined}
+		class="z-nav-row {dropId && dropOn === dropId ? 'z-nav-drop' : ''}"
+		style:padding-left={options.depth ? `${10 + options.depth * 14}px` : undefined}
+		aria-current={on ? 'true' : undefined}
 		{onclick}
 		ondragover={(event) => {
 			if (!dropId || !onDropThread || !event.dataTransfer?.types.includes(THREAD)) return;
@@ -86,43 +71,29 @@
 			onDropThread?.(dropId, threadId);
 		}}
 	>
-		<span
-			class="mx-1 inline-block size-2.5 shrink-0 border {toggle ? 'rounded-full' : 'rounded-[3px]'}"
-			style:background-color={on ? channel.solid : channel.fill}
-			style:border-color={on ? channel.solid : channel.stroke}
-			aria-hidden="true"
-		></span>
+		<span class="z-nav-glyph" style:color={options.alarm ? 'var(--z-ch-discard-stroke)' : undefined}>
+			<NavIcon name={icon} class="size-[19px]" />
+		</span>
 		<span class="min-w-0 flex-1 truncate">{name}</span>
 		{#if count > 0}
-			<span
-				class="z-count"
-				style:--z-stroke={on ? channel.stroke : 'var(--z-line)'}
-				style:--z-ink-on={on ? channel.ink : 'var(--z-muted)'}
-			>
+			<span class="z-nav-count" style:color={options.alarm ? 'var(--z-danger)' : undefined}>
 				{count}<span class="sr-only">&nbsp;unread</span>
 			</span>
 		{/if}
 	</button>
 {/snippet}
 
-<aside
-	class="flex h-full w-full shrink-0 flex-col border-r border-[var(--z-line)] bg-[var(--z-surface)] select-none"
-	aria-label="Mailboxes"
->
+<aside class="z-side flex h-full w-full shrink-0 flex-col select-none" aria-label="Mailboxes">
 	{#if onClose}
 		<!--
 			On a phone the drawer is the folders and nothing else: sections are the
 			tab row along the bottom, accounts are Settings → Account. The header
-			says whose folders these are. From `md` the shell header is back and the
-			drawer is just the list.
+			says whose folders these are.
 		-->
 		<div class="flex h-14 shrink-0 items-center gap-2.5 border-b border-[var(--z-hairline)] pr-2 pl-4 md:hidden">
 			{#if session}
-				<span class="z-avatar !size-8 !text-[11px]" style={identityStyle(session.username)} aria-hidden="true">
-					{initials(session.displayName ?? '', session.username)}
-				</span>
 				<span class="min-w-0 flex-1">
-					<span class="block truncate text-[14px] font-semibold text-[var(--z-ink)]">{session.displayName ?? session.username}</span>
+					<span class="block truncate text-[15px] font-semibold text-[var(--z-ink)]">{session.displayName ?? session.username}</span>
 					{#if session.displayName}
 						<span class="z-mono block truncate text-[12px] text-[var(--z-soft)]">{session.username}</span>
 					{/if}
@@ -130,47 +101,39 @@
 			{:else}
 				<span class="flex-1"></span>
 			{/if}
-			<button type="button" class="z-icon-btn !size-11 shrink-0 !rounded-[10px]" aria-label="Close folder list" onclick={onClose}>
+			<button type="button" class="z-icon-btn !size-11 shrink-0" aria-label="Close folder list" onclick={onClose}>
 				<svg class="size-4" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-					<path d="M4.5 4.5l7 7M11.5 4.5l-7 7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+					<path d="M4.5 4.5l7 7M11.5 4.5l-7 7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
 				</svg>
 			</button>
 		</div>
 	{/if}
 
-	<div class="flex-1 overflow-y-auto px-3 py-4">
-		<h2 class="z-caption mb-[9px] flex items-center justify-between px-1.5">
-			Mailboxes
-			<!-- As a drawer it is a history entry of its own: that one is left first, so
-			     Back from the folder settings lands on the list, drawer shut. (Replacing
-			     it with the link instead leaves Back on a URL of Mail showing Settings:
-			     the router takes the step for one between two states of the same page.)
-			     The negative margins are the touch target, without moving the caption. -->
-			<a
-				href="/settings/folders"
-				aria-label="Edit folders"
-				class="font-medium text-[var(--z-soft)] hover:text-[var(--z-accent)] max-md:-my-3.5 max-md:-mr-3 max-md:px-3 max-md:py-3.5"
-				onclick={onClose
-					? (event) => {
-							event.preventDefault();
-							void Promise.resolve(onClose()).then(() => goto('/settings/folders'));
-						}
-					: undefined}
-			>Edit</a>
-		</h2>
+	<!-- The name of the place, and the one filled control. A phone's bar has its own of both. -->
+	<div class="shrink-0 pr-3 pb-[17px] pl-4 max-md:hidden">
+		<SideBrand class="max-md:hidden" />
+		<button type="button" class="btn-tactile btn-primary z-side-new max-lg:mt-4" onclick={onNewMessage} title="New message (c)">
+			<NavIcon name="compose" class="size-5" />
+			<span>New message</span>
+		</button>
+	</div>
+
+	<div class="min-h-0 flex-1 overflow-y-auto pr-2.5 pb-3 pl-3 max-md:pt-3">
 		<ul class="flex flex-col gap-[3px]" role="list">
 			{#if mailboxes}
 				{#each mailboxes as mailbox (mailbox.id)}
 					{@const isSelected = !activeAccount && mailbox.id === activeMailboxId}
 					<li>
-						{@render navRow(mailbox.name, mailboxChannel(mailbox.kind), isSelected, mailbox.unread, () =>
-							onSelectMailbox(mailbox.id, null), false, mailbox.depth, isSelected || !acceptsMoves(mailbox) ? null : mailbox.id
-						)}
+						{@render navRow(mailbox.name, mailboxIcon(mailbox.kind), isSelected, mailbox.unread, () => onSelectMailbox(mailbox.id, null), {
+							depth: mailbox.depth,
+							dropId: isSelected || !acceptsMoves(mailbox) ? null : mailbox.id,
+							alarm: mailbox.kind === 'junk' && mailbox.unread > 0
+						})}
 					</li>
 				{/each}
 			{:else}
 				{#each ['Inbox', 'Drafts', 'Sent', 'Archive', 'Trash'] as name (name)}
-					<li class="z-skeleton h-9 rounded-[8px] bg-[var(--z-sunken)] max-md:h-11"></li>
+					<li class="z-skeleton h-[29px] rounded-[5px] bg-[var(--z-sunken)] max-md:h-11"></li>
 				{/each}
 			{/if}
 		</ul>
@@ -178,58 +141,43 @@
 		<!--
 			A mailbox shared with you is a group of its own, under its owner's
 			address: just its Inbox until you open it, then every folder you can see.
-			The address is set in mono, like every address; "Shared" sits where
-			Mailboxes has Edit, so a phone says what the group is without a tooltip.
 		-->
 		{#each shared as box (box.id)}
 			{@const open = box.id === activeAccount}
-			<h2 class="z-caption mt-5 mb-[9px] flex items-baseline gap-2 px-1.5" title="Shared with you by {box.name}">
+			<div class="z-seam mx-1 mt-[13px] mb-[9px]" aria-hidden="true"></div>
+			<h2 class="z-caption mb-1 flex items-baseline gap-2 px-2.5" title="Shared with you by {box.name}">
 				<span class="z-mono min-w-0 flex-1 truncate text-[12px]">{box.name}</span>
 				<span class="shrink-0">Shared</span>
 			</h2>
 			<ul class="flex flex-col gap-[3px]" role="list">
 				{#each open ? box.mailboxes : box.mailboxes.filter((mailbox) => mailbox.kind === 'inbox') as mailbox (mailbox.id)}
 					<li>
-						{@render navRow(mailbox.name, mailboxChannel(mailbox.kind), open && mailbox.id === activeMailboxId, mailbox.unread, () =>
-							onSelectMailbox(mailbox.id, box.id), false, open ? mailbox.depth : 0
-						)}
+						{@render navRow(mailbox.name, mailboxIcon(mailbox.kind), open && mailbox.id === activeMailboxId, mailbox.unread, () => onSelectMailbox(mailbox.id, box.id), {
+							depth: open ? mailbox.depth : 0
+						})}
 					</li>
 				{/each}
 			</ul>
 		{/each}
-
-		<!--
-			Labels narrow the open folder to what a message carries — your flag, the
-			server's "important", a category — so the folder above stays ticked. One
-			label at a time: it is the list's filter, the one the header's Flagged and
-			Label… show too, and ticking the ticked one lets go of it.
-		-->
-		<h2 class="z-caption mt-5 mb-[9px] px-1.5">Labels</h2>
-		<ul class="flex flex-col gap-[3px]" role="list">
-			{#each LABEL_FILTERS as label (label)}
-				{@const isOn = filter === label}
-				<li>
-					{@render navRow(filterName(label), labelChannel(label), isOn, labelCounts?.[label] ?? 0, () =>
-						onFilter(isOn ? 'all' : label), true
-					)}
-				</li>
-			{/each}
-		</ul>
 	</div>
 
-	<!-- New message: the one filled control in the sidebar, with its key. A phone's bar has its own. -->
-	<div class="border-t border-[var(--z-hairline)] p-3 max-md:hidden">
-		<button
-			type="button"
-			class="btn-tactile btn-primary h-[34px] w-full text-[13px]"
-			onclick={onNewMessage}
-			title="New message (c)"
-		>
-			<svg class="size-3.5" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-				<path d="M8 3.5v9M3.5 8h9" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" />
-			</svg>
-			<span>New message</span>
-			<kbd class="z-kbd z-kbd-inverse !h-[18px]" aria-hidden="true">c</kbd>
-		</button>
-	</div>
+	<!-- The suite's sections and the account, under the mail they sit beside. A tablet's header and a phone's tab row carry them instead. -->
+	<SideSections class="max-md:hidden" />
 </aside>
+
+<style>
+	.z-side {
+		background: var(--z-canvas);
+		border-right: 1px solid var(--z-hairline);
+	}
+
+	.z-side-new {
+		width: 100%;
+		height: 36px;
+		justify-content: flex-start;
+		gap: 10px;
+		padding: 0 12px;
+		font-size: 14px;
+	}
+
+</style>

@@ -51,8 +51,15 @@ export function shareWithPointerPatch(
 	return update;
 }
 
+/**
+ * The colours offered for a calendar, in the order a new one takes them. Teal
+ * leads: a person's first calendar, and one the server stores no colour for,
+ * is not blue (the suite's interface has no blue; a calendar may still be
+ * given it). Blue and teal changed places; the rest keep their order, so a
+ * calendar coloured by its position keeps its colour.
+ */
 export const CALENDAR_COLORS = [
-	'#2563eb',
+	'#0d9488',
 	'#7c3aed',
 	'#db2777',
 	'#ea580c',
@@ -61,7 +68,7 @@ export const CALENDAR_COLORS = [
 	'#ca8a04',
 	'#dc2626',
 	'#4f46e5',
-	'#0d9488'
+	'#2563eb'
 ];
 
 const FULL_RIGHTS: CalendarRights = {
