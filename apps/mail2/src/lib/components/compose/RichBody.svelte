@@ -14,7 +14,7 @@
 	import { plainTextToSafeHtml } from '@zaur/mail-core/email/text';
 	import { richToText } from '#lib/compose/plain';
 	import { prepareEditorHtml } from '#lib/email/html';
-	import { loadTrix } from '#lib/compose/trix';
+	import { HELD_SELECTION, loadTrix } from '#lib/compose/trix';
 	import { normalizeLinkAddress, trailingAddress } from '#lib/compose/links';
 
 	interface TrixAttachment {
@@ -85,7 +85,10 @@
 		const init = () => {
 			// The one door HTML comes in by. What was written here passes unchanged; a draft
 			// from elsewhere loses what would make this page fetch (`prepareEditorHtml`).
-			const seed = (html && prepareEditorHtml(html)) || plainTextToSafeHtml(text);
+			// The `---` over a quote marks it in plain text; here the quote is marked already.
+			const seed =
+				(html && prepareEditorHtml(html)) ||
+				plainTextToSafeHtml(text).replace(/(<blockquote class="z-email-quote">)-{3}<br>/, '$1');
 			loading = true;
 			// A reply opens on an empty line above its quote, not inside it.
 			node.editor.loadHTML(seed.startsWith('<blockquote') ? `<div><br></div>${seed}` : seed);
@@ -170,8 +173,8 @@
 			autolink();
 			if (loading || node.value === known) return;
 			// While the link dialog is up Trix paints the held selection into the document
-			// itself (a highlight span). It is gone on close, which reports again.
-			if (node.value.includes('background-color: highlight')) return;
+			// itself (a span in HELD_SELECTION). It is gone on close, which reports again.
+			if (node.value.includes(HELD_SELECTION)) return;
 			// Trix measures a picture once it has loaded and writes the size in. That is the
 			// editor settling, not the reader writing: a draft only opened is not saved back.
 			const settled = unsized(node.value) === unsized(known);
@@ -299,7 +302,7 @@
 	:global(trix-editor.z-rich pre) {
 		margin: 0.4em 0;
 		padding: 0.6em 0.8em;
-		border-radius: 6px;
+		border-radius: 5px;
 		background: var(--z-sunken);
 		font-family: var(--font-mail-mono);
 		font-size: 0.9em;
@@ -326,7 +329,7 @@
 		display: block;
 		max-width: 100%;
 		height: auto;
-		border-radius: 6px;
+		border-radius: 5px;
 	}
 	:global(trix-editor.z-rich [data-trix-mutable]:not(.attachment__caption-editor)) {
 		user-select: none;

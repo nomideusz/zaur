@@ -8,7 +8,7 @@
 
 <script lang="ts">
 	import { ask } from '#lib/confirm.svelte.ts';
-	import { owesAttachment, attachmentKind, formatAttachmentSize } from '#lib/compose/attachments';
+	import { owesAttachment, formatAttachmentSize } from '#lib/compose/attachments';
 	import { AUTO_H, EDGE, PANEL_TOP, autoHeight, clamp, clampPanel, computeStep, fitPanel, focusRect } from '#lib/compose/layout';
 	import { hasDraftContent } from '#lib/compose/draft-save';
 	import { backLayer } from '#lib/back-layer.svelte.ts';
@@ -18,7 +18,6 @@
 	import RichBody from './RichBody.svelte';
 	import RichToolbar from './RichToolbar.svelte';
 	import ActionIcon from '#lib/components/mail/ActionIcon.svelte';
-	import { attachmentBadge } from '#lib/mail/colors';
 	import Tooltip from '#lib/components/ui/Tooltip.svelte';
 	import { Popover } from '@ark-ui/svelte/popover';
 	import { Menu } from '@ark-ui/svelte/menu';
@@ -48,6 +47,7 @@
 	let headerEl = $state<HTMLElement | null>(null);
 	let fileInputEl = $state<HTMLInputElement | null>(null);
 	let fromColumn = $state<HTMLDivElement | null>(null);
+	let attachButton = $state<HTMLButtonElement | null>(null);
 
 	const fieldId = (field: RecipientField) => `compose-${field}-${draft.id}`;
 	const listboxId = (field: RecipientField) => `compose-suggestions-${field}-${draft.id}`;
@@ -653,6 +653,21 @@
 		compose.setPlain(draft.id, !draft.plain);
 	}
 
+	/**
+	 * A file taken away by keyboard hands the focus on: to the file that took its
+	 * place, the one before it, or the paperclip when it was the last.
+	 */
+	function removeAttachment(id: string) {
+		const buttons = () => [...(panelEl?.querySelectorAll<HTMLElement>('[data-attachment-remove]') ?? [])];
+		const before = buttons();
+		const at = before.findIndex((button) => button.dataset.attachmentRemove === id);
+		const held = before[at] === document.activeElement;
+		removing(() => compose.removeAttachment(draft.id, id));
+		if (!held) return;
+		const after = buttons();
+		(after[Math.min(at, after.length - 1)] ?? attachButton)?.focus();
+	}
+
 	function removeChip(event: MouseEvent, field: RecipientField, email: string) {
 		event.stopPropagation();
 		removing(() => compose.removeRecipient(draft.id, field, email));
@@ -738,7 +753,7 @@
 							>
 								<button
 									type="button"
-									class="max-w-[160px] truncate rounded-[2px] px-1.5 transition-colors hover:bg-[var(--z-selected)]"
+									class="max-w-[240px] truncate rounded-[2px] px-1.5 transition-colors hover:bg-[var(--z-selected)]"
 									aria-label="Edit {person.name || person.email}"
 									onpointerdown={(event) => event.stopPropagation()}
 									onclick={(event) => startEdit(event, field, person)}
@@ -760,7 +775,7 @@
 						{/snippet}
 						<div class="flex min-w-0 items-center gap-2">
 							<span
-								class="flex size-[22px] shrink-0 items-center justify-center rounded-[5px] border border-[var(--z-line)] text-[10px] font-bold text-[var(--z-strong)]"
+								class="flex size-[22px] shrink-0 items-center justify-center rounded-[5px] border border-[var(--z-line)] text-[11px] font-bold text-[var(--z-strong)]"
 								aria-hidden="true"
 							>
 								{initials(person.name, person.email)}
@@ -838,7 +853,7 @@
 							}}
 						>
 							<span
-								class="flex size-[26px] shrink-0 items-center justify-center rounded-[5px] border border-[var(--z-line)] text-[10px] font-bold text-[var(--z-strong)] max-md:text-[12px]"
+								class="flex size-[26px] shrink-0 items-center justify-center rounded-[5px] border border-[var(--z-line)] text-[11px] font-bold text-[var(--z-strong)] max-md:text-[12px]"
 							>
 								{initials(suggestion.name, suggestion.email)}
 							</span>
@@ -968,27 +983,19 @@
 					: 'px-4'}"
 		>
 			{#each draft.attachments as attachment (attachment.id)}
-				{@const badge = attachmentBadge(attachment.type)}
 				{@const failed = attachment.status === 'error'}
 				<!--
-					Uploading replaces the size with a progress rule; a failure turns the
-					whole chip into the discard channel and offers the one action worth
-					having, Retry — the file is kept until it lands.
+					The reader's file, at the size of a row: an outline, the clip, the name and size
+					in the mono. Uploading replaces the size with a progress rule; a failure turns
+					the chip into the discard channel and offers Retry: the file is kept until it lands.
 				-->
 				<span
-					class="flex h-[30px] max-w-full shrink-0 items-center gap-2 rounded-[8px] border pr-1.5 pl-1.5 {failed
+					class="flex h-[30px] max-w-full shrink-0 items-center gap-2 rounded-[5px] border pr-1 pl-2 {failed
 						? 'border-[var(--z-ch-discard-stroke)] bg-[var(--z-ch-discard-fill)]'
-						: 'border-[var(--z-line)] bg-[var(--z-surface)] shadow-[var(--z-shadow-tactile)]'}"
+						: 'border-[var(--z-line)]'}"
 				>
-					<span
-						class="flex h-5 min-w-5 items-center justify-center rounded-[5px] border px-1 text-[9px] font-bold uppercase"
-						style:background-color={failed ? 'var(--z-surface)' : badge.bg}
-						style:border-color={failed ? 'var(--z-ch-discard-stroke)' : badge.border}
-						style:color={failed ? 'var(--z-ch-discard-ink)' : badge.text}
-					>
-						{attachmentKind(attachment.name, attachment.type)}
-					</span>
-					<span class="max-w-[180px] min-w-0 truncate text-[13px] font-medium {failed ? 'text-[var(--z-ch-discard-ink)]' : 'text-[var(--z-body)]'}">
+					<ActionIcon name="clip" class="size-[15px] shrink-0 {failed ? 'text-[var(--z-ch-discard-ink)]' : 'text-[var(--z-muted)]'}" />
+					<span class="z-mono max-w-[180px] min-w-0 truncate text-[12px] {failed ? 'text-[var(--z-ch-discard-ink)]' : 'text-[var(--z-ink)]'}">
 						{attachment.name}
 					</span>
 					{#if attachment.status === 'uploading'}
@@ -996,22 +1003,23 @@
 							<span class="block h-full w-3/5 bg-[var(--z-accent)]"></span>
 						</span>
 					{:else if failed}
-						<span class="z-mono shrink-0 text-[10.5px] text-[var(--z-ch-discard-ink)]">Failed · {formatAttachmentSize(attachment.size)}</span>
+						<span class="z-mono shrink-0 text-[12px] text-[var(--z-ch-discard-ink)]">Failed · {formatAttachmentSize(attachment.size)}</span>
 						<button
 							type="button"
-							class="btn-tactile !h-[22px] !rounded-[6px] !border-[var(--z-ch-discard-line)] !px-2 !text-[11px] !font-semibold !text-[var(--z-ch-discard-ink)]"
+							class="btn-tactile !h-[22px] !rounded-[3px] !border-[var(--z-ch-discard-line)] !px-2 !text-[12px] !font-semibold !text-[var(--z-ch-discard-ink)]"
 							onclick={() => compose.retryAttachment(draft.id, attachment.id)}
 						>
 							Retry
 						</button>
 					{:else}
-						<span class="z-mono shrink-0 text-[10.5px] text-[var(--z-soft)]">{formatAttachmentSize(attachment.size)}</span>
+						<span class="z-mono shrink-0 text-[12px] text-[var(--z-muted)]">{formatAttachmentSize(attachment.size)}</span>
 					{/if}
 					<button
 						type="button"
-						class="z-icon-btn !size-[18px] !rounded-[5px] {failed ? 'hover:!bg-[color-mix(in_oklab,var(--z-surface)_70%,transparent)]' : ''}"
+						class="z-icon-btn !size-[22px] !rounded-[3px] {failed ? 'hover:!bg-[color-mix(in_oklab,var(--z-surface)_70%,transparent)]' : ''}"
 						aria-label="Remove {attachment.name}"
-						onclick={() => removing(() => compose.removeAttachment(draft.id, attachment.id))}
+						data-attachment-remove={attachment.id}
+						onclick={() => removeAttachment(attachment.id)}
 					>
 						<svg class="size-2.5" viewBox="0 0 16 16" fill="none" aria-hidden="true">
 							<path d="M4.5 4.5l7 7M11.5 4.5l-7 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
@@ -1038,12 +1046,14 @@
 	bind:this={panelEl}
 	role="dialog"
 	tabindex="-1"
+	aria-modal={focus || undefined}
+	data-formatting={formatting || undefined}
 	aria-label="Compose: {title}"
 	class="absolute flex flex-col overflow-hidden bg-[var(--z-surface)] {sheet
 		? 'inset-0'
 		: 'rounded-[7px] border border-[var(--z-float-edge)]'} {draft.gesture
 		? 'transition-none'
-		: 'transition-[left,top,width,height] duration-[180ms]'}"
+		: 'transition-[left,top,width,height] duration-[180ms] motion-reduce:transition-none'}"
 	style:left={sheet ? undefined : `${rect.x}px`}
 	style:top={sheet ? undefined : `${rect.y}px`}
 	style:width={sheet ? undefined : `${rect.w}px`}
@@ -1135,7 +1145,7 @@
 				<!-- Never less than this: with a long subject it is what is left of the bar to drag the window by. -->
 				<span class="min-w-12 flex-1" aria-hidden="true"></span>
 			{#if saveLabel}
-				<span class="z-mono shrink-0 text-[10.5px] text-[var(--z-soft)]">{saveLabel}</span>
+				<span class="z-mono shrink-0 text-[12px] text-[var(--z-soft)]">{saveLabel}</span>
 			{/if}
 
 			<div class="flex items-center gap-1">
@@ -1191,11 +1201,8 @@
 			To, Cc and Bcc are one row drawn three times. Each is a chip list with
 			completion over the same address book, so a wrong address in Cc is
 			caught where a wrong address in To always was — the two used to be bare
-			comma-separated inputs that were only parsed at send.
-
-			The field's name is its placeholder, not a label in a 72px gutter: a
-			row with chips in it says what it is, and on a phone that gutter was a
-			fifth of the screen spent saying "To".
+			comma-separated inputs that were only parsed at send. Each row names
+			itself at its start, as From does.
 		-->
 		<!-- Only an account with aliases has a choice to make, so only then is there a row. -->
 		{#if cramped}
@@ -1382,6 +1389,7 @@
 		</button>
 		<span class="{viewport.phone ? 'h-6' : 'h-5'} w-px shrink-0 bg-[var(--z-hairline)]" aria-hidden="true"></span>
 		<button
+			bind:this={attachButton}
 			type="button"
 			class="btn-tactile relative shrink-0 !p-0 {viewport.phone ? '!size-11' : '!size-[30px]'}"
 			aria-label={owes ? 'Attach a file: the message mentions an attachment and has none' : 'Attach a file'}
@@ -1528,14 +1536,14 @@
 		></div>
 		<!-- svelte-ignore a11y_no_static_element_interactions -->
 		<div
-			class="absolute right-0 bottom-0 size-[18px] cursor-nwse-resize"
+			class="absolute right-0 bottom-0 size-3 cursor-nwse-resize"
 			role="presentation"
 			onpointerdown={(event) => startResize(event, 'se')}
 			onpointermove={moveResize}
 			onpointerup={endResize}
 			onpointercancel={endResize}
 		>
-			<svg class="absolute right-1 bottom-1" width="7" height="7" viewBox="0 0 7 7" fill="none" aria-hidden="true">
+			<svg class="absolute right-[3px] bottom-[3px]" width="7" height="7" viewBox="0 0 7 7" fill="none" aria-hidden="true">
 				<path d="M6.5 0.5L0.5 6.5M6.5 4L4 6.5" stroke="var(--z-faint)" stroke-width="1.5" stroke-linecap="round" />
 			</svg>
 		</div>

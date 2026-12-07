@@ -71,6 +71,31 @@
 		event.currentTarget.removeAttribute('data-trix-validate');
 	}
 
+	/**
+	 * Trix says a format is on with a class alone, which a screen reader never hears:
+	 * each toggle's aria-pressed follows it. (Not the link button: it opens a box.)
+	 * The link box, as it opens, notes whether there is a link to take away: Trix has
+	 * put that link's address in the field by then, and an empty one means none.
+	 */
+	function pressed(node: HTMLElement) {
+		let open = false;
+		const sync = () => {
+			for (const button of node.querySelectorAll<HTMLButtonElement>('button[data-trix-attribute]:not([data-trix-attribute="href"])')) {
+				button.setAttribute('aria-pressed', String(button.classList.contains('trix-active')));
+			}
+			const box = node.querySelector<HTMLElement>('[data-trix-dialog="href"]');
+			const opened = !!box?.classList.contains('trix-active');
+			if (box && opened && !open) {
+				box.toggleAttribute('data-has-link', !!box.querySelector<HTMLInputElement>('input[name="href"]')?.value);
+			}
+			open = opened;
+		};
+		sync();
+		const watch = new MutationObserver(sync);
+		watch.observe(node, { subtree: true, attributeFilter: ['class'] });
+		return { destroy: () => watch.disconnect() };
+	}
+
 	const tools = [
 		{ attribute: 'bold', key: 'b', label: 'Bold', glyph: 'B', style: 'font-weight:700' },
 		{ attribute: 'italic', key: 'i', label: 'Italic', glyph: 'I', style: 'font-style:italic;font-family:var(--font-serif, serif)' },
@@ -91,6 +116,7 @@
 	onclick={press}
 	onkeydowncapture={scheme}
 	onclickcapture={scheme}
+	use:pressed
 >
 	{#each tools as tool, index (tool.attribute)}
 		<button
@@ -222,6 +248,10 @@
 	}
 	:global(.z-rich-tools [data-trix-dialog]:has(input[data-trix-validate]:invalid)) .z-link-why {
 		display: block;
+	}
+	/* Unlink only where there is a link to take away. */
+	:global(.z-rich-tools [data-trix-dialog]:not([data-has-link]) input[data-trix-method='removeAttribute']) {
+		display: none;
 	}
 	:global(.z-rich-tools button.trix-active) {
 		background: var(--z-accent-soft);

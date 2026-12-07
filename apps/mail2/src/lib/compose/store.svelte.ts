@@ -709,6 +709,11 @@ class ComposeStore {
 				this.pushToast({ text: `"${file.name}" is too large — the limit is 25 MB`, tone: 'warning' });
 				continue;
 			}
+			// The same file picked again is a slip, not a second copy to send.
+			if (draft.attachments.some((held) => held.name === (file.name || 'file') && held.size === file.size && held.type === (file.type || 'application/octet-stream'))) {
+				this.pushToast({ text: `"${file.name}" is already attached` });
+				continue;
+			}
 			const chip: DraftAttachment = {
 				id: crypto.randomUUID(),
 				name: file.name || 'file',
