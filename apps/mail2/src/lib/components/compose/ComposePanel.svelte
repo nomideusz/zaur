@@ -452,46 +452,49 @@
 	/**
 	 * Tab stays in the panel: past the last button it comes round to the title
 	 * bar's (nothing else reached them going forward), not out onto the page
-	 * underneath, where the next key would be a shortcut.
+	 * underneath, where the next key would be a shortcut. The panel walks it
+	 * itself, in the order a message is written: To, Subject, the message, then
+	 * Send. Discard and the rest of the bar come after Send.
 	 */
 	function wrapTab(event: KeyboardEvent) {
 		if (event.key !== 'Tab' || event.defaultPrevented || !panelEl) return;
 		const stops = [
 			...panelEl.querySelectorAll<HTMLElement>('button, input, select, textarea, trix-editor, [tabindex]')
 		].filter((el) => el.tabIndex >= 0 && !(el as HTMLButtonElement).disabled && el.getClientRects().length > 0);
-		if (!sheet) {
+		const body = panelEl.querySelector<HTMLElement>(`#${CSS.escape(bodyId)}`);
+		// The rich editor is a stop the query misses.
+		if (body && !stops.includes(body)) {
+			const after = stops.findIndex((el) => body.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING);
+			stops.splice(after < 0 ? stops.length : after, 0, body);
+		}
+		const subject = stops.findIndex((el) => el.id === subjectId);
+		if (!sheet && subject >= 0 && body) {
 			// The subject is drawn in the bar, above the addresses, and still comes after
-			// them: To, Cc, Subject, message. The rich editor is a stop the query misses.
-			const subject = stops.findIndex((el) => el.id === subjectId);
-			const body = panelEl.querySelector<HTMLElement>(`#${CSS.escape(bodyId)}`);
-			if (subject >= 0 && body) {
-				const [field] = stops.splice(subject, 1);
-				if (!stops.includes(body)) {
-					const after = stops.findIndex((el) => body.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING);
-					stops.splice(after < 0 ? stops.length : after, 0, body);
-				}
-				stops.splice(stops.indexOf(body), 0, field);
-				// Cc, Bcc and the buttons that take a row away are not on the way from To
-				// to the subject: a subject typed after Tab pressed Cc at its first space.
-				// They come before the address rows, which is where Shift+Tab finds them.
-				const late = stops.filter((el) => 'tabLate' in el.dataset);
-				if (late.length > 0) {
-					const rest = stops.filter((el) => !late.includes(el));
-					const from = rest.findIndex((el) => 'composeFrom' in el.dataset);
-					rest.splice(from + 1, 0, ...late);
-					stops.splice(0, stops.length, ...rest);
-				}
-				const active = document.activeElement as HTMLElement;
-				const at = stops.indexOf(body.contains(active) ? body : active);
-				if (at < 0) return;
-				event.preventDefault();
-				stops[(at + (event.shiftKey ? -1 : 1) + stops.length) % stops.length].focus();
-				return;
+			// them: To, Cc, Subject, message.
+			const [field] = stops.splice(subject, 1);
+			stops.splice(stops.indexOf(body), 0, field);
+			// Cc, Bcc and the buttons that take a row away are not on the way from To
+			// to the subject: a subject typed after Tab pressed Cc at its first space.
+			// They come before the address rows, which is where Shift+Tab finds them.
+			const late = stops.filter((el) => 'tabLate' in el.dataset);
+			if (late.length > 0) {
+				const rest = stops.filter((el) => !late.includes(el));
+				const from = rest.findIndex((el) => 'composeFrom' in el.dataset);
+				rest.splice(from + 1, 0, ...late);
+				stops.splice(0, stops.length, ...rest);
 			}
 		}
-		if (document.activeElement !== stops.at(event.shiftKey ? 0 : -1)) return;
+		// What is written is next sent: Send follows the message, before Discard and the tools.
+		const send = stops.find((el) => 'composeSend' in el.dataset);
+		if (send && body) {
+			stops.splice(stops.indexOf(send), 1);
+			stops.splice(stops.indexOf(body) + 1, 0, send);
+		}
+		const active = document.activeElement as HTMLElement;
+		const at = stops.indexOf(body?.contains(active) ? body : active);
+		if (at < 0) return;
 		event.preventDefault();
-		stops.at(event.shiftKey ? -1 : 0)?.focus();
+		stops[(at + (event.shiftKey ? -1 : 1) + stops.length) % stops.length].focus();
 	}
 
 	/**
@@ -686,6 +689,7 @@
 		type="button"
 		class="btn-tactile btn-primary shrink-0 whitespace-nowrap {compact ? '!h-11 !px-4 !text-[14px] !font-semibold' : '!h-[30px] !px-3.5'}"
 		disabled={draft.sending || draft.to.length + draft.cc.length + draft.bcc.length === 0}
+		data-compose-send
 		onclick={() => void compose.sendDraft(draft.id)}
 	>
 		{draft.sendAt ? 'Schedule send' : draft.sending ? 'Sending…' : 'Send'}
@@ -1343,7 +1347,7 @@
 					if (!editorFailTold) compose.pushToast({ text: "Couldn't load the editor — writing in plain text", tone: 'warning' });
 					editorFailTold = true;
 				}}
-				class="-mr-4 pt-[14px] pr-4 pb-4 text-[15px] leading-[1.7] text-[var(--z-body)] max-md:text-base {bodyFloor} flex-1 {sheet ? '[&>*]:max-w-[46em]' : '[&>*]:max-w-[33em]'}"
+				class="-mr-4 pt-[14px] pr-4 pb-4 text-[17px] leading-[25px] text-[var(--z-body)] {bodyFloor} flex-1 [&>*]:max-w-[var(--z-measure)]"
 			/>
 			{/key}
 		{/if}

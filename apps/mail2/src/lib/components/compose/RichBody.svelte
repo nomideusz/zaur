@@ -15,6 +15,7 @@
 	import { richToText } from '#lib/compose/plain';
 	import { prepareEditorHtml } from '#lib/email/html';
 	import { HELD_SELECTION, loadTrix } from '#lib/compose/trix';
+	import { signatureBlock } from '#lib/compose/html';
 	import { normalizeLinkAddress, trailingAddress } from '#lib/compose/links';
 
 	interface TrixAttachment {
@@ -24,10 +25,18 @@
 		remove(): void;
 	}
 
+	interface TrixBlockJSON {
+		text: { string?: string }[];
+		attributes: string[];
+		htmlAttributes?: Record<string, string>;
+	}
+
 	interface TrixElement extends HTMLElement {
 		value: string;
 		editor: {
 			loadHTML(html: string): void;
+			toJSON(): { document: TrixBlockJSON[]; selectedRange: [number, number] };
+			loadJSON(json: { document: TrixBlockJSON[]; selectedRange: [number, number] }): void;
 			getSelectedRange(): [number, number];
 			setSelectedRange(range: number | [number, number]): void;
 			activateAttribute(name: string, value?: string): void;
@@ -70,6 +79,32 @@
 	let known = '';
 	let loading = false;
 
+	/**
+	 * The block that starts at the "-- " line is the signature (`signatureBlock` gave it
+	 * a block of its own): it becomes Trix's `signature` block, which is not spell-checked.
+	 * HTML cannot carry that in (Trix's sanitizer keeps no spellcheck attribute), so it
+	 * goes in as the editor's own document, and again each time a draft is opened.
+	 */
+	function markSignature(node: TrixElement) {
+		try {
+			mark(node);
+		} catch {
+			// Unmarked, the signature is only spell-checked: never a reason to lose the editor.
+		}
+	}
+
+	function mark(node: TrixElement) {
+		// `toJSON` hands back the live document; this is a copy of it as data.
+		const json = JSON.parse(JSON.stringify(node.editor.toJSON())) as ReturnType<TrixElement['editor']['toJSON']>;
+		const block = json.document.find((candidate) =>
+			/^--[ \u00a0]\n/.test(candidate.text.map((piece) => piece.string ?? '').join(''))
+		);
+		if (!block || block.attributes.length > 0) return;
+		block.attributes = ['signature'];
+		block.htmlAttributes = { spellcheck: 'false' };
+		node.editor.loadJSON(json);
+	}
+
 	/** The document without the picture sizes Trix writes into it: only ever found in markup. */
 	const unsized = (value: string) =>
 		value.replace(/,?&quot;(?:width|height)&quot;:\d+|(<img [^>]*?) width="\d+" height="\d+"/g, '$1');
@@ -88,10 +123,11 @@
 			// The `---` over a quote marks it in plain text; here the quote is marked already.
 			const seed =
 				(html && prepareEditorHtml(html)) ||
-				plainTextToSafeHtml(text).replace(/(<blockquote class="z-email-quote">)-{3}<br>/, '$1');
+				signatureBlock(plainTextToSafeHtml(text).replace(/(<blockquote class="z-email-quote">)-{3}<br>/, '$1'));
 			loading = true;
 			// A reply opens on an empty line above its quote, not inside it.
 			node.editor.loadHTML(seed.startsWith('<blockquote') ? `<div><br></div>${seed}` : seed);
+			markSignature(node);
 			// Placing the caret focuses the editor. Trix loads lazily, so on the first panel
 			// this runs after the panel focused To or Subject: hand that focus back. Only to
 			// a field: a reply wants the body, and until now the focus was still on the list

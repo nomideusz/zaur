@@ -8,7 +8,7 @@ import {
 	hasDraftContent,
 	localDraft
 } from '../src/lib/compose/draft-save.ts';
-import { outgoingHtml } from '../src/lib/compose/html.ts';
+import { outgoingHtml, signatureBlock } from '../src/lib/compose/html.ts';
 import { draftSeed } from '../src/lib/compose/quote.ts';
 import { attachmentFromServer } from '../src/lib/compose/attachments.ts';
 import type { Draft, Recipient } from '../src/lib/compose/types.ts';
@@ -214,6 +214,25 @@ test('outgoingHtml: quotes, headings and code carry their own look, since mail h
 	assert.match(outgoingHtml('<h1>Title</h1>'), /^<h1 style="[^"]*font-size:1\.25em[^"]*">Title<\/h1>$/);
 	assert.match(outgoingHtml('<pre>let x</pre>'), /^<pre style="[^"]*monospace[^"]*">let x<\/pre>$/);
 	assert.equal(outgoingHtml('<div>Hi</div>'), '<div>Hi</div>');
+});
+
+test('outgoingHtml: the signature goes out without the editor note not to spell-check it', () => {
+	assert.equal(outgoingHtml('<div>Hi</div><div spellcheck="false">--&nbsp;<br>Ann</div>'), '<div>Hi</div><div>--&nbsp;<br>Ann</div>');
+});
+
+test('signatureBlock: the signature is a block of its own, up to the quote; the rest is as it was', () => {
+	assert.equal(
+		signatureBlock('<br><br>-- <br>Ann<br>zaur.app'),
+		'<div><br><br></div><div>-- <br>Ann<br>zaur.app</div>'
+	);
+	assert.equal(
+		signatureBlock('<br><br>-- <br>Ann<blockquote class="z-email-quote">On Monday, Bo wrote:<br>Hi</blockquote>'),
+		'<div><br><br></div><div>-- <br>Ann</div><blockquote class="z-email-quote">On Monday, Bo wrote:<br>Hi</blockquote>'
+	);
+	assert.equal(signatureBlock('-- <br>Ann'), '<div>-- <br>Ann</div>');
+	// Only a line that is "-- " alone starts one.
+	assert.equal(signatureBlock('a -- <br>b'), 'a -- <br>b');
+	assert.equal(signatureBlock('<div>No signature</div>'), '<div>No signature</div>');
 });
 
 test('localDraft: a plain copy of the content; an upload in flight comes back failed', () => {

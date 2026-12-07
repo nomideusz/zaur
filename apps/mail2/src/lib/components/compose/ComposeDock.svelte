@@ -57,8 +57,19 @@
 		compose.trayDragId = null;
 	}
 
-	function chipTitle(draft: { subject: string }) {
-		return draft.subject.trim() || 'New message';
+	/**
+	 * The subject, or else the first words written (above the signature and the
+	 * quote) in the soft ink, so two drafts without one are still two drafts.
+	 */
+	function written(draft: { body: string }): string {
+		return draft.body
+			.split(/(?:^|\n)--[ \u00a0]\n|\n---\n|\n>/)[0]!
+			.replace(/\s+/g, ' ')
+			.trim()
+			.slice(0, 80);
+	}
+	function chipTitle(draft: { subject: string; body: string }) {
+		return draft.subject.trim() || written(draft) || 'New message';
 	}
 </script>
 
@@ -102,8 +113,8 @@
 					aria-hidden="true"
 				></span>
 				<span class="min-w-0 flex-1">
-					<span class="block truncate text-[12px] font-bold text-[var(--z-body)]">{chipTitle(draft)}</span>
-					<span class="z-mono block truncate text-[10px] text-[var(--z-soft)] max-md:text-[12px]">{chipMeta(draft)}</span>
+					<span class="block truncate text-[12px] {draft.subject.trim() ? 'font-bold text-[var(--z-body)]' : 'text-[var(--z-muted)]'}">{chipTitle(draft)}</span>
+					<span class="z-mono block truncate text-[11px] text-[var(--z-soft)] max-md:text-[12px]">{chipMeta(draft)}</span>
 				</span>
 				<!-- On a phone the chip itself is the way back in, so the one icon left is a thumb-sized Close. -->
 				<button

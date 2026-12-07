@@ -19,6 +19,18 @@ export function loadTrix(): Promise<void> {
 			// The name and size under an image are editor furniture, not part of the letter.
 			Trix.config.attachments.preview.caption = { name: false, size: false };
 			Trix.config.textAttributes.frozen = { style: { backgroundColor: HELD_SELECTION } };
+			// The signature: a plain block that is not spell-checked (a name, a company, an
+			// address are not misspelt words). Never read from HTML (any div would match):
+			// the editor marks it as it loads (RichBody's `markSignature`). Trix then keeps it,
+			// and its spellcheck attribute, through every edit and render.
+			// Enter at its end starts a plain block; inside it, it splits it in two, both still
+			// the signature. (Without this, a typed line after Enter came out a line lower.)
+			Trix.config.blockAttributes.signature = {
+				tagName: 'div',
+				parse: false,
+				breakOnReturn: true,
+				htmlAttributes: ['spellcheck']
+			};
 		},
 		(cause) => {
 			loading = undefined;
