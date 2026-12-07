@@ -41,7 +41,7 @@
 		DEFAULT_PREFS
 	} from '#lib/settings.svelte.ts';
 	import { accountPrefs, identities, setAccountPrefs } from '../settings.remote';
-	import { openingPosition, type AnchorRect } from '#lib/compose/layout';
+	import { autoHeight, besideLetter, openingPosition, type AnchorRect } from '#lib/compose/layout';
 	import { draftSeed } from '#lib/compose/quote';
 	import { compose } from '#lib/compose/store.svelte.ts';
 	import { viewport } from '#lib/viewport.svelte.ts';
@@ -542,8 +542,17 @@
 			anchor ? inFrame(anchor) : newMessageAnchor(),
 			rootW,
 			rootH,
-			compose.openPanels().length
+			compose.openPanels().length,
+			undefined,
+			autoHeight(rootH)
 		);
+	}
+
+	/** A reply opens beside the letter it answers, where the shell has the room. */
+	function replyPosition() {
+		const position = panelPosition();
+		const letter = document.querySelector('.z-letter-head')?.getBoundingClientRect();
+		return position && letter ? besideLetter(position, inFrame(letter).left) : position;
 	}
 
 	function openCompose(anchor?: AnchorRect | null) {
@@ -595,8 +604,8 @@
 		mode: 'reply' | 'replyAll' | 'forward',
 		message: MessageDetail
 	) {
-		// Where a new message opens: one place to look for every draft.
-		const position = panelPosition();
+		// Beside the letter it answers; a forward too, which is written with the letter in view.
+		const position = replyPosition();
 		// A forward is sent from your mailbox, so a shared one's files are copied into it first.
 		if (mailAccount && mode === 'forward' && message.attachments.length > 0) {
 			const copied = await copyAttachments({
@@ -1005,7 +1014,9 @@
 			const front = compose.frontPanel();
 			if (front) {
 				event.preventDefault();
-				compose.minimize(front.id);
+				// Out of Focus first: one press steps back one level.
+				if (front.stage === 'maximized' && !viewport.phone) compose.toggleMaximize(front.id);
+				else compose.minimize(front.id);
 				return;
 			}
 		}
@@ -1263,7 +1274,7 @@
 			onEmpty={() => void emptyOpenFolder()}
 		/>
 
-		<Splitter width={prefs.listWidth} onResize={setListWidth} onReset={resetListWidth} />
+		<Splitter width={prefs.listWidth} min={LIST_MIN} max={LIST_MAX} onResize={setListWidth} onReset={resetListWidth} />
 
 		<Reader
 			class={openThreadId ? '' : 'max-md:hidden'}

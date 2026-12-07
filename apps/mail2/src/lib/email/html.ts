@@ -197,6 +197,43 @@ function isDarkBackgroundColor(value: string): boolean {
 	return relativeLuminance(rgb) < 0.3;
 }
 
+/** Too dark to read on the dark page: under about 3:1 against it. Red, blue and mid greys stay the author's. */
+function isUnreadableOnDark(value: string): boolean {
+	const rgb = parseCssColor(value);
+	if (!rgb) return false;
+	return relativeLuminance(rgb) < 0.13;
+}
+
+const NO_BACKGROUND = /^(transparent|none|inherit|initial|unset)\b/i;
+
+/**
+ * True when nothing in the mail paints a background: no bgcolor, no
+ * background of any kind in a style. That is what people write to each other
+ * (a reply from Gmail, Apple Mail, a phone), and every word of it sits on the
+ * page itself, so the page can be the shell's dark one. The one thing that
+ * went wrong when colours were adapted region by region, a band inside a
+ * card, cannot happen in a mail that has neither.
+ */
+function emailPaintsNoBackground(root: ParentNode): boolean {
+	for (const element of root.querySelectorAll('[bgcolor], [background], [style]')) {
+		if (element.hasAttribute('background')) return false;
+		const bgcolor = element.getAttribute('bgcolor')?.trim();
+		if (bgcolor && !NO_BACKGROUND.test(bgcolor)) return false;
+		for (const rule of (element.getAttribute('style') ?? '').split(';')) {
+			const match = rule.trim().match(/^background(?:-[a-z]+)?\s*:\s*(.+)$/i);
+			if (match && !NO_BACKGROUND.test(match[1].trim())) return false;
+		}
+	}
+	return true;
+}
+
+/** Such a mail on the dark page: only the text that could not be read there gives up its colour. */
+function fitPlainHtmlToDarkPage(root: ParentNode) {
+	for (const element of root.querySelectorAll('[color], [style]')) {
+		stripTextColor(element, isUnreadableOnDark);
+	}
+}
+
 /** Structural wrappers that typically carry the email's page background. */
 const PAGE_BACKGROUND_SELECTOR = 'body, table, tbody, tr, td, center, section, article, div';
 
@@ -481,21 +518,23 @@ function postProcessSanitizedHtml(
 	hardenLinks(container);
 	wrapHtmlQuotedReplies(container);
 	normalizeEmailBlockquotes(container);
-	const darkMode =
-		options.darkMode ??
-		(browser && document.documentElement.classList.contains('dark'));
+	const darkMode = options.darkMode === true;
 
 	let lightSurface = false;
 	if (darkMode) {
-		// HTML email is authored for a light background. Render any light-authored message on a
-		// light card with the author's original colors untouched — adapting colors region-by-region
-		// goes wrong on mixed nesting (e.g. a dark bar inside a white card lost its white text).
-		// Only genuinely dark-authored mail keeps the adaptive path.
-		lightSurface = !emailIsDarkAuthored(container);
-		if (lightSurface) {
-			neutralizeLightCardText(container);
-		} else {
+		// Three kinds of mail on a dark shell. One that paints no background at all is
+		// correspondence: it takes the dark page, and only text too dark to read there loses its
+		// colour. One authored dark keeps the adaptive path. Everything else was designed for a
+		// light page and gets one, a light card, with the author's colours untouched: adapting
+		// colours region by region goes wrong on mixed nesting (a dark bar inside a white card
+		// lost its white text).
+		if (emailPaintsNoBackground(container)) {
+			fitPlainHtmlToDarkPage(container);
+		} else if (emailIsDarkAuthored(container)) {
 			integrateHtmlForDarkMode(container, true);
+		} else {
+			lightSurface = true;
+			neutralizeLightCardText(container);
 		}
 	}
 

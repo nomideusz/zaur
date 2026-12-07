@@ -101,6 +101,7 @@
 	--z-line: #adb2bb; /* a control's outline */
 	--z-float-edge: #5a5d66; /* the edge of what floats over the panels (a menu, the compose window): no shadow, a darker line */
 	--z-scrim: rgba(14, 15, 17, 0.32);
+	--z-veil: color-mix(in srgb, var(--z-ground) 84%, transparent); /* over the app while a message is written in Focus: the page is still there and cannot be read. One value for both themes: it is the ground's own colour. */
 
 	/* Legacy aliases still read by a few call sites (@theme mapping below). */
 	--z-container: var(--z-surface);
@@ -199,7 +200,10 @@
 	--font-mail-mono: ui-monospace, 'Cascadia Code', 'Source Code Pro', Menlo, Consolas, 'DejaVu Sans Mono', monospace;
 	--font-mono: 'Ioskeley Mono', var(--font-mail-mono);
 	--z-measure: 30em; /* about 60 characters of the reading size: the letter's measure, reading AND writing */
-	--z-letter-width: 640px; /* the open letter's column: the measure plus room for the date above it and for Delete to stand apart. A wider panel adds empty space, it does not pull them away */
+	--z-letter-width: 640px; /* the open letter's column: the measure plus room for the date above it and for Delete to stand apart. It stands in the middle of its panel. */
+	--z-mail-width: 640px; /* a mail with a layout of its own (a newsletter, a receipt, a wide table): most are drawn 600 to 640 wide */
+	--z-measure-wide: 33em; /* the measure once the reading panel is 800px or wider: about 66 characters */
+	--z-letter-width-wide: 700px; /* and the column that goes with it */
 
 	/* Fixed columns */
 	--z-list-width: 397px; /* mail list, user-resizable */

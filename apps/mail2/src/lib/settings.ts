@@ -30,7 +30,7 @@ export type Prefs = {
 	showRemoteImages: boolean;
 	/** Light, dark, or whatever the OS says. A device preference: a desk and a phone differ. */
 	theme: Theme;
-	/** New messages start as plain text rather than rich. Set in Settings; a panel's own switch is per draft. */
+	/** New messages start as plain text rather than rich. Set in Settings; Aa in a compose panel turns formatting on for that draft. */
 	composePlain: boolean;
 	/** Let the server ask an AI (TypeSafe) to categorise mail no rule caught. Opt-in: it sends sender, subject and preview off-site. */
 	aiCategories: boolean;
@@ -123,7 +123,7 @@ export const DEFAULT_PREFS: Prefs = {
  *
  * The other two are deliberately excluded, and syncing them would be a
  * regression rather than a feature: `listWidth` is a pixel width for one
- * screen — push a 760px list from a wide monitor to a laptop and it eats the
+ * screen — push a 640px list from a wide monitor to a laptop and it eats the
  * reader — and `sidebarOpen` means different things on a phone, where the
  * sidebar is an overlay drawer, than on a desktop where it is a column.
  *
@@ -194,7 +194,12 @@ export function mergeAccountPrefs(local: Prefs, remote: Partial<AccountPrefs> | 
 }
 
 export const LIST_MIN = 320;
-export const LIST_MAX = 760;
+/**
+ * As wide as the list may be dragged. Past this the reader is squeezed against
+ * the far edge on a wide screen, and the list has nothing more to show: its
+ * widest layout (previews beside the subject) starts at 620px.
+ */
+export const LIST_MAX = 640;
 export const CALENDAR_SIDEBAR_MIN = 200;
 export const CALENDAR_SIDEBAR_MAX = 440;
 export const PAGE_SIZES = [25, 50, 100, 200];

@@ -38,7 +38,8 @@
 <script lang="ts">
 	import { browser } from '$app/env';
 	import { buildEmailFrameSrcdoc } from '#lib/email/frame';
-	import { prefs } from '#lib/settings.svelte.ts';
+	import { needsLightPlate } from '#lib/email/plate';
+	import { theme } from '#lib/theme.svelte.ts';
 
 	interface Props {
 		/** Sanitized + post-processed email HTML (from `renderMessageBody`). */
@@ -47,9 +48,11 @@
 		plain: boolean;
 		/** Remote images are allowed for this message; otherwise the frame's CSP refuses them. */
 		remote?: boolean;
+		/** On a dark shell: this mail was designed for a light page and keeps one (html.ts). */
+		lightSurface?: boolean;
 	}
 
-	let { html, plain, remote = false }: Props = $props();
+	let { html, plain, remote = false, lightSurface = false }: Props = $props();
 
 	let frame: HTMLIFrameElement | undefined = $state();
 	let observer: ResizeObserver | undefined;
@@ -57,21 +60,21 @@
 
 	/**
 	 * The frame cannot see the shell's tokens, so it is told which palette to
-	 * use. "system" follows the OS and is re-read when the OS flips.
-	 *
-	 * Read before the first render, not in the effect: a `srcdoc` that changes
-	 * right after mount is a second navigation of the frame, and WebKit files it
-	 * in history — Back then had to be pressed twice to leave a plain-text
-	 * message in dark mode.
+	 * use: the dark one when the shell is dark and the mail stands on it.
 	 */
-	let systemDark = $state(browser && window.matchMedia('(prefers-color-scheme: dark)').matches);
-	$effect(() => {
-		const media = window.matchMedia('(prefers-color-scheme: dark)');
-		const sync = () => (systemDark = media.matches);
-		media.addEventListener('change', sync);
-		return () => media.removeEventListener('change', sync);
-	});
-	const dark = $derived(prefs.theme === 'dark' || (prefs.theme === 'system' && systemDark));
+	const card = $derived(theme.dark && !plain && lightSurface);
+	const dark = $derived(theme.dark && !card);
+
+	/**
+	 * A mail with a layout of its own (a fixed-width wrapper the sanitizer
+	 * tagged, or content that does not fit the measure: a wide table) is given
+	 * the mail column instead of the text measure; the reader widens on the
+	 * class below. Kept per mail, and never taken back, so it cannot flap.
+	 */
+	let overflowed = $state<string | null>(null);
+	/** A fixed-width wrapper is a mail that draws its own page, margins included. */
+	const designed = $derived(!plain && html.includes('data-z-fixed-width'));
+	const wide = $derived(designed || (!plain && overflowed === html));
 
 	// The origin is for the frame's CSP, which names the inline-image address in full.
 	const origin = browser ? location.origin : undefined;
@@ -93,6 +96,7 @@
 		// would otherwise overlay the last line. Measured after the height is applied so the
 		// scrollbar has laid out.
 		if (root.scrollWidth > root.clientWidth) {
+			if (!plain && overflowed !== html) overflowed = html;
 			const scrollbar = el.clientHeight - root.clientHeight;
 			if (scrollbar > 0) el.style.height = `${next + scrollbar}px`;
 		}
@@ -107,6 +111,32 @@
 		if (pending) return;
 		pending = true;
 		requestAnimationFrame(applyHeight);
+	}
+
+	/**
+	 * On the dark page, a picture drawn for a white one is given a light plate
+	 * (plate.ts). Its pixels are read here, small. Another server's picture
+	 * cannot be read, so it gets the plate too: behind a photograph it does not
+	 * show, and a logo that can be read matters more than one that looks neat.
+	 */
+	function plate(img: HTMLImageElement) {
+		const width = img.naturalWidth || img.width;
+		const height = img.naturalHeight || img.height;
+		// A blocked picture is drawn as its own quiet box; a pixel or a spacer is nothing to see.
+		if (img.hasAttribute('data-blocked-src') || width <= 2 || height <= 2) return;
+		let needed = true;
+		try {
+			const canvas = document.createElement('canvas');
+			canvas.width = Math.min(48, width);
+			canvas.height = Math.min(48, height);
+			const context = canvas.getContext('2d', { willReadFrequently: true });
+			if (!context) return;
+			context.drawImage(img, 0, 0, canvas.width, canvas.height);
+			needed = needsLightPlate(context.getImageData(0, 0, canvas.width, canvas.height).data);
+		} catch {
+			// Not ours to read: the plate stays.
+		}
+		img.toggleAttribute('data-z-plate', needed);
 	}
 
 	function handleLoad() {
@@ -138,9 +168,20 @@
 			.catch(() => {});
 
 		// Images that arrive after first paint shift layout — re-measure when each settles.
+		const onDarkPage = dark && !plain;
 		for (const img of Array.from(doc.images)) {
-			if (img.complete) continue;
-			img.addEventListener('load', measure, { once: true });
+			if (img.complete) {
+				if (onDarkPage) plate(img);
+				continue;
+			}
+			img.addEventListener(
+				'load',
+				() => {
+					if (onDarkPage) plate(img);
+					measure();
+				},
+				{ once: true }
+			);
 			img.addEventListener('error', measure, { once: true });
 		}
 
@@ -150,9 +191,9 @@
 	$effect(() => () => observer?.disconnect());
 </script>
 
-<!-- HTML mail keeps its light palette, so in dark it sits on its own white
-     card rather than bleeding a white rectangle into the reader column. -->
-<div class={dark && !plain ? 'z-html-card' : undefined}>
+<!-- Mail designed for a light page keeps it in dark: a card in the light
+     theme's surface, the page it would have had there. -->
+<div class={[card && 'z-html-card', card && designed && 'z-html-card--flush', wide && 'z-frame-wide']}>
 	<iframe
 		bind:this={frame}
 		title="Email message"
@@ -167,7 +208,12 @@
 	.z-html-card {
 		padding: 14px 16px;
 		border-radius: 5px;
-		background: #ffffff;
-		border: 1px solid var(--z-line);
+		background: #f4f6fa;
+	}
+
+	/* A mail that draws its own page brings its own margins: the card adds none, least of all on a phone. */
+	.z-html-card--flush {
+		padding: 0;
+		overflow: hidden;
 	}
 </style>

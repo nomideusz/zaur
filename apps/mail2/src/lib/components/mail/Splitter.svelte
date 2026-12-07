@@ -9,7 +9,7 @@
 		onReset: () => void;
 	}
 
-	let { width, min = 320, max = 760, label = 'Resize message list', onResize, onReset }: Props = $props();
+	let { width, min = 320, max = 640, label = 'Resize message list', onResize, onReset }: Props = $props();
 
 	/** Where the gesture began: the pointer, and the width the list had on screen. */
 	let drag = $state<{ x: number; width: number } | null>(null);

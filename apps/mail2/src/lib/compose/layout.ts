@@ -10,9 +10,8 @@ export const EDGE = 8;
 export const PANEL_TYPICAL_H = 530;
 const CASCADE = 26;
 const GAP = 14;
-/** Shell chrome a maximized panel must not sit under: top bar and status line. */
+/** Shell chrome a floating panel must not sit under: top bar and status line. */
 const TOP_CHROME = 52;
-const BOTTOM_CHROME = 36;
 /** The highest a floating panel sits: clear of the top bar, which it used to be parked over. */
 export const PANEL_TOP = TOP_CHROME + EDGE;
 const MARGIN = 12;
@@ -33,43 +32,62 @@ export function computeStep(draft: Pick<Draft, 'to' | 'subject'>): 0 | 1 | 2 {
 	return 2;
 }
 
-/** The message box: as tall from the first keystroke as it will be, so a new message opens at a reply's size. */
-export const BODY_H = 340;
+/**
+ * The panel's height until it is resized by hand: bar 45, To 44, Subject 45,
+ * 340 for the message, actions 53. It does not change as rows are added (a
+ * recipient, Cc, attachments, the formatting row): a window that grew under
+ * the pointer moved everything below it. The message box takes what is left.
+ */
+export const AUTO_H = 45 + 44 + 45 + 340 + 53;
+const AUTO_MAX_H = 720;
+/** Air left above and below a window that takes its height from the shell. */
+const AUTO_AIR = 72;
 
 /**
- * Panel height while `auto` is on, computed by hand so it can animate
- * (a CSS transition to `height: auto` never runs). The attachment strip wraps
- * by chip width, so the panel passes its measured height (one row is 54).
+ * The height a window opens at: as much of a tall shell as leaves air around
+ * it, never less than `AUTO_H`, never more than 720. On a 900px screen that is
+ * twice the message box of the fixed 527, which Cc, Bcc and a second row of
+ * addresses cut to seven lines. Read once as the window opens: after that it
+ * is as fixed as before.
  */
-export function computeAutoHeight(draft: Draft, stripH = 54): number {
-	// Chips wrap about two to a line, and every address row grows the same way.
-	const chipRows = (list: { length: number }) => Math.ceil(list.length / 2) * 32;
-	return (
-		45 + // header
-		(44 + chipRows(draft.to)) + // To row: 28 content + 8/8 padding
-		45 + // subject row
-		BODY_H +
-		(draft.ccShown ? 44 + chipRows(draft.cc) : 0) +
-		(draft.bccShown ? 44 + chipRows(draft.bcc) : 0) +
-		(draft.attachments.length > 0 ? stripH : 0) +
-		(draft.sendError ? 34 : 0) +
-		53 // action bar
-	);
+export function autoHeight(rootH: number): number {
+	return clamp(rootH - PANEL_TOP - EDGE - AUTO_AIR, AUTO_H, AUTO_MAX_H);
+}
+
+/** The narrowest a reply is made to stand beside the letter rather than over it. */
+const BESIDE_MIN_W = 560;
+
+/**
+ * A reply stands beside the letter it answers, not over it: its right edge a
+ * gap short of the letter's column, narrowed if that is what it takes. Where
+ * the shell has no such room, it opens where any message does.
+ */
+export function besideLetter(
+	position: { x: number; y: number },
+	letterLeft: number
+): { x: number; y: number; w?: number } {
+	const room = letterLeft - GAP - EDGE;
+	if (room < BESIDE_MIN_W) return position;
+	const w = Math.min(PANEL_DEFAULT_W, Math.floor(room));
+	return { x: Math.round(letterLeft - GAP - w), y: position.y, w };
 }
 
 /**
- * Maximize fills the shell's content pane — everything between the top bar and
- * the status line — rather than floating a slightly bigger box in the middle.
+ * Focus: the window in the middle of the whole shell, as tall as the shell
+ * allows and wide enough for the reader's column with air beside it. The app
+ * is under a veil then, so there is no top bar or status line to stay clear of.
  * Pixel-computed so the transition can animate (percent math freezes it).
  */
-export function maximizedRect(rootW: number, rootH: number) {
-	const w = Math.min(PANEL_MAX_W, Math.max(360, rootW - MARGIN * 2));
-	// On a shell too short for the chrome inset, ignore it and use the margin.
-	const y = rootH > 420 ? TOP_CHROME + MARGIN : MARGIN;
-	const h = Math.min(PANEL_MAX_H, Math.max(260, rootH - y - BOTTOM_CHROME - MARGIN));
+const FOCUS_W = 800;
+const FOCUS_EDGE = 32;
+export function focusRect(rootW: number, rootH: number) {
+	const w = Math.min(FOCUS_W, Math.max(360, rootW - MARGIN * 2));
+	// A short shell has no room for the wide edge.
+	const edge = rootH > 520 ? FOCUS_EDGE : MARGIN;
+	const h = Math.min(PANEL_MAX_H, Math.max(260, rootH - edge * 2));
 	return {
 		x: Math.max(MARGIN, Math.round((rootW - w) / 2)),
-		y,
+		y: Math.max(edge, Math.round((rootH - h) / 2)),
 		w,
 		h
 	};

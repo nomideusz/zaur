@@ -85,3 +85,35 @@ export async function uploadFile(file: File): Promise<OutgoingAttachment> {
 		size: payload.size ?? file.size
 	};
 }
+
+/**
+ * "Attached", "attachment", "I am attaching", "enclosed"; in Polish "w
+ * załączniku", "w załączeniu", "załączam", "załączony". Whole words: the
+ * letters around them are tested by hand, `\b` not knowing `ł` for a letter.
+ */
+const SPEAKS_OF_ATTACHMENT =
+	/(?<![\p{L}])(attached|attaching|attachments?|enclosed|załącznik\p{L}*|załączeni\p{L}*|załączam\p{L}*|załączon\p{L}*|załączył\p{L}*)(?![\p{L}])/iu;
+
+/**
+ * The writer says something is attached and nothing is: the paperclip wears
+ * the waiting-on-you mark, and Send asks before it goes. Only the writer's own
+ * words count: not the signature, not the mail being answered or forwarded
+ * (everything under the `---` that `quote.ts` puts above it, and `>` lines).
+ * A picture set in the message is taken for what was meant.
+ */
+export function owesAttachment(draft: {
+	body: string;
+	signature: string;
+	bodyHtml?: string;
+	attachments: readonly unknown[];
+}): boolean {
+	if (draft.attachments.length > 0) return false;
+	if (draft.bodyHtml && /<img\b/i.test(draft.bodyHtml)) return false;
+	const own = (draft.signature ? draft.body.replace(draft.signature, '') : draft.body)
+		.split(/\n---\n(?:On .* wrote:|Forwarded message:)/)[0]
+		.split('\n')
+		.filter((line) => !line.startsWith('>'))
+		.join('\n');
+	return SPEAKS_OF_ATTACHMENT.test(own);
+}
+

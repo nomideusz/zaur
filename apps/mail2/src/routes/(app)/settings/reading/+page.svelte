@@ -70,7 +70,7 @@
 				{/each}
 			</div>
 		{/snippet}
-		{@render row('New messages start as', 'Either can be switched per message, with Plain in the compose bar.', startAs)}
+		{@render row('New messages start as', 'With plain text, Aa in the compose bar turns formatting on for one message.', startAs)}
 		{#snippet undoSend()}
 			<div class="z-group" role="group" aria-label="Undo send">
 				{#each UNDO_SEND_SECONDS as seconds (seconds)}

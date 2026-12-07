@@ -5,10 +5,12 @@
  *
  * A frame cannot read the shell's tokens, so the letter's typography is baked
  * in from the design system (17px on a 25px line in the body ink, mono for
- * code, ink underlined for links) in two palettes. Plain-text mail is ours to
- * typeset and follows the theme. HTML mail was authored for a light page: in
- * dark it keeps the light palette and the frame sits on a white card, because
- * recolouring someone else's layout is how you get invisible text.
+ * code, ink underlined for links) in two palettes. On a dark shell the dark
+ * one is for mail that stands on the page: plain text, HTML that paints no
+ * background of its own, and HTML designed dark. HTML designed for a light
+ * page keeps the light palette and the frame sits on a light card, because
+ * recolouring someone else's layout is how you get invisible text. Which of
+ * these a mail is, the sanitizer decides (html.ts, `lightSurface`).
  *
  * The frame's policy lets it load images and nothing else, so it cannot fetch
  * the reading face. `EmailHtmlFrame` hands it Source Sans 3 from the page's
@@ -25,6 +27,7 @@ const LIGHT = {
 	link: '#0e0f11',
 	linkHover: '#474a52',
 	rule: '#c3c7d0',
+	line: '#adb2bb',
 	deepRule: '#dadee6',
 	well: '#e8ebf1'
 };
@@ -36,6 +39,7 @@ const DARK = {
 	link: '#e8eaed',
 	linkHover: '#ffffff',
 	rule: '#4a4f58',
+	line: '#6b717b',
 	deepRule: '#32363c',
 	well: '#1b1d21'
 };
@@ -43,7 +47,8 @@ const DARK = {
 function frameStyles(palette: typeof LIGHT, scheme: 'light' | 'dark'): string {
 	return `
 	:root { color-scheme: ${scheme}; }
-	html { overflow-x: auto; }
+	/* A mail too wide for the column (a table) scrolls sideways; the bar is thin, in the seam's colour, and always there to say so. */
+	html { overflow-x: auto; scrollbar-width: thin; scrollbar-color: ${palette.line} transparent; }
 	body {
 		margin: 0;
 		font-family: 'Source Sans 3', 'Source Sans Pro', Seravek, 'Gill Sans Nova', Ubuntu, Calibri, 'DejaVu Sans', sans-serif;
@@ -64,9 +69,14 @@ function frameStyles(palette: typeof LIGHT, scheme: 'light' | 'dark'): string {
 	a:any-link { color: ${palette.link}; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.18em; }
 	a:any-link:hover { color: ${palette.linkHover}; }
 	img, video { max-width: 100%; height: auto; }
+	/* A dark, see-through picture on the dark page gets a light plate (EmailHtmlFrame, plate.ts). */
+	/* The plate's margin is taken from the picture's own box, so nothing around it moves and nothing overflows. */
+	img[data-z-plate] { background: #f4f6fa; padding: 4px; box-sizing: border-box; border-radius: 3px; }
 	/* A remote image that was not fetched (html.ts): a quiet box of the size it was given. */
 	img[data-blocked-src] { background: ${palette.well}; outline: 1px dashed ${palette.rule}; outline-offset: -1px; border-radius: 4px; }
 	table { max-width: 100%; }
+	/* A column's label is a word or two: it stays whole, however narrow the table gets. */
+	th { overflow-wrap: normal; }
 	/* Fixed-width marketing wrappers (tagged by the sanitizer) reflow to the column. */
 	[data-z-fixed-width] { width: 100% !important; max-width: 100% !important; }
 	blockquote {
@@ -148,7 +158,7 @@ const DARK_STYLES = frameStyles(DARK, 'dark');
 export function buildEmailFrameSrcdoc(options: {
 	html: string;
 	plain: boolean;
-	/** The shell is dark. Only plain-text mail follows it; see the module note. */
+	/** Use the dark palette: the shell is dark and this mail stands on it; see the module note. */
 	dark?: boolean;
 	/** The reader said yes to remote images. Anything else keeps the frame offline. */
 	remote?: boolean;
@@ -156,7 +166,7 @@ export function buildEmailFrameSrcdoc(options: {
 	origin?: string;
 }): string {
 	const bodyClass = options.plain ? 'z-email-body z-email-body--plain' : 'z-email-body';
-	const styles = options.dark && options.plain ? DARK_STYLES : LIGHT_STYLES;
+	const styles = options.dark ? DARK_STYLES : LIGHT_STYLES;
 	return `<!doctype html>
 <html>
 <head>

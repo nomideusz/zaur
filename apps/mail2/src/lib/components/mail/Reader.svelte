@@ -4,6 +4,7 @@
 	import { Menu } from '@ark-ui/svelte/menu';
 	import { Portal } from '@ark-ui/svelte/portal';
 	import { renderMessageBody } from '#lib/email/html';
+	import { theme } from '#lib/theme.svelte.ts';
 	import type { MessageAttachment, MessageDetail } from '@zaur/mail-core';
 	import type { MailboxDTO } from '#lib/mail/types';
 	import { prefs, setPref } from '#lib/settings.svelte.ts';
@@ -117,6 +118,7 @@
 			bodyHtml: latest.bodyHtml,
 			bodyText: latest.bodyText,
 			allowExternal: showImages,
+			darkMode: theme.dark,
 			// Its quote is the earlier messages again, and those are one tap above.
 			foldQuotes: earlier.length > 0
 		});
@@ -135,6 +137,7 @@
 						bodyHtml: message.bodyHtml,
 						bodyText: message.bodyText,
 						allowExternal: showImages,
+						darkMode: theme.dark,
 						foldQuotes: true
 					})
 				}))
@@ -292,7 +295,7 @@
 		<!--
 			The message as a letter: who wrote it at the top left, when at the top
 			right in the mono, the subject as the one large line, a seam, and the
-			text at a letter's measure against the left edge. No header box, no
+			text at a letter's measure in the middle of the panel. No header box, no
 			field labels, nothing over it.
 		-->
 		<div class="z-letter min-h-0 flex-1 overflow-x-hidden overflow-y-auto select-text overscroll-contain" {@attach settle}>
@@ -387,7 +390,7 @@
 									</span>
 								</div>
 								<div class="z-letter-text mt-1.5 !text-[15px] !leading-[22px] text-[var(--z-strong)]">
-									<EmailHtmlFrame html={item.html} plain={!item.isHtml} remote={showImages} />
+									<EmailHtmlFrame html={item.html} plain={!item.isHtml} remote={showImages} lightSurface={item.lightSurface} />
 								</div>
 								{#if message.attachments.length > 0}
 									<div class="mt-3">{@render chips(message.attachments)}</div>
@@ -427,7 +430,7 @@
 				{/if}
 
 				<div class="z-letter-text">
-					<EmailHtmlFrame html={rendered.html} plain={!rendered.isHtml} remote={showImages} />
+					<EmailHtmlFrame html={rendered.html} plain={!rendered.isHtml} remote={showImages} lightSurface={rendered.lightSurface} />
 				</div>
 
 				{#if rendered.attachments.length > 0}
@@ -565,13 +568,29 @@
 	}
 
 	/*
-	 * The letter is a column against the left edge, not the panel's width: on a
-	 * wide screen the date stays over the text it dates and Delete stays within
-	 * reach of Reply, with the room going to the empty side.
+	 * The letter is a column, not the panel's width, and it stands in the
+	 * middle of the panel: on a wide screen the date stays over the text it
+	 * dates, Delete stays within reach of Reply, and the room left over falls
+	 * evenly on both sides instead of piling up on the right. A panel narrower
+	 * than the column is simply filled.
 	 */
 	.z-letter > * {
 		width: 100%;
 		max-width: var(--z-letter-width);
+		margin-inline: auto;
+	}
+
+	/*
+	 * A panel with room to spare gives the letter one step more: a wider
+	 * measure and the column that goes with it. One step, not a fluid width, so
+	 * a line never grows past what reads well.
+	 */
+	@container (min-width: 800px) {
+		.z-letter,
+		.z-reader-state {
+			--z-measure: var(--z-measure-wide);
+			--z-letter-width: var(--z-letter-width-wide);
+		}
 	}
 
 	.z-letter-head {
@@ -633,14 +652,19 @@
 
 	/*
 	 * The text. 17px Source Sans 3 (which the page's size-adjust reads at a
-	 * little under 20) on a 25px line, held to the letter's measure against the
-	 * left edge however wide the panel is.
+	 * little under 20) on a 25px line, held to the letter's measure however
+	 * wide the panel is.
 	 */
 	.z-letter-text {
 		max-width: var(--z-measure);
 		font-size: 17px;
 		line-height: 25px;
 		color: var(--z-body);
+	}
+
+	/* A mail with a layout of its own (EmailHtmlFrame) gets the mail column, not the text measure. */
+	.z-letter-text:has(:global(.z-frame-wide)) {
+		max-width: var(--z-mail-width);
 	}
 
 	/* A line between seams that opens or shuts what is behind it: the earlier messages. */
@@ -746,11 +770,18 @@
 
 	/* No message open, a thread that failed to load: words at the head of the panel, where a letter would start. */
 	.z-reader-state {
-		max-width: 30em;
+		/* The letter's column, so the words start where a letter's would. */
+		width: 100%;
+		max-width: calc(var(--z-letter-width) + 47px);
+		margin-inline: auto;
 		padding: 24px 22px 0 25px;
 		font-size: 15px;
 		line-height: 1.6;
 		color: var(--z-muted);
+	}
+
+	.z-reader-state > :global(*) {
+		max-width: 30em;
 	}
 
 	.z-reader-state-title {

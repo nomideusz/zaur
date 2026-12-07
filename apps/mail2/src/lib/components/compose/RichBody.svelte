@@ -15,6 +15,7 @@
 	import { richToText } from '#lib/compose/plain';
 	import { prepareEditorHtml } from '#lib/email/html';
 	import { loadTrix } from '#lib/compose/trix';
+	import { normalizeLinkAddress, trailingAddress } from '#lib/compose/links';
 
 	interface TrixAttachment {
 		file?: File;
@@ -27,8 +28,16 @@
 		value: string;
 		editor: {
 			loadHTML(html: string): void;
-			setSelectedRange(range: number): void;
-			getDocument(): { toString(): string };
+			getSelectedRange(): [number, number];
+			setSelectedRange(range: number | [number, number]): void;
+			activateAttribute(name: string, value?: string): void;
+			deactivateAttribute(name: string): void;
+			recordUndoEntry(description: string): void;
+			getDocument(): {
+				toString(): string;
+				getCommonAttributesAtRange(range: [number, number]): Record<string, unknown>;
+				getBlockAtPosition(position: number): { getAttributes(): string[] } | undefined;
+			};
 		};
 	}
 
@@ -43,6 +52,8 @@
 		height?: string;
 		onchange: (body: string, bodyHtml: string) => void;
 		onfocus?: () => void;
+		/** The link box is opening: the panel shows the row it lives in. */
+		ondialog?: () => void;
 		/** Files dropped or pasted into the text that are not images: they are attachments. */
 		onfiles: (files: File[]) => void;
 		/** Uploads an image written into the text; resolves to the URL it is shown from. */
@@ -51,7 +62,7 @@
 		onfail: () => void;
 	}
 
-	let { id, toolbar, html, text, class: className = '', height, onchange, onfocus, onfiles, onimage, onfail }: Props =
+	let { id, toolbar, html, text, class: className = '', height, onchange, onfocus, ondialog, onfiles, onimage, onfail }: Props =
 		$props();
 
 	let el = $state<TrixElement | null>(null);
@@ -87,8 +98,76 @@
 			if (focused instanceof HTMLInputElement || focused instanceof HTMLTextAreaElement) focused.focus();
 			loading = false;
 			known = node.value;
+			length = node.editor.getDocument().toString().length;
+		};
+		/**
+		 * A web address becomes a link as the space or Enter after it is typed, and
+		 * when one is pasted on its own. Not in a code block, and not twice: an
+		 * address unlinked by hand stays as it was until something is typed after it.
+		 */
+		let length = 0;
+		let linking = false;
+		const link = (range: [number, number], href: string) => {
+			const { editor } = node;
+			try {
+				const document = editor.getDocument();
+				if (document.getBlockAtPosition(range[0])?.getAttributes().includes('code')) return;
+				if (document.getCommonAttributesAtRange(range).href) return;
+				const [from, to] = editor.getSelectedRange();
+				linking = true;
+				editor.recordUndoEntry('Link');
+				editor.setSelectedRange(range);
+				editor.activateAttribute('href', href);
+				editor.setSelectedRange([from, to]);
+			} catch {
+				// An editor that will not say what is at a position links nothing.
+			} finally {
+				linking = false;
+			}
+		};
+		const autolink = () => {
+			if (linking || loading) return;
+			const text = node.editor.getDocument().toString();
+			const typed = text.length - length === 1;
+			length = text.length;
+			if (!typed) return;
+			const [from, to] = node.editor.getSelectedRange();
+			if (from !== to || from < 2 || !/\s/.test(text[from - 1])) return;
+			const found = trailingAddress(text.slice(0, from - 1));
+			if (found) link([found.start, found.end], found.href);
+		};
+		const pasted = (event: Event) => {
+			const { paste } = event as Event & { paste?: { string?: string; range?: [number, number] } };
+			const string = paste?.string?.trim();
+			if (!string || !paste?.range || !/^(?:https?:\/\/|www\.)\S+$/i.test(string)) return;
+			const href = normalizeLinkAddress(string);
+			// After Trix has finished with the paste: a change made inside its handler is never drawn.
+			const range = paste.range;
+			if (href) setTimeout(() => node.isConnected && link(range, href), 0);
+		};
+		/**
+		 * The link box holds the selection while it is open and puts it back as it
+		 * closes. With nothing selected, Trix writes the address in as a link and
+		 * the caret then goes back to where it was: in front of the link, where
+		 * the next words (and the next paragraph) joined it. It goes after it.
+		 */
+		let held: { at: number; length: number } | null = null;
+		const dialogShown = () => {
+			const [from, to] = node.editor.getSelectedRange();
+			held = from === to ? { at: from, length: node.editor.getDocument().toString().length } : null;
+			ondialog?.();
+		};
+		const dialogHidden = () => {
+			const was = held;
+			held = null;
+			if (!was) return;
+			const grown = node.editor.getDocument().toString().length - was.length;
+			if (grown <= 0) return;
+			node.editor.setSelectedRange(was.at + grown);
+			node.editor.deactivateAttribute('href');
 		};
 		const change = () => {
+			autolink();
 			if (loading || node.value === known) return;
 			// While the link dialog is up Trix paints the held selection into the document
 			// itself (a highlight span). It is gone on close, which reports again.
@@ -147,6 +226,9 @@
 		node.addEventListener('trix-file-accept', accept);
 		node.addEventListener('trix-attachment-add', upload);
 		node.addEventListener('trix-focus', focus);
+		node.addEventListener('trix-paste', pasted);
+		node.addEventListener('trix-toolbar-dialog-show', dialogShown);
+		node.addEventListener('trix-toolbar-dialog-hide', dialogHidden);
 		node.addEventListener('click', inert);
 		node.addEventListener('click', above);
 		node.addEventListener('auxclick', inert);
@@ -156,6 +238,9 @@
 			node.removeEventListener('trix-file-accept', accept);
 			node.removeEventListener('trix-attachment-add', upload);
 			node.removeEventListener('trix-focus', focus);
+			node.removeEventListener('trix-paste', pasted);
+			node.removeEventListener('trix-toolbar-dialog-show', dialogShown);
+			node.removeEventListener('trix-toolbar-dialog-hide', dialogHidden);
 			node.removeEventListener('click', inert);
 			node.removeEventListener('click', above);
 			node.removeEventListener('auxclick', inert);
