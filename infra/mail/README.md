@@ -31,6 +31,32 @@ See the mail2 README, "One host with Stalwart".
 
 (The old CapRover nginx redirect of `/` to webmail is gone.)
 
+## Mail ports are IPv4 only
+
+Since 2026-11-26 the compose publishes 25, 465, 587, 993 and 2465 as `0.0.0.0:<port>:<port>`.
+Do not shorten these to `25:25`, and do not give `mail.zaur.app` an AAAA record.
+
+The `mail` container is on Dokploy's overlay network, which is IPv4 only. A port published on
+`[::]` is served by Docker's userland proxy, which re-sends the connection over IPv4 from the
+`docker_gwbridge` gateway, so Stalwart saw every IPv6 client as `172.18.0.1`. Two things followed:
+
+- Every message arriving over IPv6 (about 15% of inbound) failed SPF and reverse DNS, worth up to
+  +3.0 on the spam score (`RDNS_NONE` 2.0, `SPF_FAIL` 1.0) against a Junk threshold of 5.0.
+- `172.18.0.0/16` is on Stalwart's allow list (so Traefik's hairpin traffic is never banned), which
+  meant no IPv6 client could be auto-banned for password guessing or port scanning.
+
+With the ports on IPv4 only, an IPv6 connection is refused at once and the sender falls back to
+the A record. To offer real IPv6 the container would need an IPv6-enabled bridge network next to
+the overlay, which also moves outbound mail to IPv6. The compose from before the change is at
+`/root/mail-compose-pre-v4only.yml` on contabo (mode 600).
+
+The AAAA record for `mail.zaur.app` was removed the same day, so senders no longer try IPv6 first
+and web traffic to that host (which reached Traefik through the same proxy) is IPv4 too.
+
+`172.18.0.1` still appears in the log, and that is expected: it is now only an app on contabo
+reaching the mail ports through the public address (authenticated submission on 587 with
+`EHLO localhost`). On port 25 it should never appear again.
+
 ## Managing Stalwart config
 
 Settings live in Stalwart's RocksDB, not in a config file (`/etc/stalwart/config.json` only points at the store). Manage them from the contabo host:
@@ -56,9 +82,10 @@ Both were recreated with `stalwart-cli create` (listener mirrors the 465 one wit
 
 ## Version and upgrades
 
-Production runs Stalwart v1.1.0 (v1.0.2 on 2026-11-03, moved from v0.16.27; v1.0.3 on 2026-11-05;
-v1.1.0 on 2026-11-11). The compose lives in Dokploy
-(`mail`). The container must stay named `mail` on `dokploy-network`, because mail2, register and
+Production runs Stalwart v1.2.1 (v1.0.2 on 2026-11-03, moved from v0.16.27; v1.0.3 on 2026-11-05;
+v1.1.0 on 2026-11-11; v1.2.0 on 2026-11-24; v1.2.1 on 2026-11-26). The compose lives in Dokploy
+(`mail`), on contabo at `/etc/dokploy/compose/compose-synthesize-primary-system-czuxfp/code/docker-compose.yml`.
+The container must stay named `mail` on `dokploy-network`, because mail2, register and
 the backup script all find it by that name.
 
 | Volume | Mount | Holds |
@@ -111,6 +138,41 @@ Stalwart's own login page uses the public URL's host (`mail.zaur.app`) as the re
 The old v0.16 volumes and `/root/mail-upgrade` were removed by the cleanup timer on 2026-11-10.
 The compose as it was before the v1.1.0 bump is saved on contabo at `/root/mail-compose-v1.0.3.yml`
 (mode 600, holds the recovery admin password).
+
+v1.2.0 added mail rules (`x:MailRule`), blocked and safe senders, calendar settings and the
+Exchange protocols (off by default). What that changed:
+
+- The auto-reply, the sender lists and the rules are compiled into one read-only Sieve script
+  named `managed`, which Stalwart activates whenever one of them changes. Only one script runs, so
+  mail2 2.5.0 keeps its rules as `x:MailRule` objects instead of its own `zaur-rules` script.
+- The default roles hold the new `sysMailRule*`, `sysBlockedSender*`, `sysSafeSender*`,
+  `sysCalendarSettings*` and `sysExchange*` permissions (checked 2026-11-26 with
+  `stalwart-cli snapshot Role --allow-unresolved Tenant`), and `STALWART_UPDATE_ROLE_PERMISSIONS`
+  is not in the compose.
+- Turning Exchange on would add first path segments that the Traefik split above does not route.
+
+v1.2.1 was a patch release with no upgrade steps: a new image tag and a recreate, healthy in
+about 10 s. It was done from the contabo shell, not the Dokploy UI: the tag was changed in the
+on-disk compose (which Dokploy generates from its stored copy, adding the `dokploy-network`
+entry), the container recreated with `docker compose -p <project> up -d mail`, and the same tag
+then written into Dokploy's stored copy (`compose."composeFile"` in `dokploy-postgres`) so a later
+deploy from the UI does not go back to v1.2.0. The compose as it was before is saved at
+`/root/mail-compose-v1.2.0.yml` (mode 600).
+
+The sign-in probe after an upgrade, from contabo (answers 200 with the client's name and scope
+descriptions when the sign-in would be accepted, and 200 with an `error` when not):
+
+```bash
+curl -sG http://127.0.0.1:8082/api/auth/client \
+  --data-urlencode response_type=code --data-urlencode client_id=zaur-mail2-prod \
+  --data-urlencode redirect_uri=https://mail2.zaur.app/api/auth/oauth/callback \
+  --data-urlencode 'scope=offline_access urn:ietf:params:oauth:scope:mail urn:ietf:params:oauth:scope:contacts urn:ietf:params:oauth:scope:calendars urn:ietf:params:oauth:scope:files urn:stalwart:oauth:scope:security' \
+  --data-urlencode code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM \
+  --data-urlencode code_challenge_method=S256 --data-urlencode state=probe
+```
+
+Run it for both registered redirect URIs: the one above (password sign-in) and
+`https://mail.zaur.app/z/oauth/callback` (passkey sign-in).
 
 `http.x-forwarded-missing` is set to debug level (`EventTracingLevel`). The listener trusts
 Traefik's header, and mail2 and register call `http://mail:8080` directly without one, which logged
