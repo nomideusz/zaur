@@ -9,7 +9,12 @@
 	import SectionShell from '#lib/components/mail/SectionShell.svelte';
 	import ContactEditor from '#lib/components/contacts/ContactEditor.svelte';
 	import { contactKeys, readVCards, toVCards } from '#lib/components/contacts/vcard';
-	import { identityStyle } from '#lib/mail/colors';
+	import { Menu } from '@ark-ui/svelte/menu';
+	import { Portal } from '@ark-ui/svelte/portal';
+	import NavIcon from '#lib/components/mail/NavIcon.svelte';
+	import NewAction from '#lib/components/mail/NewAction.svelte';
+	import { DEFAULT_PREFS } from '#lib/settings';
+	import { prefs } from '#lib/settings.svelte.ts';
 	import { whoami } from '../../session.remote';
 	import { contacts as contactsRemote, saveContact, deleteContact } from '../../contacts.remote';
 	import { getShell } from '#lib/shell.svelte.ts';
@@ -204,117 +209,141 @@
 		}
 	}
 
-	const initials = (contact: Contact) => {
-		const name = contactDisplayName(contact);
-		const parts = name.split(/[\s@._-]+/).filter(Boolean);
-		return parts.length >= 2
-			? ((parts[0]![0] ?? '') + (parts[1]![0] ?? '')).toUpperCase()
-			: name.slice(0, 2).toUpperCase();
-	};
-	const avatar = (contact: Contact) => identityStyle(contact.emails[0]?.address ?? contactDisplayName(contact));
-
 	/** On a phone the pane shown is the one with something in it. */
 	const detailOpen = $derived(mode !== 'view' || selected !== null);
+
+	/** How many the list shows, and of how many when a search narrows it. */
+	const tally = $derived(
+		visible.length === all.length ? `${all.length} ${all.length === 1 ? 'contact' : 'contacts'}` : `${visible.length} of ${all.length}`
+	);
 </script>
 
 <svelte:head><title>{shell.title('Contacts')}</title></svelte:head>
 
-<SectionShell title="Contacts">
-	{#snippet controls()}
-		<!-- The search gives way first: next to the section tabs the bar is narrow below 1024px. -->
-		<div class="relative flex min-w-0 items-center max-md:hidden">
-			<svg class="pointer-events-none absolute left-2.5 size-3.5 text-[var(--z-faint)]" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-				<circle cx="7" cy="7" r="4.5" stroke="currentColor" stroke-width="1.5" />
-				<path d="M10.5 10.5L14 14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
-			</svg>
-			<input
-				type="search"
-				bind:value={query}
-				placeholder="Search contacts…"
-				aria-label="Search contacts"
-				class="z-field w-[240px] min-w-0 !pl-8 max-lg:w-[170px]"
-			/>
-		</div>
-		<button type="button" class="btn-tactile shrink-0 gap-1.5 whitespace-nowrap" onclick={startNew} disabled={!contactsState?.supported}>
-			<svg class="size-3.5" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-				<path d="M8 3.5v9M3.5 8h9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
-			</svg>
-			<span class="max-md:sr-only">New contact</span>
-		</button>
-	{/snippet}
+<!-- Where you are, in the left column: one address book, and how many are in it. -->
+{#snippet side()}
+	<ul class="flex flex-col gap-[3px]" role="list">
+		<li>
+			<a href="/contacts" class="z-nav-row" aria-current="true">
+				<span class="z-nav-glyph"><NavIcon name="contacts" class="size-[19px]" /></span>
+				<span class="min-w-0 flex-1 truncate">All contacts</span>
+				{#if all.length > 0}<span class="z-nav-count">{all.length}</span>{/if}
+			</a>
+		</li>
+	</ul>
+{/snippet}
 
+<!-- The list's own menu, at the far end of its first heading, where Mail's list has its filter: moving an address book in or out, as a vCard file. -->
+{#snippet bookMenu()}
+	<Menu.Root positioning={{ placement: 'bottom-end', gutter: 6, overflowPadding: 12 }} lazyMount unmountOnExit>
+		<Menu.Trigger class="z-head-word pointer-coarse:min-h-10" aria-label="{tally}. Import or export">
+			<span>{importing ? 'Importing…' : tally}</span>
+			<NavIcon name="down" class="size-[11px]" />
+		</Menu.Trigger>
+		<Portal>
+			<Menu.Positioner>
+				<Menu.Content class="z-menu z-40 w-[214px]">
+					<Menu.Item value="import" class="z-menu-item max-md:min-h-11" disabled={importing} onSelect={() => picker?.click()}>Import a .vcf file…</Menu.Item>
+					<Menu.Item value="export" class="z-menu-item max-md:min-h-11" disabled={all.length === 0} onSelect={exportCards}>Export all as .vcf</Menu.Item>
+				</Menu.Content>
+			</Menu.Positioner>
+		</Portal>
+	</Menu.Root>
+{/snippet}
+
+<SectionShell
+	title="Contacts"
+	{side}
+	create={() => ({ label: 'New contact', icon: 'person', disabled: !contactsState?.supported, run: startNew })}
+>
 	<!-- Above both panes: a phone shows one of them, and what was done is said over whichever it is. -->
 	{#if notice}
 		<p
-			class="shrink-0 border-b border-[var(--z-hairline)] bg-[var(--z-hover)] px-4 py-1.5 text-[12px] font-medium text-[var(--z-muted)]"
+			class="shrink-0 border-b border-[var(--z-hairline)] bg-[var(--z-hover)] px-[14px] py-1.5 text-[12.5px] font-medium text-[var(--z-muted)]"
 			role="status"
 		>
 			{notice}
 		</p>
 	{/if}
 
+	<input
+		bind:this={picker}
+		type="file"
+		accept=".vcf,text/vcard,text/x-vcard"
+		hidden
+		onchange={(event) => {
+			const file = event.currentTarget.files?.[0];
+			event.currentTarget.value = '';
+			if (file) void importCards(file);
+		}}
+	/>
+
 	<!-- On touch every button and field in the panes is a fingertip tall, as the header's are (base.css); a phone's selects are 16px, under which iOS zooms the page on focus. -->
-	<div class="flex min-h-0 flex-1 pointer-coarse:[&_:is(.btn-tactile,.z-segment,.z-field)]:min-h-10 pointer-coarse:[&_:is(.btn-tactile,.z-segment)]:min-w-10 max-md:[&_select]:text-base">
-		<!-- List -->
-		<div class="flex w-[380px] shrink-0 flex-col border-r border-[var(--z-hairline)] max-md:w-full max-md:border-r-0 {detailOpen ? 'max-md:hidden' : ''}">
-			<div class="flex items-center gap-2 border-b border-[var(--z-hairline)] px-4 py-2.5">
-				<input
-					type="search"
-					bind:value={query}
-					placeholder="Search contacts…"
-					aria-label="Search contacts"
-					class="z-field w-full md:hidden max-md:text-base"
-				/>
-				<span class="text-[12px] text-[var(--z-soft)] tabular-nums max-md:hidden">
-					{#if contactsState}
-						{visible.length === all.length ? `${all.length} contacts` : `${visible.length} of ${all.length}`}
-					{/if}
-				</span>
+	<div
+		class="flex min-h-0 flex-1 pointer-coarse:[&_:is(.btn-tactile,.z-segment,.z-field)]:min-h-10 pointer-coarse:[&_:is(.btn-tactile,.z-segment)]:min-w-10 max-md:[&_select]:text-base"
+		style:--z-list-w={prefs.listWidth === DEFAULT_PREFS.listWidth ? undefined : `${prefs.listWidth}px`}
+	>
+		<!-- The list: as wide as Mail's, so the seam between list and what is open stays where it was. -->
+		<div class="z-list-pane flex flex-col border-r border-[var(--z-hairline)] max-md:border-r-0 {detailOpen ? 'max-md:hidden' : ''}">
+			<div class="z-pane-head">
+				<label class="z-search">
+					<NavIcon name="search" class="size-[15px]" />
+					<input
+						type="search"
+						bind:value={query}
+						placeholder="Search contacts"
+						aria-label="Search contacts"
+						class="max-md:!text-base"
+						onkeydown={(event) => event.key === 'Escape' && (query = '')}
+					/>
+				</label>
+				<NewAction site="head" class={shell.whenRailed} />
 			</div>
 
-			<div class="min-h-0 flex-1 overflow-y-auto">
+			<div class="min-h-0 flex-1 overflow-y-auto pb-3">
 				{#if resource?.error}
-					<div class="p-6 text-center text-[13px] text-[var(--z-ch-discard-ink)]">
-						Could not load your contacts.
-						<button type="button" class="btn-tactile mt-3 !h-[28px]" onclick={() => resource?.refresh()}>Retry</button>
+					<div class="z-list-state">
+						<p class="z-list-state-title">Your contacts did not load</p>
+						<p>The server did not answer.</p>
+						<button type="button" class="btn-tactile mt-3" onclick={() => resource?.refresh()}>Try again</button>
 					</div>
 				{:else if !contactsState}
-					<ul class="space-y-1 p-3">
-						{#each [1, 2, 3, 4, 5, 6] as n (n)}<li class="z-skeleton h-[44px] rounded-[8px] bg-[var(--z-sunken)]"></li>{/each}
+					<ul class="px-[14px] pt-[50px]" aria-hidden="true">
+						{#each [1, 2, 3, 4, 5, 6] as n (n)}<li class="z-skeleton mb-[7px] h-[28px] rounded-[5px] bg-[var(--z-sunken)]"></li>{/each}
 					</ul>
 				{:else if !contactsState.supported}
-					<p class="p-6 text-[13px] leading-relaxed text-[var(--z-soft)]">
-						This mail server does not offer contacts over JMAP, so there is nothing to show here.
-						Compose still suggests people who have written to you.
-					</p>
+					<div class="z-list-state">
+						<p class="z-list-state-title">No contacts on this server</p>
+						<p>This mail server does not offer contacts over JMAP. Compose still suggests people who have written to you.</p>
+					</div>
 				{:else if all.length === 0}
-					<div class="p-6 text-center">
-						<p class="text-[13px] text-[var(--z-soft)]">No contacts yet.</p>
-						<button type="button" class="btn-tactile mt-3" onclick={startNew}>Add the first one</button>
+					<div class="z-list-state">
+						<p class="z-list-state-title">No contacts yet</p>
+						<p>Add the people you write to, or bring an address book in as a .vcf file.</p>
+						<div class="mt-3 flex gap-2">
+							<button type="button" class="btn-tactile" onclick={startNew}>Add the first one</button>
+							<button type="button" class="btn-tactile" disabled={importing} onclick={() => picker?.click()}>Import a .vcf file…</button>
+						</div>
 					</div>
 				{:else if visible.length === 0}
-					<p class="p-6 text-center text-[13px] text-[var(--z-soft)]">Nobody matches “{query}”.</p>
+					<div class="z-list-state">
+						<p class="z-list-state-title">Nobody matches “{query}”</p>
+						<p>The search looks at names, addresses, numbers and organisations.</p>
+					</div>
 				{:else}
-					{#each groups as group (group.letter)}
-						<div class="z-caption sticky top-0 z-10 border-b border-[var(--z-hairline)] bg-[var(--z-canvas)] px-4 py-1.5">
-							{group.letter}
-						</div>
+					{#each groups as group, at (group.letter)}
+						<h2 class="z-list-heading">
+							<span>{group.letter}</span>
+							{#if at === 0}{@render bookMenu()}{/if}
+						</h2>
 						<ul role="list">
 							{#each group.items as contact (contact.id)}
 								{@const isSelected = contact.id === selectedId}
-								<li>
-									<button
-										type="button"
-										class="flex w-full items-center gap-3 border-b border-[var(--z-hairline)] px-4 py-2 text-left transition-colors {isSelected ? 'bg-[var(--z-surface)]' : 'hover:bg-[color-mix(in_oklab,var(--z-ink)_4%,transparent)]'}"
-										onclick={() => open(contact)}
-										aria-current={isSelected ? 'true' : undefined}
-									>
-										<span class="z-avatar" style={avatar(contact)} aria-hidden="true">{initials(contact)}</span>
-										<span class="min-w-0 flex-1">
-											<span class="block truncate text-[14px] text-[var(--z-ink)] {isSelected ? 'font-semibold' : ''}">{contactDisplayName(contact)}</span>
-											<span class="block truncate text-[12.5px] text-[var(--z-muted)]">
-												{contact.emails[0]?.address ?? contact.phones[0]?.number ?? contact.organization}
-											</span>
+								<li class="z-line" data-state={isSelected ? 'open' : undefined}>
+									<button type="button" class="z-line-main" onclick={() => open(contact)} aria-current={isSelected ? 'true' : undefined}>
+										<span class="z-line-name w-[clamp(120px,42%,220px)] shrink-0">{contactDisplayName(contact)}</span>
+										<span class="z-line-figure min-w-0 flex-1">
+											{contact.emails[0]?.address ?? contact.phones[0]?.number ?? ''}{#if !contact.emails.length && !contact.phones.length}<span class="font-sans">{contact.organization}</span>{/if}
 										</span>
 									</button>
 								</li>
@@ -322,35 +351,14 @@
 						</ul>
 					{/each}
 					{#if contactsState.truncated}
-						<p class="px-4 py-3 text-[12px] text-[var(--z-soft)]">Showing the first {all.length} — use search to find the rest.</p>
+						<p class="z-caption px-[14px] pt-3">Showing the first {all.length}. Search to find the rest.</p>
 					{/if}
 				{/if}
 			</div>
-
-			<!-- Moving an address book in or out, as a vCard file. -->
-			{#if contactsState?.supported}
-				<div class="flex shrink-0 items-center gap-2 border-t border-[var(--z-hairline)] px-4 py-2">
-					<button type="button" class="btn-tactile !h-7 !px-2.5 !text-[12px]" disabled={importing} onclick={() => picker?.click()}>
-						{importing ? 'Importing…' : 'Import .vcf'}
-					</button>
-					<button type="button" class="btn-tactile !h-7 !px-2.5 !text-[12px]" disabled={all.length === 0} onclick={exportCards}>Export</button>
-					<input
-						bind:this={picker}
-						type="file"
-						accept=".vcf,text/vcard,text/x-vcard"
-						hidden
-						onchange={(event) => {
-							const file = event.currentTarget.files?.[0];
-							event.currentTarget.value = '';
-							if (file) void importCards(file);
-						}}
-					/>
-				</div>
-			{/if}
 		</div>
 
-		<!-- Detail / editor -->
-		<div class="min-w-0 flex-1 bg-[var(--z-surface)] {detailOpen ? '' : 'max-md:hidden'}">
+		<!-- Who is open, set as the letter is: a column in the middle of its pane, its actions over a seam at the foot. -->
+		<div class="@container min-w-0 flex-1 bg-[var(--z-surface)] {detailOpen ? '' : 'max-md:hidden'}">
 			{#if mode === 'new' || (mode === 'edit' && selected)}
 				<ContactEditor
 					bind:this={editor}
@@ -365,81 +373,100 @@
 					}}
 				/>
 			{:else if selected}
-				<div class="flex h-full flex-col">
-					<div class="flex items-center gap-2 border-b border-[var(--z-hairline)] px-6 py-3 max-md:px-3">
-						<button type="button" class="btn-tactile !size-[30px] !p-0 md:hidden" aria-label="Back to the list" onclick={close}>
+				<article class="z-column h-full overflow-y-auto select-text">
+					<header class="z-column-head flex items-start gap-3">
+						<button type="button" class="btn-tactile mt-[-1px] !size-[30px] shrink-0 !p-0 md:hidden" aria-label="Back to the list" onclick={close}>
 							<svg class="size-3.5" viewBox="0 0 16 16" fill="none" aria-hidden="true">
 								<path d="M10 4l-4 4 4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
 							</svg>
 						</button>
-						<div class="ml-auto flex items-center gap-2">
-							<a href="/?to={encodeURIComponent(selected.emails[0]?.address ?? '')}" class="btn-tactile !h-[30px]" class:pointer-events-none={!selected.emails.length} class:opacity-50={!selected.emails.length}>
-								Write
-							</a>
-							<button type="button" class="btn-tactile !h-[30px]" onclick={() => (mode = 'edit')}>Edit</button>
-							<button type="button" class="btn-tactile btn-danger !h-[30px]" disabled={saving} onclick={() => remove(selected!)}>Delete</button>
+						<div class="min-w-0 flex-1">
+							<h2 class="z-column-title truncate">{contactDisplayName(selected)}</h2>
+							{#if selected.title || selected.organization || selected.nickname}
+								<p class="z-column-sub">
+									{[selected.nickname && `“${selected.nickname}”`, selected.title, selected.organization].filter(Boolean).join(' · ')}
+								</p>
+							{/if}
 						</div>
-					</div>
-					<div class="min-h-0 flex-1 overflow-y-auto px-8 py-6 max-md:px-4">
-						<!-- A person is carried by the avatar tile; the card around it stays neutral,
-						     because a surface hue means a channel, not who someone is. -->
-						<div class="z-card flex items-center gap-4 p-4">
-							<span class="z-avatar !size-14 !text-[18px]" style={avatar(selected)} aria-hidden="true">{initials(selected)}</span>
-							<div class="min-w-0">
-								<h2 class="truncate text-[18px] font-bold tracking-tight text-[var(--z-ink)]">{contactDisplayName(selected)}</h2>
-								{#if selected.nickname}<p class="text-[13px] text-[var(--z-soft)]">“{selected.nickname}”</p>{/if}
-								{#if selected.title || selected.organization}
-									<p class="truncate text-[13px] text-[var(--z-muted)]">
-										{[selected.title, selected.organization].filter(Boolean).join(' · ')}
-									</p>
-								{/if}
-							</div>
-						</div>
+						{#if selected.updated}
+							<time class="z-mono shrink-0 pt-[6px] text-[12px] text-[var(--z-muted)]" datetime={selected.updated} title="Last changed">
+								{new Date(selected.updated).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}
+							</time>
+						{/if}
+					</header>
 
+					<div class="pt-[6px] pb-6">
 						{#if selected.emails.length}
-							<h3 class="z-caption mt-6">Email</h3>
-							<ul class="mt-2 divide-y divide-[var(--z-sunken)]">
+							<h3 class="z-caption mt-[14px]">Email</h3>
+							<ul class="mt-1" role="list">
 								<!-- By position: a card can hold the same address (or number) twice, and a key must not. -->
 								{#each selected.emails as email, index (index)}
-									<li class="flex items-center justify-between gap-3 py-2">
-										<a href="/?to={encodeURIComponent(email.address)}" class="truncate text-[13.5px] font-medium text-[var(--z-body)] hover:text-[var(--z-accent-edge)] hover:underline">{email.address}</a>
-										{#if email.label}<span class="shrink-0 text-[12px] text-[var(--z-faint)]">{email.label}</span>{/if}
+									<li class="z-fact">
+										<a href="/?to={encodeURIComponent(email.address)}" class="z-mono z-link min-w-0 truncate !font-normal" title="Write to {email.address}">{email.address}</a>
+										{#if email.label}<span class="shrink-0 text-[13px] text-[var(--z-soft)]">{email.label}</span>{/if}
 									</li>
 								{/each}
 							</ul>
 						{/if}
 
 						{#if selected.phones.length}
-							<h3 class="z-caption mt-6">Phone</h3>
-							<ul class="mt-2 divide-y divide-[var(--z-sunken)]">
+							<h3 class="z-caption mt-[18px]">Phone</h3>
+							<ul class="mt-1" role="list">
 								{#each selected.phones as phone, index (index)}
-									<li class="flex items-center justify-between gap-3 py-2">
-										<a href="tel:{phone.number.replace(/[^\d+]/g, '')}" class="text-[13.5px] font-medium text-[var(--z-body)] tabular-nums hover:text-[var(--z-accent-edge)] hover:underline">{phone.number}</a>
-										{#if phone.label}<span class="shrink-0 text-[12px] text-[var(--z-faint)]">{phone.label}</span>{/if}
+									<li class="z-fact">
+										<a href="tel:{phone.number.replace(/[^\d+]/g, '')}" class="z-mono z-link min-w-0 truncate !font-normal">{phone.number}</a>
+										{#if phone.label}<span class="shrink-0 text-[13px] text-[var(--z-soft)]">{phone.label}</span>{/if}
 									</li>
 								{/each}
 							</ul>
 						{/if}
 
 						{#if selected.note}
-							<h3 class="z-caption mt-6">Notes</h3>
-							<p class="mt-2 text-[13px] leading-relaxed break-words whitespace-pre-wrap text-[var(--z-strong)]">{selected.note}</p>
+							<h3 class="z-caption mt-[18px]">Notes</h3>
+							<p class="mt-2 max-w-[var(--z-measure)] text-[17px] leading-[25px] break-words whitespace-pre-wrap text-[var(--z-body)]">{selected.note}</p>
 						{/if}
 
-						{#if selected.updated}
-							<p class="mt-8 text-[12px] text-[var(--z-faint)]">
-								Updated {new Date(selected.updated).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}
-							</p>
+						{#if !selected.emails.length && !selected.phones.length && !selected.note}
+							<p class="mt-[14px] text-[15px] text-[var(--z-muted)]">Nothing is written on this card yet.</p>
 						{/if}
 					</div>
-				</div>
+
+					<div class="z-column-acts" role="group" aria-label="Contact actions">
+						{#if selected.emails.length}
+							<a href="/?to={encodeURIComponent(selected.emails[0]?.address ?? '')}" class="btn-tactile btn-primary z-column-act">
+								<NavIcon name="compose" class="size-[17px]" />
+								<span>Write</span>
+							</a>
+						{/if}
+						<button type="button" class="{selected.emails.length ? 'z-text-btn' : 'btn-tactile btn-primary z-column-act'}" onclick={() => (mode = 'edit')}>Edit</button>
+						<button type="button" class="btn-tactile btn-danger z-column-act ml-auto" disabled={saving} onclick={() => remove(selected!)}>
+							<NavIcon name="trash" class="size-[17px]" />
+							<span>Delete</span>
+						</button>
+					</div>
+				</article>
 			{:else}
-				<div class="flex h-full items-center justify-center p-8 text-center text-[13px] text-[var(--z-faint)] max-md:hidden">
+				<div class="z-column-state max-md:hidden">
 					{#if contactsState?.supported}
-						Pick someone from the list, or add a new contact.
+						<p class="z-column-state-title">No contact open</p>
+						<p>Pick someone from the list, or add a new contact.</p>
 					{/if}
 				</div>
 			{/if}
 		</div>
 	</div>
 </SectionShell>
+
+<style>
+	/* One thing known about a person: the value in the mono, what it is for at the far end. */
+	.z-fact {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 16px;
+		padding: 9px 0;
+		border-bottom: 1px solid var(--z-hairline);
+		font-size: 15px;
+		line-height: 22px;
+	}
+</style>

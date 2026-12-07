@@ -351,6 +351,7 @@ Amber, pink and violet are the first webmail's label colours, kept so a mark mea
   - Phone (below 768px): a single pane, either the list or the letter.
   - Tablet (768px and up): list, a 1px seam column, reader. The sidebar is an overlay drawer (280px).
   - Desktop (1024px and up): the sidebar joins as a 203px column.
+- **Every section has the same frame.** Mail, Contacts, Calendar, Files and Settings are each a left column and a working area, and on a desktop none has a header bar over them. The left column holds the section's places (folders, the address book, calendars, file folders, settings pages) above the section links and the account. The working area starts with a pane head (`z-pane-head`): the search field for a list, the dates and the Day/Week switch for the calendar. With the sidebar hidden (`[`), on a tablet and on a phone the header returns and carries the title, the section's New action and the section links; the places then open from it.
 - **The list's width** defaults to a third of the window, between 397px and 520px. The person can drag the seam; the list never takes more than half of what the sidebar leaves, so the letter is always the wider pane.
 - **The list row** has a 35px pitch and fixed columns: 44px time, 16px dot, sender at `clamp(96px, 33%, 176px)`, then the subject. Marks stand at the end of the subject's own column. Above 620px of list width a row also shows the first words of the message and the attachment clip.
 - **On a phone** the row is 58px and two lines: sender over subject, the time at the far end, marks at the end of the second line. A bottom tab row holds the sections; the drawer holds folders only, and the bar's filter button opens the same menu the list head has. Controls under a thumb are 44px; on any coarse pointer icon buttons grow to 40px and keycaps disappear.
@@ -364,6 +365,8 @@ Amber, pink and violet are the first webmail's label colours, kept so a mark mea
 **The Wider Letter Rule.** The reading panel is always the widest pane. The list is capped at half of what the sidebar leaves.
 
 **The Letter Column Rule.** The open letter is a column of at most `--z-letter-width` (640px) standing in the middle of its panel: its head, its seams and its actions all end at the column's edges. On a wide screen the date stays over the text, Delete stays near Reply, and the extra width falls evenly on both sides, so the text is read in the middle and never beside an empty right half. A panel narrower than the column is filled. A panel of 800px or more gives the letter one step more, never a fluid width: the measure goes from 30em to 33em (`--z-measure-wide`, about 66 characters) and the column to 700px (`--z-letter-width-wide`). The list beside it can be dragged from 320px to 640px and no wider, so the reader is never squeezed against the far edge; double-clicking the divider returns the list to its default. The words shown when no message is open start on the same left edge.
+
+**The One Frame Rule.** A section never builds its own second column or title bar. Its places go in the left column, its search or date controls in the pane head, its open item in the letter's column (`z-column`), and what is left of the window goes to the work: the calendar grid runs from the sidebar's seam to the window's edge.
 
 ## Elevation & Depth
 
@@ -404,9 +407,18 @@ Controls are outlines on whatever ground they stand on. One control per surface 
 - **Segmented control (`z-segment`):** 26px members at 12px/600 in a `z-group` frame. The current member sits on the selected step in ink.
 - **Focus:** a 2px graphite outline at a 2px offset on every control.
 
+### The section frame
+- **New action (`z-new`):** each section's one filled graphite control, wearing the section's own glyph: a pencil for a message, a person for a contact, a plus for an event, an upload arrow for a file. It is the glyph alone, 32px square (`z-new-icon`), with the name and its key in the tooltip, and it stands at the head of the pane it adds to: at the right of the list's search field, or of the calendar's head. It is the same control in every section and stands in the same place in each; the left column holds places only. On a phone it is the filled 44px glyph at the end of the top bar.
+- **Pane head (`z-pane-head`):** 45px, 13px above, 14px inset. A list's head is a search field (`z-search`, 32px, a line outline with a muted glyph) that takes the row.
+- **List heading (`z-list-heading`):** 14px/500, sticky, with a quiet word (`z-head-word`, soft 13px) at its far end for a count or a secondary action such as New folder.
+- **Line (`z-line`):** the message row's pitch for everything that is not a message: 35px, 12px text, seams inset to the text, the open line one step lighter with no seam against it. Figures (dates, sizes, addresses) are mono in muted (`z-line-figure`). Actions on a line are text buttons at its end. 48px and 15px on a phone.
+- **Column (`z-column`):** the letter's column for any open item: a contact, an editor, a settings page. A head (`z-column-head`) with a 20px/700 title and a 15px muted line under it, the body, and actions that stick to the bottom (`z-column-acts`): the one filled action first, words after it, the dashed destructive one apart at the far end.
+- **States (`z-list-state`, `z-column-state`):** an empty list, a failed load and "nothing open" are a 15px/700 title and one muted sentence, starting on the same left edge as the content they stand in for. No illustration, no centred block.
+
 ### Navigation
 - **Wordmark (`z-wordmark`):** the mark and the product name at 21px/700, in a 62px head.
 - **Row (`z-nav-row`):** 29px (44px in a phone drawer), a 19px line glyph in strong, the name at 14px, the count at the far end in the mono. Hover is a 5% ink tint.
+- **A calendar's row** is a navigation row whose glyph is its switch: a 16px checkbox in the calendar's colour. Its settings (`⋯`) appear on hover and are always shown on touch.
 - **Where you are:** the open folder sits on the selected step at 600. The current section (Mail, Contacts) is bold with no ground.
 - **Marks:** a folder's glyph is graphite. Junk's glyph and count are red. Nothing else in the sidebar wears a hue.
 - **Seam (`z-seam`):** the 1px hairline between groups: folders, shared mailboxes, sections.

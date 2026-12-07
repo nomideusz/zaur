@@ -3,6 +3,8 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { fileRoleLabel, type FileNode, type FileShareRole } from '@zaur/mail-core';
+	import NavIcon from '#lib/components/mail/NavIcon.svelte';
+	import NewAction from '#lib/components/mail/NewAction.svelte';
 	import SectionShell from '#lib/components/mail/SectionShell.svelte';
 	import AttachmentPreview from '#lib/components/mail/AttachmentPreview.svelte';
 	import { messageOf } from '#lib/errors';
@@ -49,6 +51,9 @@
 	const view = $derived(resource?.current ?? null);
 	const canAdd = $derived(!!view?.supported && view.canAdd);
 	const path = $derived(view?.path ?? []);
+
+	/** Your own folders, as a tree, for the left column: the places files are kept in. */
+	const tree = $derived(session ? fileFolders({ account: null }) : undefined);
 
 	let query = $state('');
 	let searched = $state('');
@@ -132,6 +137,8 @@
 		try {
 			await action();
 			say(done);
+			// A folder made, renamed, moved or deleted changes the left column's tree too.
+			void tree?.refresh();
 			return true;
 		} catch (cause) {
 			say(messageOf(cause, failed));
@@ -216,21 +223,28 @@
 		if (done === files.length) say(done === 1 ? `Uploaded “${files[0]!.name}”` : `Uploaded ${done} files`);
 	}
 
-	const rowLink = 'flex min-w-0 flex-1 items-center gap-3 py-2.5 text-left';
+	/** At the top level your own come first, then what others share with you, under a heading of its own. */
+	const split = $derived(!searching && !folderId && items.some((node) => node.accountId));
+	const lists = $derived(
+		split
+			? [
+					{ label: null, nodes: items.filter((node) => !node.accountId) },
+					{ label: 'Shared with you', nodes: items.filter((node) => node.accountId) }
+				].filter((list) => list.nodes.length > 0)
+			: [{ label: null, nodes: items }]
+	);
 </script>
 
 <svelte:head><title>{shell.title('Files')}</title></svelte:head>
 
 {#snippet glyph(node: FileNode)}
 	{#if isFolder(node)}
-		<svg class="size-[22px] shrink-0 text-[var(--z-soft)]" viewBox="0 0 22 22" fill="none" aria-hidden="true">
-			<path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4l2 2h7A1.5 1.5 0 0 1 19 8.5v8a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 3 16.5v-10Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" />
-		</svg>
+		<span class="grid size-[22px] shrink-0 place-items-center text-[var(--z-strong)]"><NavIcon name="folder" class="size-[18px]" /></span>
 	{:else}
 		{@const badge = attachmentBadge(node.type ?? '')}
 		<span
 			aria-hidden="true"
-			class="flex size-[22px] shrink-0 items-center justify-center rounded-[5px] border text-[8px] font-bold uppercase"
+			class="flex size-[22px] shrink-0 items-center justify-center rounded-[3px] border text-[8px] font-bold uppercase"
 			style:background-color={badge.bg}
 			style:border-color={badge.border}
 			style:color={badge.text}
@@ -240,34 +254,49 @@
 	{/if}
 {/snippet}
 
-{#snippet searchField(className: string)}
-	<input
-		type="search"
-		bind:value={query}
-		placeholder="Search files…"
-		aria-label="Search files"
-		class="z-field {className}"
-		onkeydown={(event) => event.key === 'Escape' && (query = '')}
-	/>
+<!-- The places files are kept in, in the left column, as Mail's folders are. -->
+{#snippet side()}
+	<ul class="flex flex-col gap-[3px]" role="list">
+		<li>
+			<a href="/files" class="z-nav-row" aria-current={!folderId && !searching ? 'true' : undefined} data-sveltekit-preload-data="hover">
+				<span class="z-nav-glyph"><NavIcon name="files" class="size-[19px]" /></span>
+				<span class="min-w-0 flex-1 truncate">All files</span>
+			</a>
+		</li>
+		{#each tree?.current ?? [] as place (place.id)}
+			<li>
+				<a
+					href={folderHref(place.id)}
+					class="z-nav-row"
+					style:padding-left="{24 + place.depth * 14}px"
+					aria-current={!accountId && !searching && folderId === place.id ? 'true' : undefined}
+					data-sveltekit-preload-data="hover"
+				>
+					<span class="z-nav-glyph"><NavIcon name="folder" class="size-[19px]" /></span>
+					<span class="min-w-0 flex-1 truncate">{place.name}</span>
+				</a>
+			</li>
+		{/each}
+	</ul>
 {/snippet}
 
 {#snippet sharePanel(node: FileNode)}
 	{@const people = sharingResource?.current}
-	<div class="space-y-2 px-4 pb-3 md:pl-[50px]">
+	<div class="z-file-panel space-y-2">
 		<p class="z-caption">Shared with</p>
 		{#if sharingResource?.error}
 			<p class="text-[12.5px] text-[var(--z-ch-discard-ink)]">{messageOf(sharingResource.error, 'Could not load who this is shared with.')}</p>
 		{:else if !people}
-			<div class="z-skeleton h-[30px] rounded-[8px] bg-[var(--z-sunken)]" aria-hidden="true"></div>
+			<div class="z-skeleton h-[30px] rounded-[5px] bg-[var(--z-sunken)]" aria-hidden="true"></div>
 		{:else if !people.length}
-			<p class="text-[12.5px] text-[var(--z-soft)]">Nobody yet — only you can see it.</p>
+			<p class="text-[12.5px] text-[var(--z-soft)]">Nobody yet. Only you can see it.</p>
 		{:else}
 			<ul role="list" class="space-y-1.5">
 				{#each people as person (person.principalId)}
 					<li class="flex flex-wrap items-center gap-2">
 						<span class="min-w-0 flex-1 truncate text-[13px] text-[var(--z-ink)]">
 							{person.name || person.email || person.principalId}
-							{#if person.name && person.email}<span class="z-mono text-[11px] text-[var(--z-soft)]">{person.email}</span>{/if}
+							{#if person.name && person.email}<span class="z-mono text-[12px] text-[var(--z-soft)]">{person.email}</span>{/if}
 						</span>
 						<select
 							class="z-field !h-[30px]"
@@ -298,47 +327,147 @@
 				<option value="read">Can view</option>
 				<option value="write">Can edit</option>
 			</select>
-			<button type="submit" class="btn-tactile btn-primary !h-[30px]" disabled={busy || !shareEmail.trim()}>Share</button>
-			<button type="button" class="btn-tactile !h-[30px]" onclick={() => (sharing = null)}>Done</button>
+			<button type="submit" class="btn-tactile !h-[30px]" disabled={busy || !shareEmail.trim()}>Share</button>
+			<button type="button" class="z-text-btn" onclick={() => (sharing = null)}>Done</button>
 		</form>
 	</div>
 {/snippet}
 
-<SectionShell title="Files">
-	{#snippet controls()}
-		<!-- The search gives way first: next to the section tabs the bar is narrow below 1024px. -->
-		<div class="relative flex min-w-0 items-center max-md:hidden">
-			<svg class="pointer-events-none absolute left-2.5 size-3.5 text-[var(--z-faint)]" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-				<circle cx="7" cy="7" r="4.5" stroke="currentColor" stroke-width="1.5" />
-				<path d="M10.5 10.5L14 14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
-			</svg>
-			{@render searchField('w-[240px] min-w-0 !pl-8 max-lg:w-[170px]')}
-		</div>
-		<button type="button" class="btn-tactile shrink-0 gap-1.5 whitespace-nowrap" disabled={!canAdd || busy} onclick={() => (newFolder = '')}>
-			<svg class="size-3.5" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-				<path d="M8 3.5v9M3.5 8h9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
-			</svg>
-			<span class="max-md:sr-only">New folder</span>
-		</button>
-		<button type="button" class="btn-tactile btn-primary shrink-0" disabled={!canAdd || !!uploading} onclick={() => picker?.click()}>
-			Upload
-		</button>
-		<input
-			bind:this={picker}
-			type="file"
-			multiple
-			hidden
-			onchange={(event) => {
-				const files = [...(event.currentTarget.files ?? [])];
-				event.currentTarget.value = '';
-				if (files.length) void upload(files);
-			}}
-		/>
-	{/snippet}
+<!-- One file or folder: a line of the list, the form that renames and moves it, or the line with who it is shared with under it. -->
+{#snippet line(node: FileNode)}
+	{@const at = previewable.findIndex((item) => item.blobId === node.blobId)}
+	{@const owner = node.accountId ? view?.owners[node.accountId] : null}
+	{#if editing?.id === node.id && editing.account === node.accountId}
+		<li class="z-line z-file-edit" data-state="edit">
+			{@render glyph(node)}
+			<input
+				type="text"
+				maxlength="255"
+				bind:value={editing.name}
+				aria-label="Name"
+				class="z-field min-w-0 flex-1 !h-[30px] max-md:basis-[calc(100%-34px)] max-md:text-base"
+				disabled={!node.myRights.mayRename}
+				{@attach (input) => input.focus()}
+				onkeydown={(event) => {
+					if (event.key === 'Enter') void save();
+					if (event.key === 'Escape') editing = null;
+				}}
+			/>
+			{#if node.myRights.mayRename}
+				<!-- On a phone the folder picker takes what the buttons leave, so Delete stays on their row. -->
+				<select
+					class="z-field min-w-0 !h-[30px] max-md:flex-1 max-md:basis-0"
+					aria-label="Inside"
+					value={editing.parentId}
+					disabled={!foldersResource?.current}
+					onchange={(event) => editing && (editing.parentId = event.currentTarget.value)}
+				>
+					<option value="">{owner ? `${owner}’s files` : 'All files'}</option>
+					{#each withoutBranch(foldersResource?.current ?? [], isFolder(node) ? node : null) as choice (choice.id)}
+						<option value={choice.id}>{'   '.repeat(choice.depth)}{choice.name}</option>
+					{/each}
+				</select>
+				<button type="button" class="btn-tactile !h-[30px]" disabled={busy || !editing.name.trim()} onclick={save}>Save</button>
+			{/if}
+			<button type="button" class="z-text-btn" onclick={() => (editing = null)}>Cancel</button>
+			{#if node.myRights.mayDelete}
+				<!-- Apart from the rest, and the one dashed edge in the row. -->
+				<button type="button" class="btn-tactile btn-danger ml-3 !h-[30px]" disabled={busy} onclick={() => void remove(node)}>Delete</button>
+			{/if}
+		</li>
+	{:else}
+		{@const shareOpen = sharing?.id === node.id && sharing.account === node.accountId}
+		<li class="z-line z-file" data-state={shareOpen ? 'open' : undefined}>
+			{#snippet row()}
+				{@render glyph(node)}
+				<span class="min-w-0 flex-1">
+					<span class="z-line-name block">
+						{fileRoleLabel(node.role) ?? node.name}
+						{#if owner && (searching || !folderId)}<span class="z-mono ml-1.5 text-[var(--z-soft)]">{owner}</span>{/if}
+					</span>
+					<!-- A phone's row is the name's: size and "shared" go under it, not beside it. -->
+					{#if !isFolder(node) || isShared(node)}
+						<span class="z-mono block truncate text-[12px] text-[var(--z-soft)] md:hidden">
+							{[isFolder(node) ? '' : formatBytes(node.size ?? 0), isShared(node) ? 'Shared' : ''].filter(Boolean).join(' · ')}
+						</span>
+					{/if}
+				</span>
+				{#if isShared(node)}<span class="z-chip max-md:hidden" title="Shared with other people">Shared</span>{/if}
+			{/snippet}
+			{#if isFolder(node)}
+				<a href={folderHref(node.id, node.accountId)} class="z-line-main">{@render row()}</a>
+			{:else if at >= 0}
+				<button type="button" class="z-line-main" title="Open {node.name}" onclick={() => openPreview(at)}>{@render row()}</button>
+			{:else}
+				<a href={attachmentUrl(node.blobId ?? '', node.name, node.type ?? '')} download={node.name} class="z-line-main" title="Download {node.name}">
+					{@render row()}
+				</a>
+			{/if}
+			<span class="z-line-figure w-[104px] text-right max-md:hidden">{day(node.modified)}</span>
+			<span class="z-line-figure w-[58px] text-right max-md:hidden">{isFolder(node) ? '' : formatBytes(node.size ?? 0)}</span>
+			<!-- One width whatever a row may do, so the columns before it line up. -->
+			<span class="z-file-acts flex shrink-0 items-center justify-end md:w-[104px]">
+				{#if searching}
+					{#if !node.accountId}
+						<a href={folderHref(node.parentId)} class="z-text-btn" title="Open the folder it is in">Folder</a>
+					{/if}
+				{:else}
+					{#if node.myRights.mayShare}
+						<button
+							type="button"
+							class="z-text-btn"
+							aria-label="Share {node.name}"
+							aria-expanded={shareOpen}
+							onclick={() => {
+								editing = null;
+								shareEmail = '';
+								shareRole = 'read';
+								sharing = shareOpen ? null : { id: node.id, account: node.accountId };
+							}}
+						>
+							Share
+						</button>
+					{/if}
+					{#if node.myRights.mayRename || node.myRights.mayDelete}
+						<button
+							type="button"
+							class="z-text-btn"
+							aria-label="Edit {node.name}"
+							onclick={() => {
+								sharing = null;
+								editing = { id: node.id, account: node.accountId, name: node.name, parentId: node.parentId ?? '' };
+							}}
+						>
+							Edit
+						</button>
+					{/if}
+				{/if}
+			</span>
+			{#if shareOpen}{@render sharePanel(node)}{/if}
+		</li>
+	{/if}
+{/snippet}
+
+<SectionShell
+	title="Files"
+	{side}
+	create={() => ({ label: 'Upload', icon: 'upload', disabled: !canAdd || !!uploading, run: () => picker?.click() })}
+>
+	<input
+		bind:this={picker}
+		type="file"
+		multiple
+		hidden
+		onchange={(event) => {
+			const files = [...(event.currentTarget.files ?? [])];
+			event.currentTarget.value = '';
+			if (files.length) void upload(files);
+		}}
+	/>
 
 	<!-- On touch every button and field in the list is a fingertip tall, as the header's are (base.css); a phone's selects are 16px, under which iOS zooms the page on focus. -->
 	<div
-		class="flex min-h-0 flex-1 flex-col transition-colors pointer-coarse:[&_:is(.btn-tactile,.z-segment,.z-field)]:min-h-10 pointer-coarse:[&_:is(.btn-tactile,.z-segment)]:min-w-10 max-md:[&_select]:text-base {dragging ? 'bg-[var(--z-accent-tint)]' : ''}"
+		class="flex min-h-0 flex-1 flex-col bg-[var(--z-canvas)] transition-colors pointer-coarse:[&_:is(.btn-tactile,.z-segment,.z-field)]:min-h-10 pointer-coarse:[&_:is(.btn-tactile,.z-segment)]:min-w-10 max-md:[&_select]:text-base {dragging ? '!bg-[var(--z-accent-tint)]' : ''}"
 		role="region"
 		aria-label="Files in this folder"
 		ondragover={(event) => {
@@ -357,217 +486,126 @@
 			if (files.length) void upload(files);
 		}}
 	>
-		<div class="border-b border-[var(--z-hairline)] px-4 py-2.5 md:hidden">
-			{@render searchField('w-full max-md:text-base')}
-		</div>
-		<div class="flex min-h-[45px] items-center gap-3 border-b border-[var(--z-hairline)] px-4 py-2.5 max-md:flex-wrap max-md:gap-y-1">
-			{#if searching}
-				<span class="truncate text-[13px] font-semibold text-[var(--z-ink)]" aria-live="polite">
-					{results?.current ? `${items.length >= 50 ? '50+' : items.length} found` : results?.error ? 'Search' : 'Searching…'}
-				</span>
-			{:else}
-				<nav class="flex min-w-0 items-center gap-1.5 text-[13px]" aria-label="Folder path">
-					{#each [{ id: null, name: 'All files' }, ...path] as crumb, at (crumb.id)}
-						{#if at > 0}<span class="text-[var(--z-faint)]" aria-hidden="true">/</span>{/if}
-						{#if at === path.length}
-							<span class="truncate font-semibold text-[var(--z-ink)]" aria-current="page">{crumb.name}</span>
-						{:else}
-							<a
-								href={folderHref(crumb.id, accountId)}
-								class="truncate font-medium text-[var(--z-muted)] hover:text-[var(--z-ink)] hover:underline"
-							>
-								{crumb.name}
-							</a>
-						{/if}
-					{/each}
-				</nav>
-				{#if accountId && view}
-					<span class="shrink-0 truncate text-[12px] text-[var(--z-soft)]">Shared by {view.owners[accountId] ?? 'someone else'}</span>
-				{/if}
-			{/if}
-			{#if uploading || notice}
-				<!-- A phone gives it a line of its own, whole: an error cut to "is alread…" says nothing. -->
-				<span class="ml-auto truncate text-[12px] font-medium text-[var(--z-muted)] max-md:ml-0 max-md:basis-full max-md:whitespace-normal" role="status">{uploading ?? notice}</span>
-			{/if}
+		<!-- The list is a column, not the window's width: a name and its date stay within one glance of each other. -->
+		<div class="z-pane-head z-files-col">
+			<label class="z-search">
+				<NavIcon name="search" class="size-[15px]" />
+				<input
+					type="search"
+					bind:value={query}
+					placeholder="Search files"
+					aria-label="Search files"
+					class="max-md:!text-base"
+					onkeydown={(event) => event.key === 'Escape' && (query = '')}
+				/>
+			</label>
+			<NewAction site="head" class={shell.whenRailed} />
 		</div>
 
-		<div class="min-h-0 flex-1 overflow-y-auto">
-			{#if (searching ? results : resource)?.error}
-				{@const failed = (searching ? results : resource)?.error}
-				<div class="p-6 text-center text-[13px] text-[var(--z-ch-discard-ink)]">
-					{messageOf(failed, searching ? 'The search failed.' : 'Could not load your files.')}
-					<div class="mt-3 flex justify-center gap-2">
-						<button type="button" class="btn-tactile !h-[28px]" onclick={() => (searching ? results : resource)?.refresh()}>Retry</button>
-						{#if folderId && !searching}<a href="/files" class="btn-tactile !h-[28px]">All files</a>{/if}
-					</div>
-				</div>
-			{:else if !view || (searching && !results?.current)}
-				<ul class="space-y-1 p-3" aria-hidden="true">
-					{#each [1, 2, 3, 4, 5] as n (n)}<li class="z-skeleton h-[40px] rounded-[8px] bg-[var(--z-sunken)]"></li>{/each}
-				</ul>
-			{:else if !view.supported}
-				<p class="p-6 text-[13px] leading-relaxed text-[var(--z-soft)]">
-					This mail server does not offer file storage over JMAP, so there is nothing to show here.
-				</p>
-			{:else}
-				<ul role="list">
-					{#if newFolder !== null}
-						<li class="flex flex-wrap items-center gap-2 border-b border-[var(--z-sunken)] px-4 py-2">
-							{@render glyph({ nodeType: 'directory' } as FileNode)}
-							<input
-								type="text"
-								maxlength="255"
-								bind:value={newFolder}
-								placeholder="Folder name"
-								aria-label="New folder name"
-								class="z-field min-w-0 flex-1 !h-[30px] max-md:basis-[calc(100%-34px)] max-md:text-base"
-								{@attach (input) => input.focus()}
-								onkeydown={(event) => {
-									if (event.key === 'Enter') void createFolder();
-									if (event.key === 'Escape') newFolder = null;
-								}}
-							/>
-							<button type="button" class="btn-tactile btn-primary !h-[30px]" disabled={busy || !newFolder.trim()} onclick={createFolder}>Create</button>
-							<button type="button" class="btn-tactile !h-[30px]" onclick={() => (newFolder = null)}>Cancel</button>
-						</li>
+		<div class="min-h-0 flex-1 overflow-y-auto pb-3">
+			<div class="z-files-col">
+				<!-- Where you are, and at its far end what the folder can be given. -->
+				<div class="z-list-heading !items-center">
+					{#if searching}
+						<span class="truncate" aria-live="polite">
+							{results?.current ? `${items.length >= 50 ? '50+' : items.length} found` : results?.error ? 'Search' : 'Searching…'}
+						</span>
+					{:else}
+						<nav class="flex min-w-0 items-center gap-1.5" aria-label="Folder path">
+							{#each [{ id: null, name: 'All files' }, ...path] as crumb, at (crumb.id)}
+								{#if at > 0}<span class="text-[var(--z-faint)]" aria-hidden="true">/</span>{/if}
+								{#if at === path.length}
+									<span class="truncate text-[var(--z-ink)]" aria-current="page">{crumb.name}</span>
+								{:else}
+									<a href={folderHref(crumb.id, accountId)} class="truncate text-[var(--z-muted)] hover:text-[var(--z-ink)] hover:underline">{crumb.name}</a>
+								{/if}
+							{/each}
+							{#if accountId && view}
+								<span class="ml-1.5 shrink-0 truncate text-[13px] font-normal text-[var(--z-soft)]">shared by {view.owners[accountId] ?? 'someone else'}</span>
+							{/if}
+						</nav>
 					{/if}
-					{#each items as node, index (`${node.accountId ?? ''}/${node.id}`)}
-						{@const at = previewable.findIndex((item) => item.blobId === node.blobId)}
-						{@const owner = node.accountId ? view.owners[node.accountId] : null}
-						{#if !searching && !folderId && node.accountId && !items[index - 1]?.accountId}
-							<li class="z-caption px-4 pt-4 pb-1.5">Shared with you</li>
+					<span class="flex min-w-0 items-center gap-3">
+						{#if uploading || notice}
+							<!-- A phone gives it the width: an error cut to "is alread…" says nothing. -->
+							<span class="min-w-0 truncate text-[13px] font-normal text-[var(--z-muted)] max-md:whitespace-normal" role="status">{uploading ?? notice}</span>
 						{/if}
-						<li class="border-b border-[var(--z-sunken)]">
-							{#if editing?.id === node.id && editing.account === node.accountId}
-								<div class="flex flex-wrap items-center gap-2 px-4 py-2">
-									{@render glyph(node)}
-									<input
-										type="text"
-										maxlength="255"
-										bind:value={editing.name}
-										aria-label="Name"
-										class="z-field min-w-0 flex-1 !h-[30px] max-md:basis-[calc(100%-34px)] max-md:text-base"
-										disabled={!node.myRights.mayRename}
-										{@attach (input) => input.focus()}
-										onkeydown={(event) => {
-											if (event.key === 'Enter') void save();
-											if (event.key === 'Escape') editing = null;
-										}}
-									/>
-									{#if node.myRights.mayRename}
-										<!-- On a phone the folder picker takes what the buttons leave, so Delete stays on their row. -->
-										<select
-											class="z-field min-w-0 !h-[30px] max-md:flex-1 max-md:basis-0"
-											aria-label="Inside"
-											value={editing.parentId}
-											disabled={!foldersResource?.current}
-											onchange={(event) => editing && (editing.parentId = event.currentTarget.value)}
-										>
-											<option value="">{owner ? `${owner}’s files` : 'All files'}</option>
-											{#each withoutBranch(foldersResource?.current ?? [], isFolder(node) ? node : null) as choice (choice.id)}
-												<option value={choice.id}>{'   '.repeat(choice.depth)}{choice.name}</option>
-											{/each}
-										</select>
-										<button type="button" class="btn-tactile btn-primary !h-[30px]" disabled={busy || !editing.name.trim()} onclick={save}>Save</button>
-									{/if}
-									<button type="button" class="btn-tactile !h-[30px]" onclick={() => (editing = null)}>Cancel</button>
-									{#if node.myRights.mayDelete}
-										<button type="button" class="btn-tactile btn-danger !h-[30px]" disabled={busy} onclick={() => void remove(node)}>Delete</button>
-									{/if}
-								</div>
+						{#if !searching && canAdd}
+							<button type="button" class="z-head-word pointer-coarse:min-h-10" disabled={busy} onclick={() => (newFolder = '')}>
+								<NavIcon name="plus" class="size-[11px]" />
+								<span>New folder</span>
+							</button>
+						{/if}
+					</span>
+				</div>
+
+				{#if (searching ? results : resource)?.error}
+					{@const failed = (searching ? results : resource)?.error}
+					<div class="z-list-state">
+						<p class="z-list-state-title">{searching ? 'The search did not run' : 'Your files did not load'}</p>
+						<p>{messageOf(failed, searching ? 'The search failed.' : 'Could not load your files.')}</p>
+						<div class="mt-3 flex gap-2">
+							<button type="button" class="btn-tactile" onclick={() => (searching ? results : resource)?.refresh()}>Try again</button>
+							{#if folderId && !searching}<a href="/files" class="btn-tactile">All files</a>{/if}
+						</div>
+					</div>
+				{:else if !view || (searching && !results?.current)}
+					<ul class="px-[14px] pt-1" aria-hidden="true">
+						{#each [1, 2, 3, 4, 5] as n (n)}<li class="z-skeleton mb-[7px] h-[28px] rounded-[5px] bg-[var(--z-sunken)]"></li>{/each}
+					</ul>
+				{:else if !view.supported}
+					<div class="z-list-state">
+						<p class="z-list-state-title">No file storage on this server</p>
+						<p>This mail server does not offer file storage over JMAP, so there is nothing to show here.</p>
+					</div>
+				{:else}
+					{#if newFolder !== null}
+						<ul role="list">
+							<li class="z-line z-file-edit" data-state="edit">
+								{@render glyph({ nodeType: 'directory' } as FileNode)}
+								<input
+									type="text"
+									maxlength="255"
+									bind:value={newFolder}
+									placeholder="Folder name"
+									aria-label="New folder name"
+									class="z-field min-w-0 flex-1 !h-[30px] max-md:basis-[calc(100%-34px)] max-md:text-base"
+									{@attach (input) => input.focus()}
+									onkeydown={(event) => {
+										if (event.key === 'Enter') void createFolder();
+										if (event.key === 'Escape') newFolder = null;
+									}}
+								/>
+								<button type="button" class="btn-tactile !h-[30px]" disabled={busy || !newFolder.trim()} onclick={createFolder}>Create</button>
+								<button type="button" class="z-text-btn" onclick={() => (newFolder = null)}>Cancel</button>
+							</li>
+						</ul>
+					{/if}
+					{#each lists as list (list.label)}
+						{#if list.label}<h2 class="z-list-heading !static">{list.label}</h2>{/if}
+						<ul role="list">
+							{#each list.nodes as node (`${node.accountId ?? ''}/${node.id}`)}
+								{@render line(node)}
+							{/each}
+						</ul>
+					{/each}
+					{#if items.length === 0 && newFolder === null}
+						<div class="z-list-state">
+							{#if searching}
+								<p class="z-list-state-title">Nothing called “{query.trim()}”</p>
+								<p>The search looks at the names of files and folders, yours and shared.</p>
 							{:else}
-								<div class="flex items-center gap-3 px-4 hover:bg-[var(--z-hover)]">
-									{#snippet row()}
-										{@render glyph(node)}
-										<span class="min-w-0 flex-1">
-											<span class="block truncate text-[13.5px] font-medium text-[var(--z-ink)]">
-												{fileRoleLabel(node.role) ?? node.name}
-												{#if owner && (searching || !folderId)}<span class="ml-1.5 text-[12px] font-normal text-[var(--z-soft)]">{owner}</span>{/if}
-											</span>
-											<!-- A phone's row is the name's: size and "shared" go under it, not beside it. -->
-											{#if !isFolder(node) || isShared(node)}
-												<span class="z-mono block truncate text-[10.5px] text-[var(--z-soft)] md:hidden">
-													{[isFolder(node) ? '' : formatBytes(node.size ?? 0), isShared(node) ? 'Shared' : ''].filter(Boolean).join(' · ')}
-												</span>
-											{/if}
-										</span>
-										{#if isShared(node)}<span class="z-chip max-md:hidden" title="Shared with other people">Shared</span>{/if}
-									{/snippet}
-									{#if isFolder(node)}
-										<a href={folderHref(node.id, node.accountId)} class={rowLink}>{@render row()}</a>
-									{:else if at >= 0}
-										<button type="button" class={rowLink} title="Open {node.name}" onclick={() => openPreview(at)}>{@render row()}</button>
-									{:else}
-										<a href={attachmentUrl(node.blobId ?? '', node.name, node.type ?? '')} download={node.name} class={rowLink} title="Download {node.name}">
-											{@render row()}
-										</a>
-									{/if}
-									<span class="w-[92px] shrink-0 text-right text-[12px] text-[var(--z-soft)] tabular-nums max-md:hidden">{day(node.modified)}</span>
-									<span class="z-mono w-[64px] shrink-0 text-right text-[10.5px] text-[var(--z-soft)] max-md:hidden">
-										{isFolder(node) ? '' : formatBytes(node.size ?? 0)}
-									</span>
-									<!-- One width whatever a row may do, so the columns before it line up. -->
-									<span class="flex shrink-0 items-center justify-end gap-3 md:w-[120px]">
-									{#if searching}
-										{#if !node.accountId}
-											<a href={folderHref(node.parentId)} class="btn-tactile !h-7 shrink-0 !text-[12px]" title="Open the folder it is in">Folder</a>
-										{/if}
-									{:else}
-										{#if node.myRights.mayShare}
-											<button
-												type="button"
-												class="btn-tactile !h-7 shrink-0 !text-[12px]"
-												aria-label="Share {node.name}"
-												aria-expanded={sharing?.id === node.id}
-												onclick={() => {
-													editing = null;
-													shareEmail = '';
-													shareRole = 'read';
-													sharing = sharing?.id === node.id ? null : { id: node.id, account: node.accountId };
-												}}
-											>
-												Share
-											</button>
-										{/if}
-										{#if node.myRights.mayRename || node.myRights.mayDelete}
-											<button
-												type="button"
-												class="btn-tactile !h-7 shrink-0 !text-[12px]"
-												aria-label="Edit {node.name}"
-												onclick={() => {
-													sharing = null;
-													editing = { id: node.id, account: node.accountId, name: node.name, parentId: node.parentId ?? '' };
-												}}
-											>
-												Edit
-											</button>
-										{/if}
-									{/if}
-									</span>
-								</div>
-								{#if sharing?.id === node.id && sharing.account === node.accountId}
-									{@render sharePanel(node)}
+								<p class="z-list-state-title">{folderId ? 'This folder is empty' : 'No files yet'}</p>
+								{#if canAdd}
+									<!-- Nothing can be dropped on a touch screen. -->
+									<p class="pointer-coarse:hidden">Drop files here, or use Upload.</p>
+									<p class="hidden pointer-coarse:block">Use Upload to add files.</p>
 								{/if}
 							{/if}
-						</li>
-					{:else}
-						{#if newFolder === null}
-							<li class="p-8 text-center text-[13px] text-[var(--z-soft)]">
-								{#if searching}
-									Nothing called “{query.trim()}”.
-								{:else}
-									{folderId ? 'This folder is empty.' : 'No files yet.'}
-									{#if canAdd}
-										<!-- Nothing can be dropped on a touch screen. -->
-										<span class="pointer-coarse:hidden">Drop files here, or use Upload.</span>
-										<span class="hidden pointer-coarse:inline">Use Upload to add files.</span>
-									{/if}
-								{/if}
-							</li>
-						{/if}
-					{/each}
-				</ul>
-			{/if}
+						</div>
+					{/if}
+				{/if}
+			</div>
 		</div>
 	</div>
 </SectionShell>
@@ -575,3 +613,47 @@
 {#if previewLayer.open && previewAt !== null && previewable.length > 0}
 	<AttachmentPreview items={previewable} bind:index={previewAt} onClose={closePreview} />
 {/if}
+
+<style>
+	/* A column against the list's own left edge: wide enough for a long name, its date and its size, and no wider. */
+	.z-files-col {
+		width: 100%;
+		max-width: 920px;
+	}
+
+	/* A row's own words are quiet until the row is under the pointer (or a finger, which has none). */
+	.z-file-acts :global(.z-text-btn) {
+		color: var(--z-muted);
+	}
+
+	@media (hover: hover) {
+		.z-file:hover .z-file-acts :global(.z-text-btn),
+		.z-file-acts :global(.z-text-btn:focus-visible),
+		.z-file-acts :global(.z-text-btn[aria-expanded='true']) {
+			color: var(--z-ink);
+		}
+	}
+
+	/* The line being renamed or moved: its fields in the row's place. */
+	.z-file-edit {
+		flex-wrap: wrap;
+		gap: 8px;
+		padding-block: 6px;
+	}
+
+	/* Who a file is shared with opens under its line, on the line's lighter ground, from the name's own edge. */
+	.z-file {
+		flex-wrap: wrap;
+	}
+
+	.z-file-panel {
+		flex-basis: 100%;
+		padding: 2px 0 12px 34px;
+	}
+
+	@media (max-width: 767px) {
+		.z-file-panel {
+			padding-left: 0;
+		}
+	}
+</style>

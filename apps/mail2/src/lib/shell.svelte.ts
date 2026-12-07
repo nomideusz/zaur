@@ -1,6 +1,24 @@
 import { getContext, setContext, type Snippet } from 'svelte';
 import type { ChangedTypes } from '#lib/mail/live';
 import { appName } from '#lib/brand';
+import { prefs } from '#lib/settings.svelte.ts';
+import type { NavIconName } from '#lib/components/mail/NavIcon.svelte';
+
+/**
+ * A section's one New action (New message, New contact, New event, Upload).
+ * The shell draws it, in the same place and the same shape in every section;
+ * the section says what it is and what it does.
+ */
+export interface CreateAction {
+	label: string;
+	icon: NavIconName;
+	/** The key that does the same, for the tooltip. */
+	key?: string;
+	disabled?: boolean;
+	/** Set when the action opens something it also shuts (Calendar's quick add). */
+	pressed?: boolean;
+	run: () => void;
+}
 
 /**
  * The shell's header belongs to the `(app)` layout, so the mark, the section
@@ -12,6 +30,26 @@ import { appName } from '#lib/brand';
 export class Shell {
 	/** The current section's part of the header. */
 	bar = $state.raw<Snippet>();
+	/**
+	 * The current section's places, for the left column: Calendar's calendars,
+	 * Files' folders, Settings' pages. Mail draws its own sidebar (it is a
+	 * drawer too) and leaves this empty.
+	 */
+	side = $state.raw<Snippet>();
+	/** The current section's New action, read each time it is drawn so `disabled` follows the page. */
+	create = $state.raw<() => CreateAction | undefined>();
+	sideOwner: Snippet | undefined;
+	/**
+	 * A wide screen with the sidebar open has the left column; a tablet, a
+	 * phone, and a desk with the sidebar shut (`[`) have the header instead.
+	 * Classes, not a flag: the server does not know the window's width.
+	 */
+	get whenRailed(): string {
+		return prefs.sidebarOpen ? 'max-lg:hidden' : 'hidden';
+	}
+	get whenUnrailed(): string {
+		return prefs.sidebarOpen ? 'lg:hidden' : '';
+	}
 	/** Classes for the whole header: Mail steps it out on a phone reading a thread. */
 	barClass = $state('');
 	/** Whether a phone shows the section tabs: Mail leaves them out while it reads a thread. */
@@ -85,5 +123,25 @@ export function useShellBar(shell: Shell, bar: Snippet, barClass: () => string =
 	});
 	$effect.pre(() => {
 		if (shell.owner === bar) shell.barClass = barClass();
+	});
+}
+
+/**
+ * Put a section's places in the left column, and its New action in the
+ * shell's slot, for as long as the caller is mounted. Let go of the way the
+ * bar is: only what is still ours.
+ */
+export function useShellSide(shell: Shell, side: Snippet | undefined, create?: () => CreateAction | undefined): void {
+	const token = side ?? (() => {}) as unknown as Snippet;
+	$effect.pre(() => {
+		shell.sideOwner = token;
+		shell.side = side;
+		shell.create = create;
+		return () => {
+			if (shell.sideOwner !== token) return;
+			shell.sideOwner = undefined;
+			shell.side = undefined;
+			shell.create = undefined;
+		};
 	});
 }

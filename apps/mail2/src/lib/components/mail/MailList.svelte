@@ -11,6 +11,7 @@
 	import { formatListTime, formatReaderTime } from '#lib/mail/rows';
 	import { searchOperatorHint } from '@zaur/mail-core';
 	import NavIcon, { mailboxIcon } from './NavIcon.svelte';
+	import NewAction from './NewAction.svelte';
 	import { prefs } from '#lib/settings.svelte.ts';
 	import { viewport } from '#lib/viewport.svelte.ts';
 
@@ -249,8 +250,8 @@
 		A phone has PhoneMailBar for both.
 	-->
 	{#if selection.size > 0}
-		<div class="z-list-head z-list-bar max-md:hidden">
-			<div class="z-bulk flex h-8 items-center gap-1" role="group" aria-label="Selection actions">
+		<div class="z-list-head z-list-bar flex items-center max-md:hidden">
+			<div class="z-bulk flex h-8 min-w-0 flex-1 items-center gap-1" role="group" aria-label="Selection actions">
 				<span class="z-mono mr-1.5 shrink-0 text-[13px] font-medium text-[var(--z-ink)]">
 					{selection.size}<span class="font-sans @max-[380px]:sr-only">&nbsp;selected</span>
 				</span>
@@ -310,7 +311,7 @@
 			</div>
 		</div>
 	{:else if showSearch && onSearch}
-		<div class="z-list-head max-lg:hidden">
+		<div class="z-list-head flex items-center gap-2 max-lg:hidden">
 			<label class="z-search">
 				<NavIcon name="search" class="size-[15px] shrink-0 text-[var(--z-muted)]" />
 				<input
@@ -344,6 +345,7 @@
 					</button>
 				{/if}
 			</label>
+			<NewAction site="head" />
 		</div>
 	{/if}
 
@@ -532,65 +534,10 @@
 	}
 
 	/* 13px above the field, 32px of field: the first day's heading starts under it. */
+	/* A row (the field, then the New action), laid out by utilities at the call site: a `display` here would outrank the `max-lg:hidden` that keeps it off a phone. */
 	.z-list-head {
 		flex-shrink: 0;
 		padding: 13px 14px 0;
-	}
-
-	.z-search {
-		display: flex;
-		align-items: center;
-		gap: 9px;
-		height: 32px;
-		padding: 0 10px;
-		border: 1px solid var(--z-line);
-		border-radius: 5px;
-		cursor: text;
-		transition: border-color 120ms ease;
-	}
-
-	.z-search:focus-within {
-		border-color: var(--z-accent);
-		box-shadow: 0 0 0 1px var(--z-accent);
-	}
-
-	.z-search input {
-		min-width: 0;
-		flex: 1;
-		border: 0;
-		background: transparent;
-		font-size: 14px;
-		color: var(--z-ink);
-		outline: none;
-		text-overflow: ellipsis;
-	}
-
-	.z-search input::placeholder {
-		color: var(--z-soft);
-	}
-
-	/* A word that acts, in the selection row: no outline of its own, the row is its group. */
-	:global(.z-text-btn) {
-		display: inline-flex;
-		align-items: center;
-		flex-shrink: 0;
-		height: 28px;
-		padding: 0 8px;
-		border-radius: 4px;
-		font-size: 13px;
-		font-weight: 500;
-		color: var(--z-ink);
-		transition: background-color 120ms ease;
-	}
-
-	:global(.z-text-btn:hover:not(:disabled)),
-	:global(.z-text-btn[data-state='open']) {
-		background: color-mix(in oklab, var(--z-ink) 7%, transparent);
-	}
-
-	:global(.z-text-btn:disabled) {
-		color: var(--z-soft);
-		cursor: default;
 	}
 
 	/* The day heading. More room above it than below: it belongs to the rows under it. */

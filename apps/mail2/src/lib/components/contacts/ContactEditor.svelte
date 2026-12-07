@@ -91,23 +91,14 @@
 	const label = 'block text-[12px] text-[var(--z-soft)]';
 </script>
 
-<form onsubmit={submit} class="flex h-full flex-col">
-	<div class="flex items-center justify-between gap-3 border-b border-[var(--z-hairline)] px-6 py-3 max-md:px-4">
-		<h2 class="text-[14px] font-semibold text-[var(--z-ink)]">{contact ? 'Edit contact' : 'New contact'}</h2>
-		<div class="flex items-center gap-2">
-			<button type="button" class="btn-tactile !h-[30px]" onclick={onCancel} disabled={saving}>Cancel</button>
-			<button
-				type="submit"
-				class="btn-tactile btn-primary !h-[30px]"
-				disabled={!canSave || saving}
-			>
-				{saving ? 'Saving…' : 'Save'}
-			</button>
-		</div>
-	</div>
+<!-- The card being written, on the column the card is read on: its name at the head, Save over a seam at the foot. -->
+<form onsubmit={submit} class="z-column h-full overflow-y-auto">
+	<header class="z-column-head">
+		<h2 class="z-column-title">{contact ? 'Edit contact' : 'New contact'}</h2>
+	</header>
 
-	<div class="min-h-0 flex-1 overflow-y-auto px-6 py-5 max-md:px-4">
-		<div class="mx-auto flex max-w-[560px] flex-col gap-4">
+	<div class="py-5">
+		<div class="flex max-w-[var(--z-measure)] flex-col gap-4">
 			{#if error}
 				<p class="z-railed z-alert z-tone-discard" role="alert">{error}</p>
 			{/if}
@@ -188,5 +179,12 @@
 				<option value="other"></option>
 			</datalist>
 		</div>
+	</div>
+
+	<div class="z-column-acts">
+		<button type="submit" class="btn-tactile btn-primary z-column-act !pl-[19px]" disabled={!canSave || saving}>
+			{saving ? 'Saving…' : 'Save'}
+		</button>
+		<button type="button" class="z-text-btn" onclick={onCancel} disabled={saving}>Cancel</button>
 	</div>
 </form>

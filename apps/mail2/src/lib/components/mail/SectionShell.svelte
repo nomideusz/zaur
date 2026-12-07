@@ -1,33 +1,52 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import { getShell, useShellBar } from '#lib/shell.svelte.ts';
+	import { getShell, useShellBar, useShellSide, type CreateAction } from '#lib/shell.svelte.ts';
+	import NewAction from './NewAction.svelte';
 
 	/**
-	 * A sibling section (Contacts, Calendar, Settings): its title and its own
-	 * controls go into the shell's header, and the page fills the rest of the
-	 * app column. The header itself is the `(app)` layout's.
+	 * A sibling section (Contacts, Calendar, Files, Settings), framed as Mail
+	 * is. On a desk its places (`side`) and its New action (`create`) go into
+	 * the left column, and the page fills the rest with no bar over it. A
+	 * tablet, a phone and a desk with the sidebar shut have the shell's header
+	 * instead: the section's name, its `controls`, and the New action as the
+	 * one filled glyph at the end.
 	 */
 	let {
 		title,
 		controls,
+		side,
+		create,
+		crowded = false,
 		children
-	}: { title: string; controls?: Snippet; children: Snippet } = $props();
+	}: {
+		title: string;
+		/** The header's own controls, where there is a header. */
+		controls?: Snippet;
+		/** The section's places, for the left column. */
+		side?: Snippet;
+		create?: () => CreateAction | undefined;
+		/** Controls that leave a phone's header no room for the name (Calendar's dates). */
+		crowded?: boolean;
+		children: Snippet;
+	} = $props();
 
-	useShellBar(getShell()!, bar);
+	const shell = getShell()!;
+	useShellBar(shell, bar);
+	// svelte-ignore state_referenced_locally
+	useShellSide(shell, side, create ? () => create?.() : undefined);
 </script>
 
 {#snippet bar()}
 	<!--
-		A narrow phone header gives the width to the section's controls, and the
-		tab row says where you are; kept for screen readers, which have no width
-		limit. With no controls the title has the bar to itself. A tablet held
-		upright is the same story with the tabs in the header: the title gives way
-		first, and goes altogether once the bar is too short to keep it whole.
+		The name of the section, as Mail's phone bar names the folder. Where the
+		controls need the width (Calendar's dates on a phone, anything beside a
+		tablet's tabs) it gives way first, and stays for screen readers.
 	-->
-	<h1 class="min-w-0 shrink-[99] truncate text-[15px] font-semibold text-[var(--z-ink)] {controls ? 'max-sm:sr-only @max-md:sr-only' : 'max-md:pl-1.5 max-md:text-[15px]'}">{title}</h1>
+	<h1 class="min-w-0 shrink-[99] truncate text-[15px] font-semibold text-[var(--z-ink)] max-md:pl-1.5 {crowded ? 'max-sm:sr-only @max-md:sr-only' : ''}">{title}</h1>
 
 	<div class="ml-auto flex min-w-0 items-center gap-2.5">
 		{@render controls?.()}
+		<NewAction site="bar" />
 	</div>
 {/snippet}
 

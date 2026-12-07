@@ -10,11 +10,13 @@
 	let { class: className = '' }: { class?: string } = $props();
 </script>
 
-<a href="/" class="z-wordmark {className}" aria-label="{appName}, home" data-sveltekit-preload-data="hover">
-	{#if hasBird}
-		<BirdMark mono class="w-[24px]" />
-	{:else}
-		<NavIcon name="mail" class="size-[22px]" />
-	{/if}
-	<span>{appName}</span>
-</a>
+<div class="flex items-center gap-2 {className}">
+	<a href="/" class="z-wordmark min-w-0 flex-1" aria-label="{appName}, home" data-sveltekit-preload-data="hover">
+		{#if hasBird}
+			<BirdMark mono class="w-[24px]" />
+		{:else}
+			<NavIcon name="mail" class="size-[22px]" />
+		{/if}
+		<span>{appName}</span>
+	</a>
+</div>

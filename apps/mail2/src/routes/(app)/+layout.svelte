@@ -191,8 +191,10 @@
 		     page hydrates; until then the server's markup would show it empty above
 		     Mail's own phone bar, and the list would jump up when it went. -->
 		<!-- A wide screen has a left column in every section: Mail's is its sidebar
-		     (the page's own), a sibling section's is the rail, with the same head and
-		     foot. Hidden with the sidebar (`[`), when the header carries them again. -->
+		     (the page's own), a sibling section's is the rail, built the same way and
+		     filled with that section's places, and neither has a header over it. Hidden
+		     with the sidebar (`[`), when the header carries the mark, the sections and
+		     the account again. -->
 		<div class="flex min-h-0 w-full flex-1">
 			{#if !onMail}
 				<SectionRail class="max-lg:hidden {prefs.sidebarOpen ? '' : 'lg:hidden'}" />
@@ -202,7 +204,7 @@
 					bar={shell.bar}
 					railed={!onMail && prefs.sidebarOpen}
 					drawered={onMail}
-					class={shell.bar ? shell.barClass : onMail ? 'max-md:hidden' : ''}
+					class="{shell.bar ? shell.barClass : onMail ? 'max-md:hidden' : ''} {!onMail && prefs.sidebarOpen ? 'lg:hidden' : ''}"
 				/>
 				{@render children()}
 			</div>

@@ -32,11 +32,10 @@
 
 {#if compose.toasts.length > 0}
 	<!--
-		Centred, because the bottom corners are both spoken for: the sidebar's
-		New message button sits bottom left (and the message list does when the
-		sidebar is collapsed), the compose dock bottom right. The middle is the
-		one strip of the bottom edge that nothing persistent occupies, and a
-		notice that covers a message row for three seconds costs nothing.
+		Centred, because the bottom right is the compose dock's, and the left is
+		the sidebar's sections and account. The middle is the one strip of the
+		bottom edge that nothing persistent occupies, and a notice that covers a
+		message row for three seconds costs nothing.
 
 		Above every compose panel and the popovers a panel opens (one over its
 		own `z`, which climbs each time a panel is raised): Undo send is a

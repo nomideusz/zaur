@@ -1,4 +1,5 @@
 <script lang="ts">
+	import NavIcon from '#lib/components/mail/NavIcon.svelte';
 	import { tick } from 'svelte';
 	import { Menu } from '@ark-ui/svelte/menu';
 	import { Portal } from '@ark-ui/svelte/portal';
@@ -324,9 +325,8 @@
 			aria-label="New message"
 			onclick={(event) => onNewMessage(event.currentTarget.getBoundingClientRect())}
 		>
-			<svg class="size-[18px] text-white" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-				<path d="M8 3.5v9M3.5 8h9" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" />
-			</svg>
+			<!-- The glyph the desk's New message wears, so the action looks the same wherever it is found. -->
+			<NavIcon name="compose" class="size-[18px]" />
 		</button>
 		</div>
 	{/if}

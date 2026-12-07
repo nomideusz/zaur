@@ -14,7 +14,6 @@
 		activeAccount?: string | null;
 		activeMailboxId: string | null;
 		onSelectMailbox: (id: string, account: string | null) => void;
-		onNewMessage: () => void;
 		/** Set when the sidebar is a drawer: on a phone it gets a header and a way to close. Settled once it is shut. */
 		onClose?: () => void | Promise<void>;
 		/** A list row dragged onto one of your own folders (one that takes moves: `acceptsMoves`). */
@@ -27,7 +26,6 @@
 		activeAccount = null,
 		activeMailboxId,
 		onSelectMailbox,
-		onNewMessage,
 		onClose,
 		onDropThread
 	}: Props = $props();
@@ -109,13 +107,9 @@
 		</div>
 	{/if}
 
-	<!-- The name of the place, and the one filled control. A phone's bar has its own of both. -->
-	<div class="shrink-0 pr-3 pb-[17px] pl-4 max-md:hidden">
+	<!-- The name of the place. A phone's bar has its own. -->
+	<div class="z-side-head shrink-0 pr-3 pl-4 max-md:hidden">
 		<SideBrand class="max-md:hidden" />
-		<button type="button" class="btn-tactile btn-primary z-side-new max-lg:mt-4" onclick={onNewMessage} title="New message (c)">
-			<NavIcon name="compose" class="size-5" />
-			<span>New message</span>
-		</button>
 	</div>
 
 	<div class="min-h-0 flex-1 overflow-y-auto pr-2.5 pb-3 pl-3 max-md:pt-3">
@@ -169,15 +163,6 @@
 	.z-side {
 		background: var(--z-canvas);
 		border-right: 1px solid var(--z-hairline);
-	}
-
-	.z-side-new {
-		width: 100%;
-		height: 36px;
-		justify-content: flex-start;
-		gap: 10px;
-		padding: 0 12px;
-		font-size: 14px;
 	}
 
 </style>

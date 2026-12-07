@@ -843,6 +843,372 @@
 	}
 
 	/*
+	 * ── A section's frame ────────────────────────────────────────────────
+	 * Every section is the same three things: the left column (its places,
+	 * the sections, the account), a list on the canvas,
+	 * and what is open on the surface, set as a column. These are the parts
+	 * Mail's list and letter are made of, named so Contacts, Calendar, Files
+	 * and Settings are made of them too.
+	 */
+
+	/* The section's one filled control: its glyph, at the head of the pane it adds to. */
+	.z-new {
+		flex-shrink: 0;
+		gap: 10px;
+	}
+
+	.z-new-icon {
+		width: 32px;
+		height: 32px;
+		padding: 0;
+	}
+
+	/*
+	 * A list beside what it opens: Mail's own width (a third of the window, or
+	 * where the person dragged the seam), so the seam does not move when the
+	 * section changes. A phone shows one pane at a time.
+	 */
+	.z-list-pane {
+		min-width: 0;
+		flex: 1;
+		background: var(--z-canvas);
+	}
+
+	@media (min-width: 768px) {
+		.z-list-pane {
+			flex: none;
+			width: min(var(--z-list-w, clamp(var(--z-list-width), 33vw, 520px)), 50%);
+		}
+	}
+
+	/* The head of a pane: what looks through it (a search field, the calendar's dates). 13px above a 32px control, as Mail's list has it. */
+	.z-pane-head {
+		display: flex;
+		flex-shrink: 0;
+		align-items: center;
+		gap: 8px;
+		min-height: 45px;
+		padding: 13px 14px 0;
+	}
+
+	.z-search {
+		display: flex;
+		min-width: 0;
+		flex: 1;
+		align-items: center;
+		gap: 9px;
+		height: 32px;
+		padding: 0 10px;
+		border: 1px solid var(--z-line);
+		border-radius: 5px;
+		cursor: text;
+		transition: border-color 120ms ease;
+	}
+
+	.z-search:focus-within {
+		border-color: var(--z-accent);
+		box-shadow: 0 0 0 1px var(--z-accent);
+	}
+
+	.z-search > svg {
+		flex-shrink: 0;
+		color: var(--z-muted);
+	}
+
+	.z-search input {
+		min-width: 0;
+		flex: 1;
+		border: 0;
+		background: transparent;
+		font-size: 14px;
+		color: var(--z-ink);
+		outline: none;
+		text-overflow: ellipsis;
+	}
+
+	.z-search input::placeholder {
+		color: var(--z-soft);
+	}
+
+	.z-search input::-webkit-search-cancel-button {
+		appearance: none;
+	}
+
+	/* A word that acts inside a row that is already its group: no outline of its own. */
+	.z-text-btn {
+		display: inline-flex;
+		align-items: center;
+		flex-shrink: 0;
+		height: 28px;
+		padding: 0 8px;
+		border-radius: 4px;
+		font-size: 13px;
+		font-weight: 500;
+		color: var(--z-ink);
+		transition: background-color 120ms ease;
+	}
+
+	.z-text-btn:hover:not(:disabled),
+	.z-text-btn[data-state='open'],
+	.z-text-btn[aria-expanded='true'] {
+		background: color-mix(in oklab, var(--z-ink) 7%, transparent);
+	}
+
+	.z-text-btn:disabled {
+		color: var(--z-soft);
+		cursor: default;
+	}
+
+	/* A soft word with a small arrow at the far end of a list's first heading: what the list shows, or what else it can do. */
+	.z-head-word {
+		display: inline-flex;
+		flex-shrink: 0;
+		align-items: center;
+		gap: 4px;
+		border-radius: 3px;
+		font-size: 13px;
+		font-weight: 400;
+		color: var(--z-soft);
+	}
+
+	.z-head-word:hover,
+	.z-head-word[data-state='open'] {
+		color: var(--z-ink);
+	}
+
+	/* The heading over a group of rows (a day, a letter, a folder's name). More room above it than below: it belongs to the rows under it. */
+	.z-list-heading {
+		position: sticky;
+		top: 0;
+		z-index: 5;
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 12px;
+		padding: 15px 14px 7px;
+		background: var(--z-canvas);
+		font-size: 14px;
+		font-weight: 500;
+		line-height: 20px;
+		color: var(--z-strong);
+	}
+
+	/*
+	 * A row: one 35px line at the row size. The seam above it is inset to the
+	 * text, so the open row's lighter ground can run edge to edge with no seam
+	 * drawn against it. The call site lays out the columns.
+	 */
+	.z-line {
+		position: relative;
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		min-height: 35px;
+		padding: 0 14px;
+		font-size: 12px;
+		color: var(--z-ink);
+	}
+
+	.z-line::before {
+		content: '';
+		position: absolute;
+		inset: 0 14px auto;
+		height: 1px;
+		background: var(--z-hairline);
+	}
+
+	.z-line:last-child::after {
+		content: '';
+		position: absolute;
+		inset: auto 14px 0;
+		height: 1px;
+		background: var(--z-hairline);
+	}
+
+	.z-line[data-state='open'] {
+		background: var(--z-surface);
+	}
+
+	.z-line[data-state='open']::before,
+	.z-line[data-state='open']::after,
+	.z-line[data-state='open'] + .z-line::before {
+		display: none;
+	}
+
+	.z-line:has(> .z-line-main:focus-visible) {
+		outline: 1px solid var(--z-ink);
+		outline-offset: -1px;
+	}
+
+	/* What a row opens: the whole line, less whatever stands after it. */
+	.z-line-main {
+		display: flex;
+		min-width: 0;
+		flex: 1;
+		align-items: center;
+		align-self: stretch;
+		gap: 12px;
+		/* The row's own height, so a row that wraps (a panel open under it) keeps its line. */
+		min-height: inherit;
+		text-align: left;
+	}
+
+	.z-line-main:focus-visible {
+		outline: none;
+	}
+
+	.z-line-name {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	/* What is measured in a row: an address, a date, a size. */
+	.z-line-figure {
+		flex-shrink: 0;
+		overflow: hidden;
+		font-family: var(--font-mono);
+		font-variant-numeric: tabular-nums;
+		letter-spacing: 0;
+		color: var(--z-muted);
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	@media (hover: hover) and (min-width: 768px) {
+		.z-line:not([data-state='open'], [data-state='edit']):hover {
+			background: color-mix(in oklab, var(--z-ink) 4%, transparent);
+		}
+	}
+
+	/* A phone's row is a fingertip tall, and its words the size of a phone's. */
+	@media (max-width: 767px) {
+		.z-line {
+			min-height: 48px;
+			font-size: 15px;
+		}
+	}
+
+	/* Nothing to list, nothing found, a load that failed: words at the head of the list, where rows would start. */
+	.z-list-state {
+		max-width: 34em;
+		padding: 28px 14px 0;
+		font-size: 14px;
+		line-height: 1.5;
+		color: var(--z-muted);
+	}
+
+	.z-list-state-title {
+		margin-bottom: 2px;
+		font-size: 16px;
+		font-weight: 700;
+		color: var(--z-ink);
+	}
+
+	/*
+	 * What is open, set as a column: a person, a settings page. The letter's
+	 * own measure, standing in the middle of its pane (which is the
+	 * `@container`), so a wide screen puts the words in the middle and the
+	 * room left over falls evenly on both sides.
+	 */
+	.z-column {
+		display: flex;
+		flex-direction: column;
+		padding: 0 22px 0 25px;
+	}
+
+	.z-column > * {
+		width: 100%;
+		max-width: var(--z-letter-width);
+		margin-inline: auto;
+	}
+
+	@container (min-width: 800px) {
+		.z-column {
+			--z-measure: var(--z-measure-wide);
+			--z-letter-width: var(--z-letter-width-wide);
+		}
+	}
+
+	@container (max-width: 28rem) {
+		.z-column {
+			padding: 0 16px;
+		}
+	}
+
+	.z-column-head {
+		padding: 16px 0 15px;
+		border-bottom: 1px solid var(--z-hairline);
+	}
+
+	.z-column-title {
+		overflow: hidden;
+		font-size: 20px;
+		font-weight: 700;
+		line-height: 28px;
+		color: var(--z-ink);
+		text-overflow: ellipsis;
+	}
+
+	.z-column-sub {
+		max-width: var(--z-measure);
+		margin-top: 1px;
+		font-size: 15px;
+		line-height: 22px;
+		color: var(--z-muted);
+	}
+
+	/* The column's actions, over a seam at the foot of the pane: the filled one at the left, the destructive one alone at the far right. */
+	.z-column-acts {
+		position: sticky;
+		bottom: 0;
+		display: flex;
+		flex-shrink: 0;
+		align-items: center;
+		gap: 6px;
+		margin-top: auto;
+		padding: 27px 0 24px;
+		border-top: 1px solid var(--z-hairline);
+		background: var(--z-surface);
+	}
+
+	.z-column-act {
+		height: 40px;
+		gap: 9px;
+		padding: 0 19px 0 15px;
+		font-size: 15px;
+		font-weight: 600;
+	}
+
+	.z-column-acts .z-text-btn {
+		height: 40px;
+		padding: 0 12px;
+		font-size: 15px;
+	}
+
+	/* Nothing open: words at the head of the pane, where a column would start. */
+	.z-column-state {
+		width: 100%;
+		max-width: calc(var(--z-letter-width) + 47px);
+		margin-inline: auto;
+		padding: 24px 22px 0 25px;
+		font-size: 15px;
+		line-height: 1.6;
+		color: var(--z-muted);
+	}
+
+	.z-column-state > * {
+		max-width: 30em;
+	}
+
+	.z-column-state-title {
+		margin-bottom: 2px;
+		font-size: 20px;
+		font-weight: 700;
+		color: var(--z-ink);
+	}
+
+	/*
 	 * A card: a settings section, the contact sheet, the repeat panel, an empty
 	 * folder. A hairline frame on the surface, lifted by the tactile shadow, so
 	 * the line-bordered controls inside it stay the strongest edges. Call sites

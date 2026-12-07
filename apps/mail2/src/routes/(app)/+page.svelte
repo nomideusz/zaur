@@ -19,7 +19,7 @@
 	import { contactDisplayName } from '@zaur/mail-core';
 	import TopBar from '#lib/components/mail/TopBar.svelte';
 	import PhoneMailBar from '#lib/components/mail/PhoneMailBar.svelte';
-	import { getShell } from '#lib/shell.svelte.ts';
+	import { getShell, useShellSide } from '#lib/shell.svelte.ts';
 	import Sidebar from '#lib/components/mail/Sidebar.svelte';
 	import MailList from '#lib/components/mail/MailList.svelte';
 	import Reader from '#lib/components/mail/Reader.svelte';
@@ -85,6 +85,15 @@
 	let mainEl = $state<HTMLElement | null>(null);
 
 	const sidebarVisible = $derived(viewport.compact ? drawerOpen : prefs.sidebarOpen);
+
+	// Mail's New action, drawn by the shell where every section's is. From the
+	// drawer it shuts the drawer first: the draft opens over the list, not under a scrim.
+	useShellSide(shell, undefined, () => ({
+		label: 'New message',
+		icon: 'compose',
+		key: 'c',
+		run: () => (drawerOpen ? void drawer.hide().then(() => openCompose()) : openCompose())
+	}));
 
 	function toggleSidebar() {
 		if (!viewport.compact) setPref('sidebarOpen', !prefs.sidebarOpen);
@@ -1234,7 +1243,6 @@
 					activeMailboxId={selectedMailboxId}
 					onSelectMailbox={selectMailbox}
 					onClose={viewport.compact ? () => drawer.hide() : undefined}
-					onNewMessage={() => void drawer.hide().then(() => openCompose())}
 					onDropThread={mailAccount
 						? undefined
 						: (mailboxId, threadId) => void runBulk('move', mailboxId, selection.has(threadId) ? undefined : [threadId])}
