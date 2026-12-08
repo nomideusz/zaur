@@ -258,7 +258,7 @@
 			{#if draft || searchQuery}
 				<button
 					type="button"
-					class="absolute top-0 right-0 flex size-11 items-center justify-center rounded-[8px] text-[var(--z-strong)]"
+					class="absolute top-0 right-0 flex size-11 items-center justify-center rounded-[5px] text-[var(--z-strong)]"
 					aria-label="Clear search"
 					onclick={() => {
 						draft = '';
@@ -277,7 +277,7 @@
 		{#if onToggleSidebar}
 			<button
 				type="button"
-				class="flex h-11 min-w-0 items-center gap-1.5 rounded-[10px] pr-1.5 pl-1 text-left text-[var(--z-ink)] active:bg-[var(--z-hover)]"
+				class="flex h-11 min-w-0 items-center gap-1.5 rounded-[5px] pr-1.5 pl-1 text-left text-[var(--z-ink)] active:bg-[var(--z-hover)]"
 				aria-expanded={sidebarOpen}
 				aria-label="{activeMailbox?.name ?? 'Folder'}. {sidebarOpen ? 'Close folder list' : 'Open folder list'}"
 				onclick={onToggleSidebar}

@@ -106,8 +106,6 @@ test('base: the primitives every surface draws from exist once', () => {
 		'.z-avatar',
 		'.z-chip',
 		'.z-count',
-		'.z-railed',
-		'.z-hue-wash',
 		'.z-card',
 		'.z-card-head',
 		'.z-card-body',

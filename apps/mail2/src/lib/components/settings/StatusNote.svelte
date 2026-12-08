@@ -11,10 +11,9 @@
 
 {#if status}
 	<p
-		class="z-railed sticky top-3 z-10 rounded-[10px] border px-4 py-2.5 text-[13px] font-medium {status.error
+		class="sticky top-3 z-10 rounded-[5px] border px-3 py-2.5 text-[13px] font-medium {status.error
 			? 'border-[var(--z-ch-discard-line)] bg-[var(--z-ch-discard-hover)] text-[var(--z-ch-discard-ink)]'
 			: 'border-[var(--z-hairline)] bg-[var(--z-surface)] text-[var(--z-strong)]'}"
-		style:--z-rail={status.error ? 'var(--z-ch-discard-solid)' : 'var(--z-accent)'}
 		role="status"
 		aria-live="polite"
 	>

@@ -75,7 +75,7 @@ export const CHANNELS: Record<ChannelKey, Channel> = {
 	discard: channel('discard', 'Junk')
 };
 
-/** Inline style vars the shared `.z-chip` / `.z-hue-wash` / `.z-tile` read. */
+/** Inline style vars the shared `.z-chip` / `.z-alert` / `.z-tile` read. */
 export function channelStyle(channel: Channel): string {
 	return `--z-fill:${channel.fill};--z-stroke:${channel.stroke};--z-rail:${channel.solid};--z-ink-on:${channel.ink}`;
 }

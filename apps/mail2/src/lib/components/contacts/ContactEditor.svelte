@@ -100,7 +100,7 @@
 	<div class="py-5">
 		<div class="flex max-w-[var(--z-measure)] flex-col gap-4">
 			{#if error}
-				<p class="z-railed z-alert z-tone-discard" role="alert">{error}</p>
+				<p class="z-alert z-tone-discard" role="alert">{error}</p>
 			{/if}
 
 			<div class="grid grid-cols-2 gap-3 max-md:grid-cols-1">

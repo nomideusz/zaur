@@ -104,7 +104,7 @@
 <dialog
 	{@attach dialog}
 	tabindex="-1"
-	class="m-auto h-[calc(100dvh-48px)] outline-none max-h-none w-[min(1100px,calc(100vw-48px))] max-w-none overflow-hidden rounded-[14px] border border-[var(--z-line)] bg-[var(--z-surface)] p-0 text-[var(--z-ink)] shadow-[0_24px_64px_rgb(0_0_0/0.28)] backdrop:bg-[rgb(12_14_18/0.55)] max-md:h-dvh max-md:w-screen max-md:rounded-none max-md:border-0"
+	class="m-auto h-[calc(100dvh-48px)] outline-none max-h-none w-[min(1100px,calc(100vw-48px))] max-w-none overflow-hidden rounded-[7px] border border-[var(--z-float-edge)] bg-[var(--z-surface)] p-0 text-[var(--z-ink)] backdrop:bg-[var(--z-scrim)] max-md:h-dvh max-md:w-screen max-md:rounded-none max-md:border-0"
 	aria-label="Preview of {current?.name ?? 'attachment'}"
 	onclose={onClose}
 	onclick={(event) => event.target === event.currentTarget && onClose()}

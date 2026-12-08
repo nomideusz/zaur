@@ -219,7 +219,7 @@
 				{#if onRetry}<button type="button" class="btn-tactile ml-2 !h-[28px]" onclick={() => onRetry()}>Retry</button>{/if}
 			</p>
 		{:else if !data}
-			<div class="z-skeleton mt-3 h-[72px] rounded-[10px] bg-[var(--z-sunken)]" aria-hidden="true"></div>
+			<div class="z-skeleton mt-3 h-[72px] rounded-[5px] bg-[var(--z-sunken)]" aria-hidden="true"></div>
 		{:else if !data.supported}
 			<p class="mt-3 text-[13px] leading-relaxed text-[var(--z-soft)]">
 				This mail server does not offer mail rules
@@ -230,7 +230,7 @@
 				Saving rules makes the server run its own script, which switches
 				someone's hand-written Sieve off — so the editor stays shut until they say so.
 			-->
-			<div class="z-railed mt-3 flex items-start gap-[9px] rounded-[10px] border border-[var(--z-ch-needs-solid)] bg-[var(--z-ch-needs-fill)] py-2.5 pr-3 pl-[18px] text-[var(--z-ch-needs-ink)]" style="--z-rail:var(--z-ch-needs-solid);--z-rail-inset:10px">
+			<div class="z-alert z-tone-needs mt-3 flex items-start gap-[9px]">
 				<svg class="mt-px size-[15px] shrink-0" viewBox="0 0 16 16" fill="none" aria-hidden="true">
 					<circle cx="8" cy="8" r="6.2" stroke="currentColor" stroke-width="1.4" />
 					<path d="M8 5v3.6M8 10.7v.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />

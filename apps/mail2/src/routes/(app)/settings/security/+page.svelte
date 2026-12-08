@@ -122,7 +122,7 @@
 	<section class="z-card z-skeleton h-[160px]" aria-hidden="true"></section>
 {:else}
 	{#if overview.serverError}
-		<section class="z-railed rounded-[10px] border border-[var(--z-ch-needs-solid)] bg-[var(--z-ch-needs-fill)] p-4 text-[13px] text-[var(--z-strong)]" style:--z-rail="var(--z-ch-needs-solid)">
+		<section class="z-alert z-tone-needs">
 			{overview.serverError}
 		</section>
 	{/if}
@@ -198,7 +198,7 @@
 					</form>
 				{:else if totpSetup}
 					<div class="mt-3 flex flex-wrap gap-5">
-						<QrCode.Root value={totpSetup.uri} encoding={{ ecc: 'M' }} class="shrink-0 rounded-[8px] border border-[var(--z-hairline)] bg-[var(--z-surface)] p-2">
+						<QrCode.Root value={totpSetup.uri} encoding={{ ecc: 'M' }} class="shrink-0 rounded-[5px] border border-[var(--z-hairline)] bg-[var(--z-surface)] p-2">
 							<QrCode.Frame class="size-[168px]">
 								<QrCode.Pattern class="fill-[var(--z-ink)]" />
 							</QrCode.Frame>
@@ -260,7 +260,7 @@
 					{/if}
 				</p>
 				{#if overview.passkeys.length}
-					<ul class="mt-3 divide-y divide-[var(--z-hairline)] rounded-[8px] border border-[var(--z-hairline)]">
+					<ul class="mt-3 divide-y divide-[var(--z-hairline)] rounded-[5px] border border-[var(--z-hairline)]">
 						{#each overview.passkeys as passkey (passkey.id)}
 							<li class="flex items-center gap-3 px-3 py-2">
 								<div class="min-w-0 flex-1">
@@ -283,7 +283,7 @@
 				{/if}
 				{#if overview.addPasskeyHere && passkeysSupported()}
 					{#if adding}
-						<form onsubmit={createHere} class="mt-3 flex flex-col gap-3 rounded-[8px] border border-[var(--z-hairline)] p-3">
+						<form onsubmit={createHere} class="mt-3 flex flex-col gap-3 rounded-[5px] border border-[var(--z-hairline)] p-3">
 							<label class="block">
 								<span class={fieldLabel}>Current password</span>
 								<!-- svelte-ignore a11y_autofocus -->

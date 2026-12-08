@@ -181,7 +181,7 @@ document.addEventListener('DOMContentLoaded', () => {
           const tone = pill.ok ? 'z-tone-confirmed' : pill.warn ? 'z-tone-needs' : '';
           // Long ones (domain list, SMTP error) wrap and keep their case.
           const wide = pill.wide ? 'max-w-full !whitespace-normal normal-case tracking-normal' : '';
-          return `<span class="z-chip z-chip-filled ${tone} ${wide}">${escapeHtml(pill.label)}</span>`;
+          return `<span class="z-chip ${tone} ${wide}">${escapeHtml(pill.label)}</span>`;
         })
         .join('');
     } catch (err) {
@@ -394,7 +394,7 @@ document.addEventListener('DOMContentLoaded', () => {
         expired: 'z-tone-discard',
         revoked: 'z-tone-discard',
       }[invite.status] || 'z-tone-correspondence';
-      tdStatus.innerHTML = `<span class="z-chip z-chip-filled ${tone}">${escapeHtml(invite.status)}</span>`;
+      tdStatus.innerHTML = `<span class="z-chip ${tone}">${escapeHtml(invite.status)}</span>`;
 
       const tdCreated = document.createElement('td');
       tdCreated.className = 'font-mono text-[11.5px] whitespace-nowrap';

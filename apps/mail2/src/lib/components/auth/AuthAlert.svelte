@@ -8,7 +8,7 @@
 </script>
 
 <div
-	class="z-railed z-alert mt-2.5 flex items-start gap-[9px] {tone === 'ok' ? 'z-tone-confirmed' : 'z-tone-discard'}"
+	class="z-alert mt-2.5 flex items-start gap-[9px] {tone === 'ok' ? 'z-tone-confirmed' : 'z-tone-discard'}"
 	role={tone === 'ok' ? 'status' : 'alert'}
 >
 	<svg class="mt-px size-[15px] shrink-0" viewBox="0 0 16 16" fill="none" aria-hidden="true">

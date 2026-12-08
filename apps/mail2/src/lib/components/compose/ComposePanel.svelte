@@ -880,7 +880,7 @@
 								type="button"
 								role="option"
 								aria-selected="true"
-								class="w-full truncate rounded-[8px] px-2.5 py-1.5 text-left text-[13px] text-[var(--z-soft)] pointer-coarse:py-2.5"
+								class="w-full truncate rounded-[5px] px-2.5 py-1.5 text-left text-[13px] text-[var(--z-soft)] pointer-coarse:py-2.5"
 								onmousedown={(event) => event.preventDefault()}
 								onclick={() => {
 									compose.addRecipient(draft.id, field, inputOf(field), null);
@@ -955,7 +955,7 @@
 			<span class="flex h-[26px] shrink-0 items-center max-md:h-8">
 				<button
 					type="button"
-					class="relative flex size-[22px] items-center justify-center rounded-[4px] text-[var(--z-muted)] transition-colors hover:bg-[var(--z-sunken)] hover:text-[var(--z-ink)] max-md:size-8 max-md:rounded-[8px] max-md:before:absolute max-md:before:-inset-1 max-md:before:content-['']"
+					class="relative flex size-[22px] items-center justify-center rounded-[4px] text-[var(--z-muted)] transition-colors hover:bg-[var(--z-sunken)] hover:text-[var(--z-ink)] max-md:size-8 max-md:rounded-[5px] max-md:before:absolute max-md:before:-inset-1 max-md:before:content-['']"
 					aria-label="Remove {label}"
 					data-tab-late
 					onclick={() => removing(() => compose.showRecipientField(draft.id, field as 'cc' | 'bcc', false))}

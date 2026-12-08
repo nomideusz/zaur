@@ -127,7 +127,7 @@
 			<form class="flex flex-col gap-4" onsubmit={subscribe}>
 				<h3 class="z-caption">Subscribe by link</h3>
 				{#if subscribeError}
-					<p class="z-railed z-alert z-tone-discard" role="alert">{subscribeError}</p>
+					<p class="z-alert z-tone-discard" role="alert">{subscribeError}</p>
 				{/if}
 				<label>
 					<span class={label}>Calendar link (iCal / .ics)</span>
@@ -164,7 +164,7 @@
 			<form class="flex flex-col gap-4" onsubmit={importFile}>
 				<h3 class="z-caption">Import a file</h3>
 				{#if importError}
-					<p class="z-railed z-alert z-tone-discard" role="alert">{importError}</p>
+					<p class="z-alert z-tone-discard" role="alert">{importError}</p>
 				{/if}
 				{#if targets.length}
 					<label>

@@ -47,7 +47,7 @@
 </script>
 
 {#if locked}
-	<section class="z-card z-railed" style:--z-rail="var(--z-accent)">
+	<section class="z-card">
 		<h2 class="z-card-head">Confirm it's you</h2>
 		<div class="z-card-body">
 			<p class="text-[12.5px] leading-[1.6] text-[var(--z-muted)]">

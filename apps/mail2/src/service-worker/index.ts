@@ -14,7 +14,7 @@ import { self } from '$app/service-worker';
 const OFFLINE_URL = '/offline.html';
 // Bump when static/offline.html changes: a changed worker reinstalls, and
 // installing fetches the page afresh.
-const OFFLINE_CACHE = 'zaur-offline-1';
+const OFFLINE_CACHE = 'zaur-offline-2';
 
 self.addEventListener('install', (event) => {
 	event.waitUntil(

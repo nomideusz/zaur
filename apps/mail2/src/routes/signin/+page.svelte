@@ -316,7 +316,7 @@
 		{/if}
 
 		<label
-			class="mt-2.5 flex h-[38px] cursor-pointer items-center gap-2.5 rounded-[8px] border border-[var(--z-hairline)] bg-[var(--z-surface)] px-[11px]"
+			class="mt-2.5 flex h-[38px] cursor-pointer items-center gap-2.5 rounded-[5px] border border-[var(--z-hairline)] bg-[var(--z-surface)] px-[11px]"
 		>
 			<input {...login.fields.remember.as('checkbox')} id="login-remember" disabled={pending} class="z-check disabled:opacity-60" />
 			<span class="flex-1 text-[13.5px] text-[var(--z-strong)]">Keep me signed in</span>

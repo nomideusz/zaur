@@ -511,7 +511,7 @@
 	 * A channel as a class: the same vars `channelStyle()` sets inline, for
 	 * markup that cannot carry a style attribute (Register's CSP has no
 	 * 'unsafe-inline') or does not need a computed one. `.z-chip`, `.z-tile`,
-	 * `.z-hue-wash`, `.z-railed` and `.z-alert` all read them.
+	 * and `.z-alert` read them.
 	 */
 	.z-tone-correspondence {
 		--z-fill: var(--z-ch-correspondence-fill);
@@ -551,21 +551,21 @@
 	}
 
 	/*
-	 * An alert: what went wrong, or what happened, as a railed card in its
-	 * channel (with `.z-railed` and a `.z-tone-*`, or `channelStyle()`): a
-	 * failed load with its Retry, a form's error, a sign-in notice. Text takes
-	 * the channel's ink, never grey. `.z-alert-title` is its bold first line;
-	 * the layout inside (an icon, a Retry) is the caller's.
+	 * An alert: what went wrong, or what happened, in its channel (a
+	 * `.z-tone-*`, or `channelStyle()`): a failed load with its Retry, a
+	 * form's error, a sign-in notice. The channel's stroke all the way round,
+	 * its fill under the words, and its ink for them, never grey. No bar down
+	 * one side. `.z-alert-title` is its bold first line; the layout inside (an
+	 * icon, a Retry) is the caller's.
 	 */
 	.z-alert {
 		border-radius: 5px;
 		border: 1px solid var(--z-stroke);
 		background: var(--z-fill);
-		padding: 10px 12px 10px 18px;
+		padding: 10px 12px;
 		font-size: 12.5px;
 		line-height: 1.5;
 		color: var(--z-ink-on);
-		--z-rail-inset: 9px;
 	}
 
 	.z-alert-title {
@@ -597,8 +597,9 @@
 	/* ── Signed-out screens ───────────────────────────────────────────── */
 
 	/*
-	 * The card a signed-out screen sits on (sign-in, reset, sign-up): 12px,
-	 * the window shadow, and the accent's 3px bar along its top edge.
+	 * The card a signed-out screen sits on (sign-in, reset, sign-up): the
+	 * surface step with a control-outline line and the floating layers' 7px
+	 * corner. Nothing along its top edge and no shadow under it.
 	 */
 	.z-auth-card {
 		position: relative;
@@ -607,15 +608,6 @@
 		border-radius: 7px;
 		border: 1px solid var(--z-line);
 		background: var(--z-surface);
-		box-shadow: var(--z-shadow-window);
-	}
-
-	.z-auth-card::before {
-		content: '';
-		position: absolute;
-		inset: 0 0 auto;
-		height: 3px;
-		background: var(--z-accent);
 	}
 
 	/* A link inside running text: ink, semibold, underlined. No colour says "link" here; the underline does. */
@@ -1253,39 +1245,6 @@
 		background: var(--z-canvas);
 		font-size: 12px;
 		color: var(--z-muted);
-	}
-
-	/*
-	 * The rail — a 3px accent bar down a card's left edge, in the card's
-	 * channel. A list row, the reader's sender card, a toast and each earlier
-	 * message in a thread all wear it. A pseudo-element, absolutely positioned,
-	 * so it costs no element and takes no place in a grid or flex row.
-	 */
-	.z-railed {
-		position: relative;
-	}
-
-	.z-railed::before {
-		content: '';
-		position: absolute;
-		top: var(--z-rail-inset, 11px);
-		bottom: var(--z-rail-inset, 11px);
-		left: var(--z-rail-left, 7px);
-		width: 3px;
-		border-radius: 999px;
-		background: var(--z-rail, var(--z-faint));
-		opacity: var(--z-rail-strength, 1);
-		transition: opacity 120ms ease;
-	}
-
-	/*
-	 * The channel's surface: its fill with its matching stroke. What a railed
-	 * card sits on when it belongs to its colour — an unread row, the sender
-	 * card, a selected folder. Reads the same vars as `.z-chip`.
-	 */
-	.z-hue-wash {
-		background: var(--z-fill, color-mix(in oklab, var(--z-rail) 10%, var(--z-surface)));
-		border-color: var(--z-stroke, color-mix(in oklab, var(--z-rail) 40%, var(--z-surface)));
 	}
 
 	/*
