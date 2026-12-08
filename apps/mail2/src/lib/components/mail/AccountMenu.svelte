@@ -3,9 +3,8 @@
 	import { Menu } from '@ark-ui/svelte/menu';
 	import { Portal } from '@ark-ui/svelte/portal';
 	import { signOutAll, signOutOf, switchTo } from '#lib/accounts';
-	import { identityStyle } from '#lib/mail/colors';
-	import { initials } from '#lib/mail/rows';
 	import { whoami } from '../../../routes/session.remote';
+	import NavIcon from './NavIcon.svelte';
 
 	/**
 	 * The person's identity tile and the menu behind it — who is signed in, the
@@ -16,14 +15,17 @@
 	 * plus three callbacks through each of them is how the tile came to exist on
 	 * one page only. Nothing about it is mail-specific. A phone has no tile: the
 	 * tab row's Settings wears it, and Settings → Account does this menu's job.
+	 *
+	 * A person is their name and address here, never a coloured tile: the
+	 * header's trigger is a plain glyph, the sidebar's is the address in the mono.
 	 */
-	let { class: className = '' }: { class?: string } = $props();
+	/** `row`: the sidebar's foot, where the trigger is the address itself and the menu opens upward. */
+	let { class: className = '', row = false }: { class?: string; row?: boolean } = $props();
 
 	const who = whoami();
 	const session = $derived(who.current ?? null);
 	const others = $derived((session?.accounts ?? []).filter((account) => !account.active));
 
-	const initialsText = $derived(session ? initials(session.displayName ?? '', session.username) : '·');
 	let failed = $state<string | null>(null);
 
 	async function use(key: string) {
@@ -39,25 +41,29 @@
 </script>
 
 {#if session}
-	<Menu.Root positioning={{ placement: 'bottom-end', gutter: 8, overflowPadding: 12 }} lazyMount unmountOnExit>
-		<Menu.Trigger
-			class="z-avatar cursor-pointer transition-[filter] hover:brightness-[0.97] {className}"
-			style={identityStyle(session.username)}
-			aria-label="Account"
-		>
-			{initialsText}
-		</Menu.Trigger>
+	<Menu.Root positioning={{ placement: row ? 'top-start' : 'bottom-end', gutter: 8, overflowPadding: 12 }} lazyMount unmountOnExit>
+		{#if row}
+			<Menu.Trigger class="z-account-row {className}" aria-label="Account: {session.username}" title={session.username}>
+				<span class="z-mono min-w-0 flex-1 truncate">{session.username}</span>
+				<svg class="size-3 shrink-0" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+					<path d="M5 6.5L8 3.5l3 3M5 9.5l3 3 3-3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+				</svg>
+			</Menu.Trigger>
+		{:else}
+			<Menu.Trigger class="z-icon-btn !size-8 {className}" aria-label="Account: {session.username}" title={session.username}>
+				<NavIcon name="account" class="size-[18px]" />
+			</Menu.Trigger>
+		{/if}
 		<Portal>
 			<Menu.Positioner>
 				<Menu.Content class="z-menu z-40 w-60">
-					<div class="mb-1 flex items-center gap-2.5 border-b border-[var(--z-hairline)] px-2 pt-1 pb-2.5">
-						<span class="z-avatar" style={identityStyle(session.username)} aria-hidden="true">{initialsText}</span>
-						<span class="min-w-0">
-							<span class="block truncate text-[13px] font-semibold text-[var(--z-ink)]">
-								{session.displayName ?? session.username}
-							</span>
-							<span class="z-mono block truncate text-[10.5px] text-[var(--z-soft)]">{session.username}</span>
+					<div class="mb-1 border-b border-[var(--z-hairline)] px-[9px] pt-1 pb-2.5">
+						<span class="block truncate text-[14px] font-semibold text-[var(--z-ink)]">
+							{session.displayName ?? session.username}
 						</span>
+						{#if session.displayName}
+							<span class="z-mono block truncate text-[12px] text-[var(--z-muted)]">{session.username}</span>
+						{/if}
 					</div>
 
 					{#if failed}
@@ -68,17 +74,14 @@
 					{#each others as other (other.key)}
 						<Menu.Item
 							value="account:{other.key}"
-							class="z-menu-item !h-auto gap-2.5 !py-1.5"
+							class="z-menu-item !h-auto !py-1.5"
 							onSelect={() => void use(other.key)}
 						>
-							<span class="z-avatar !size-6 !text-[10px]" style={identityStyle(other.username)} aria-hidden="true">
-								{initials(other.displayName ?? '', other.username)}
-							</span>
 							<span class="min-w-0">
-								<span class="block truncate text-[12.5px] text-[var(--z-ink)]">
+								<span class="block truncate text-[13px] text-[var(--z-ink)]">
 									{other.displayName ?? other.username}
 								</span>
-								<span class="z-mono block truncate text-[10px] text-[var(--z-soft)]">{other.username}</span>
+								<span class="z-mono block truncate text-[12px] text-[var(--z-muted)]">{other.username}</span>
 							</span>
 						</Menu.Item>
 					{/each}
@@ -113,3 +116,28 @@
 	<!-- The tile's place is kept while the session loads, so the tabs beside it do not shift when it arrives. -->
 	<span class="size-[30px] shrink-0 {className}" aria-hidden="true"></span>
 {/if}
+
+<style>
+	/* The sidebar's foot: whose mail this is, in the mono, and the way to another account or out. */
+	:global(.z-account-row) {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		width: 100%;
+		height: 29px;
+		padding: 0 8px 0 10px;
+		border-radius: 5px;
+		font-size: 12px;
+		color: var(--z-muted);
+		text-align: left;
+		transition:
+			background-color 120ms ease,
+			color 120ms ease;
+	}
+
+	:global(.z-account-row:hover),
+	:global(.z-account-row[data-state='open']) {
+		background: color-mix(in oklab, var(--z-ink) 5%, transparent);
+		color: var(--z-ink);
+	}
+</style>

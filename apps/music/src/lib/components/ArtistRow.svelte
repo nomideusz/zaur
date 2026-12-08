@@ -2,7 +2,10 @@
 	import type { RelatedArtist } from '#lib/types';
 	import Icon from './Icon.svelte';
 
-	/** A shelf of artists: one the library has opens its page, any other a search with its albums to add. */
+	/**
+	 * A shelf of artists: one the library has opens its page, any other a search with its albums to add.
+	 * A person's picture is round and a record's is square (DESIGN.md's one content shape): the shape says which.
+	 */
 	let { artists }: { artists: RelatedArtist[] } = $props();
 
 	const caption = (a: RelatedArtist) =>
@@ -56,11 +59,11 @@
 	}
 	.name {
 		color: var(--z-ink);
-		font-size: 13.5px;
+		font-size: 13px;
 		font-weight: 600;
 	}
 	.by {
 		color: var(--z-muted);
-		font-size: 12.5px;
+		font-size: 12px;
 	}
 </style>

@@ -14,7 +14,9 @@
 	import { plainTextToSafeHtml } from '@zaur/mail-core/email/text';
 	import { richToText } from '#lib/compose/plain';
 	import { prepareEditorHtml } from '#lib/email/html';
-	import { loadTrix } from '#lib/compose/trix';
+	import { HELD_SELECTION, loadTrix } from '#lib/compose/trix';
+	import { signatureBlock } from '#lib/compose/html';
+	import { normalizeLinkAddress, trailingAddress } from '#lib/compose/links';
 
 	interface TrixAttachment {
 		file?: File;
@@ -23,12 +25,28 @@
 		remove(): void;
 	}
 
+	interface TrixBlockJSON {
+		text: { string?: string }[];
+		attributes: string[];
+		htmlAttributes?: Record<string, string>;
+	}
+
 	interface TrixElement extends HTMLElement {
 		value: string;
 		editor: {
 			loadHTML(html: string): void;
-			setSelectedRange(range: number): void;
-			getDocument(): { toString(): string };
+			toJSON(): { document: TrixBlockJSON[]; selectedRange: [number, number] };
+			loadJSON(json: { document: TrixBlockJSON[]; selectedRange: [number, number] }): void;
+			getSelectedRange(): [number, number];
+			setSelectedRange(range: number | [number, number]): void;
+			activateAttribute(name: string, value?: string): void;
+			deactivateAttribute(name: string): void;
+			recordUndoEntry(description: string): void;
+			getDocument(): {
+				toString(): string;
+				getCommonAttributesAtRange(range: [number, number]): Record<string, unknown>;
+				getBlockAtPosition(position: number): { getAttributes(): string[] } | undefined;
+			};
 		};
 	}
 
@@ -43,6 +61,8 @@
 		height?: string;
 		onchange: (body: string, bodyHtml: string) => void;
 		onfocus?: () => void;
+		/** The link box is opening: the panel shows the row it lives in. */
+		ondialog?: () => void;
 		/** Files dropped or pasted into the text that are not images: they are attachments. */
 		onfiles: (files: File[]) => void;
 		/** Uploads an image written into the text; resolves to the URL it is shown from. */
@@ -51,13 +71,39 @@
 		onfail: () => void;
 	}
 
-	let { id, toolbar, html, text, class: className = '', height, onchange, onfocus, onfiles, onimage, onfail }: Props =
+	let { id, toolbar, html, text, class: className = '', height, onchange, onfocus, ondialog, onfiles, onimage, onfail }: Props =
 		$props();
 
 	let el = $state<TrixElement | null>(null);
 	/** What the editor holds that the draft already knows — loading is not writing. */
 	let known = '';
 	let loading = false;
+
+	/**
+	 * The block that starts at the "-- " line is the signature (`signatureBlock` gave it
+	 * a block of its own): it becomes Trix's `signature` block, which is not spell-checked.
+	 * HTML cannot carry that in (Trix's sanitizer keeps no spellcheck attribute), so it
+	 * goes in as the editor's own document, and again each time a draft is opened.
+	 */
+	function markSignature(node: TrixElement) {
+		try {
+			mark(node);
+		} catch {
+			// Unmarked, the signature is only spell-checked: never a reason to lose the editor.
+		}
+	}
+
+	function mark(node: TrixElement) {
+		// `toJSON` hands back the live document; this is a copy of it as data.
+		const json = JSON.parse(JSON.stringify(node.editor.toJSON())) as ReturnType<TrixElement['editor']['toJSON']>;
+		const block = json.document.find((candidate) =>
+			/^--[ \u00a0]\n/.test(candidate.text.map((piece) => piece.string ?? '').join(''))
+		);
+		if (!block || block.attributes.length > 0) return;
+		block.attributes = ['signature'];
+		block.htmlAttributes = { spellcheck: 'false' };
+		node.editor.loadJSON(json);
+	}
 
 	/** The document without the picture sizes Trix writes into it: only ever found in markup. */
 	const unsized = (value: string) =>
@@ -74,10 +120,14 @@
 		const init = () => {
 			// The one door HTML comes in by. What was written here passes unchanged; a draft
 			// from elsewhere loses what would make this page fetch (`prepareEditorHtml`).
-			const seed = (html && prepareEditorHtml(html)) || plainTextToSafeHtml(text);
+			// The `---` over a quote marks it in plain text; here the quote is marked already.
+			const seed =
+				(html && prepareEditorHtml(html)) ||
+				signatureBlock(plainTextToSafeHtml(text).replace(/(<blockquote class="z-email-quote">)-{3}<br>/, '$1'));
 			loading = true;
 			// A reply opens on an empty line above its quote, not inside it.
 			node.editor.loadHTML(seed.startsWith('<blockquote') ? `<div><br></div>${seed}` : seed);
+			markSignature(node);
 			// Placing the caret focuses the editor. Trix loads lazily, so on the first panel
 			// this runs after the panel focused To or Subject: hand that focus back. Only to
 			// a field: a reply wants the body, and until now the focus was still on the list
@@ -87,12 +137,80 @@
 			if (focused instanceof HTMLInputElement || focused instanceof HTMLTextAreaElement) focused.focus();
 			loading = false;
 			known = node.value;
+			length = node.editor.getDocument().toString().length;
+		};
+		/**
+		 * A web address becomes a link as the space or Enter after it is typed, and
+		 * when one is pasted on its own. Not in a code block, and not twice: an
+		 * address unlinked by hand stays as it was until something is typed after it.
+		 */
+		let length = 0;
+		let linking = false;
+		const link = (range: [number, number], href: string) => {
+			const { editor } = node;
+			try {
+				const document = editor.getDocument();
+				if (document.getBlockAtPosition(range[0])?.getAttributes().includes('code')) return;
+				if (document.getCommonAttributesAtRange(range).href) return;
+				const [from, to] = editor.getSelectedRange();
+				linking = true;
+				editor.recordUndoEntry('Link');
+				editor.setSelectedRange(range);
+				editor.activateAttribute('href', href);
+				editor.setSelectedRange([from, to]);
+			} catch {
+				// An editor that will not say what is at a position links nothing.
+			} finally {
+				linking = false;
+			}
+		};
+		const autolink = () => {
+			if (linking || loading) return;
+			const text = node.editor.getDocument().toString();
+			const typed = text.length - length === 1;
+			length = text.length;
+			if (!typed) return;
+			const [from, to] = node.editor.getSelectedRange();
+			if (from !== to || from < 2 || !/\s/.test(text[from - 1])) return;
+			const found = trailingAddress(text.slice(0, from - 1));
+			if (found) link([found.start, found.end], found.href);
+		};
+		const pasted = (event: Event) => {
+			const { paste } = event as Event & { paste?: { string?: string; range?: [number, number] } };
+			const string = paste?.string?.trim();
+			if (!string || !paste?.range || !/^(?:https?:\/\/|www\.)\S+$/i.test(string)) return;
+			const href = normalizeLinkAddress(string);
+			// After Trix has finished with the paste: a change made inside its handler is never drawn.
+			const range = paste.range;
+			if (href) setTimeout(() => node.isConnected && link(range, href), 0);
+		};
+		/**
+		 * The link box holds the selection while it is open and puts it back as it
+		 * closes. With nothing selected, Trix writes the address in as a link and
+		 * the caret then goes back to where it was: in front of the link, where
+		 * the next words (and the next paragraph) joined it. It goes after it.
+		 */
+		let held: { at: number; length: number } | null = null;
+		const dialogShown = () => {
+			const [from, to] = node.editor.getSelectedRange();
+			held = from === to ? { at: from, length: node.editor.getDocument().toString().length } : null;
+			ondialog?.();
+		};
+		const dialogHidden = () => {
+			const was = held;
+			held = null;
+			if (!was) return;
+			const grown = node.editor.getDocument().toString().length - was.length;
+			if (grown <= 0) return;
+			node.editor.setSelectedRange(was.at + grown);
+			node.editor.deactivateAttribute('href');
 		};
 		const change = () => {
+			autolink();
 			if (loading || node.value === known) return;
 			// While the link dialog is up Trix paints the held selection into the document
-			// itself (a highlight span). It is gone on close, which reports again.
-			if (node.value.includes('background-color: highlight')) return;
+			// itself (a span in HELD_SELECTION). It is gone on close, which reports again.
+			if (node.value.includes(HELD_SELECTION)) return;
 			// Trix measures a picture once it has loaded and writes the size in. That is the
 			// editor settling, not the reader writing: a draft only opened is not saved back.
 			const settled = unsized(node.value) === unsized(known);
@@ -147,6 +265,9 @@
 		node.addEventListener('trix-file-accept', accept);
 		node.addEventListener('trix-attachment-add', upload);
 		node.addEventListener('trix-focus', focus);
+		node.addEventListener('trix-paste', pasted);
+		node.addEventListener('trix-toolbar-dialog-show', dialogShown);
+		node.addEventListener('trix-toolbar-dialog-hide', dialogHidden);
 		node.addEventListener('click', inert);
 		node.addEventListener('click', above);
 		node.addEventListener('auxclick', inert);
@@ -156,6 +277,9 @@
 			node.removeEventListener('trix-file-accept', accept);
 			node.removeEventListener('trix-attachment-add', upload);
 			node.removeEventListener('trix-focus', focus);
+			node.removeEventListener('trix-paste', pasted);
+			node.removeEventListener('trix-toolbar-dialog-show', dialogShown);
+			node.removeEventListener('trix-toolbar-dialog-hide', dialogHidden);
 			node.removeEventListener('click', inert);
 			node.removeEventListener('click', above);
 			node.removeEventListener('auxclick', inert);
@@ -214,7 +338,7 @@
 	:global(trix-editor.z-rich pre) {
 		margin: 0.4em 0;
 		padding: 0.6em 0.8em;
-		border-radius: 6px;
+		border-radius: 5px;
 		background: var(--z-sunken);
 		font-family: var(--font-mail-mono);
 		font-size: 0.9em;
@@ -241,7 +365,7 @@
 		display: block;
 		max-width: 100%;
 		height: auto;
-		border-radius: 6px;
+		border-radius: 5px;
 	}
 	:global(trix-editor.z-rich [data-trix-mutable]:not(.attachment__caption-editor)) {
 		user-select: none;

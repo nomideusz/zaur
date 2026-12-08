@@ -105,7 +105,7 @@
 	<div class="min-h-0 flex-1 overflow-y-auto px-6 py-5 max-md:px-4">
 		<div class="mx-auto flex max-w-[560px] flex-col gap-5">
 			{#if error}
-				<p class="z-railed z-alert z-tone-discard" role="alert">{error}</p>
+				<p class="z-alert z-tone-discard" role="alert">{error}</p>
 			{/if}
 			<div>
 				<p class="text-[17px] leading-snug font-semibold text-[var(--z-ink)]">{event.title}</p>
@@ -135,8 +135,8 @@
 			{/if}
 
 			{#if meeting}
-				<div class="flex items-center gap-2.5 rounded-[10px] border border-[var(--z-accent-stroke)] bg-[var(--z-accent-tint)] p-3 text-[var(--z-accent-ink)]">
-					<span class="flex size-[30px] shrink-0 items-center justify-center rounded-[8px] border border-current/40 bg-[var(--z-surface)]">
+				<div class="flex items-center gap-2.5 rounded-[5px] border border-[var(--z-accent-stroke)] bg-[var(--z-accent-tint)] p-3 text-[var(--z-accent-ink)]">
+					<span class="flex size-[30px] shrink-0 items-center justify-center rounded-[3px] border border-current/40 bg-[var(--z-surface)]">
 						<MeetIcon name="cam" />
 					</span>
 					<span class="min-w-0 flex-1">

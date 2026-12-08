@@ -28,9 +28,11 @@
 		{/if}
 	</header>
 	<nav class="sorts" aria-label="Order" bind:this={sorts}>
-		{#each Object.entries(data.sorts) as [key, label] (key)}
-			<a class="sort" href="?sort={key}" aria-current={data.sort === key ? 'true' : undefined} data-sveltekit-reset="false">{label}</a>
-		{/each}
+		<div class="z-group">
+			{#each Object.entries(data.sorts) as [key, label] (key)}
+				<a class="z-segment" href="?sort={key}" aria-current={data.sort === key ? 'page' : undefined} data-sveltekit-reset="false">{label}</a>
+			{/each}
+		</div>
 	</nav>
 
 	<div class="album-grid">
@@ -45,35 +47,9 @@
 </div>
 
 <style>
+	/* The lit segment is brought to the middle of a phone's row: measured from here. */
 	.sorts {
 		position: relative;
-		display: flex;
-		gap: 6px;
-		margin: -6px 0 20px;
-		padding-bottom: 2px;
-		overflow-x: auto;
-	}
-	.sort {
-		flex-shrink: 0;
-		padding: 5px 12px;
-		border: 1px solid var(--z-line);
-		border-radius: 999px;
-		background: var(--z-surface);
-		color: var(--z-strong);
-		font-size: 13px;
-		font-weight: 500;
-		text-decoration: none;
-	}
-	.sort[aria-current] {
-		border-color: var(--z-accent-stroke);
-		background: var(--z-accent-soft);
-		color: var(--z-accent-ink);
-		font-weight: 600;
-	}
-	@media (pointer: coarse) {
-		.sort {
-			padding: 11px 14px;
-		}
 	}
 	.more {
 		display: flex;

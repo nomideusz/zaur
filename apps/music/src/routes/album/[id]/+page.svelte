@@ -39,12 +39,11 @@
 	<header class="hero">
 		<Cover id={album.coverArt} size={600} class="art" />
 		<div class="info">
-			<span class="z-caption">Album</span>
 			<h1>{album.name}</h1>
 			<p>
 				{#if album.artistId}<a class="link !text-[14px]" href="/artist/{album.artistId}">{album.artist}</a>{:else}{album.artist}{/if}
 				<span class="z-caption">
-					{[album.year, `${songs.length} ${songs.length === 1 ? 'song' : 'songs'}`, formatTime(album.duration)].filter(Boolean).join(' · ')}
+					{['Album', album.year, `${songs.length} ${songs.length === 1 ? 'song' : 'songs'}`, formatTime(album.duration)].filter(Boolean).join(' · ')}
 				</span>
 			</p>
 			<div class="actions">
@@ -112,9 +111,7 @@
 		margin-bottom: 24px;
 	}
 	.hero :global(.art) {
-		width: min(220px, 60vw);
-		border-radius: 12px;
-		box-shadow: var(--z-shadow-menu);
+		width: min(200px, 60vw);
 	}
 	.info {
 		display: flex;
@@ -122,14 +119,6 @@
 		flex-direction: column;
 		gap: 6px;
 		min-width: 240px;
-	}
-	h1 {
-		margin: 0;
-		color: var(--z-ink);
-		font-size: clamp(22px, 4vw, 32px);
-		font-weight: 700;
-		line-height: 1.15;
-		letter-spacing: -0.01em;
 	}
 	p {
 		display: flex;

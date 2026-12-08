@@ -9,7 +9,7 @@
 		onReset: () => void;
 	}
 
-	let { width, min = 380, max = 760, label = 'Resize message list', onResize, onReset }: Props = $props();
+	let { width, min = 320, max = 640, label = 'Resize message list', onResize, onReset }: Props = $props();
 
 	/** Where the gesture began: the pointer, and the width the list had on screen. */
 	let drag = $state<{ x: number; width: number } | null>(null);
@@ -32,9 +32,14 @@
 		onResize(Math.max(min, Math.min(most, Math.min(from, most) + by)));
 	}
 
+	/** The list's width as drawn: an untouched list follows the window, not the stored number. */
+	function shown(handle: EventTarget | null): number {
+		return (handle as HTMLElement).previousElementSibling?.getBoundingClientRect().width ?? width;
+	}
+
 	function handlePointerDown(event: PointerEvent) {
 		event.preventDefault();
-		drag = { x: event.clientX, width: Math.min(width, limit(event.currentTarget)) };
+		drag = { x: event.clientX, width: Math.min(shown(event.currentTarget), limit(event.currentTarget)) };
 		(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
 	}
 
@@ -53,10 +58,10 @@
 	function handleKeydown(event: KeyboardEvent) {
 		if (event.key === 'ArrowLeft') {
 			event.preventDefault();
-			resize(event.currentTarget, width, -24);
+			resize(event.currentTarget, shown(event.currentTarget), -24);
 		} else if (event.key === 'ArrowRight') {
 			event.preventDefault();
-			resize(event.currentTarget, width, 24);
+			resize(event.currentTarget, shown(event.currentTarget), 24);
 		}
 	}
 </script>
@@ -71,8 +76,8 @@
 	aria-valuemin={min}
 	aria-valuemax={max}
 	tabindex="0"
-	class="group relative w-px shrink-0 cursor-col-resize touch-none bg-line transition-colors duration-[120ms] max-md:hidden hover:bg-accent-line focus:outline-none focus-visible:bg-accent focus-visible:shadow-[0_0_0_1px_var(--z-accent)] {dragging
-		? 'bg-accent-line'
+	class="group relative w-px shrink-0 cursor-col-resize touch-none bg-hairline transition-colors duration-[120ms] max-md:hidden hover:bg-soft focus:outline-none focus-visible:bg-accent focus-visible:shadow-[0_0_0_1px_var(--z-accent)] {dragging
+		? 'bg-soft'
 		: ''}"
 	onpointerdown={handlePointerDown}
 	onpointermove={handlePointerMove}

@@ -13,7 +13,7 @@
 <!-- A click on the backdrop lands on the dialog itself; one inside lands on the card. -->
 <dialog
 	bind:this={sheet}
-	class="m-auto w-[420px] max-w-[calc(100vw-32px)] rounded-[12px] outline-none border border-[var(--z-line)] bg-[var(--z-surface)] p-0 text-[var(--z-ink)] shadow-[var(--z-shadow-panel)] backdrop:bg-[var(--z-scrim)]"
+	class="m-auto w-[420px] max-w-[calc(100vw-32px)] rounded-[7px] outline-none border border-[var(--z-float-edge)] bg-[var(--z-surface)] p-0 text-[var(--z-ink)] shadow-[var(--z-shadow-panel)] backdrop:bg-[var(--z-scrim)]"
 	aria-label="Keyboard shortcuts"
 	onclick={(event) => {
 		if (event.target === sheet) sheet?.close();

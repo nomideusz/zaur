@@ -122,7 +122,7 @@
 			<div class="section-head"><h2>Artists</h2></div>
 			<div class="chips">
 				{#each data.artists as artist (artist.id)}
-					<a class="chip" href="/artist/{artist.id}">
+					<a class="who" href="/artist/{artist.id}">
 						<Cover id={artist.coverArt} size={96} class="w-7 shrink-0 !rounded-full" />
 						<span class="truncate">{artist.name}</span>
 					</a>
@@ -241,7 +241,7 @@
 		width: 100%;
 		aspect-ratio: 1;
 		margin-bottom: 6px;
-		border-radius: 8px;
+		border-radius: 5px;
 		background: var(--z-sunken);
 		object-fit: cover;
 	}
@@ -253,14 +253,13 @@
 	}
 	.outside .name {
 		color: var(--z-ink);
-		font-size: 13.5px;
+		font-size: 13px;
 		font-weight: 600;
 	}
-	/* muted, not soft: this sits on the canvas, where soft falls under 4.5:1. */
 	.outside .by {
 		margin-bottom: 6px;
 		color: var(--z-muted);
-		font-size: 12.5px;
+		font-size: 12px;
 	}
 	.outside button {
 		align-self: flex-start;
@@ -268,22 +267,33 @@
 	.chips {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 8px;
+		gap: 6px;
 	}
-	.chip {
+	/* An artist found: an outlined control, their round picture in it. */
+	.who {
 		display: flex;
 		align-items: center;
 		gap: 8px;
 		max-width: 100%;
-		padding: 4px 12px 4px 4px;
+		height: 36px;
+		padding: 0 11px 0 4px;
 		border: 1px solid var(--z-line);
-		border-radius: 999px;
-		background: var(--z-surface);
+		border-radius: 5px;
 		color: var(--z-ink);
+		font-size: 13px;
 		font-weight: 500;
 		text-decoration: none;
+		transition: background-color 120ms ease;
 	}
-	.chip:hover {
-		border-color: var(--z-faint);
+	@media (hover: hover) {
+		.who:hover {
+			border-color: var(--z-soft);
+			background: var(--z-hover);
+		}
+	}
+	@media (pointer: coarse) {
+		.who {
+			height: 44px;
+		}
 	}
 </style>

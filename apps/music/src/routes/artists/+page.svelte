@@ -24,14 +24,14 @@
 
 	{#each groups as group (group.name)}
 		<section class="group">
-			<h2 class="z-caption">{group.name}</h2>
+			<h2>{group.name}</h2>
 			<div class="artists">
 				{#each group.artist as artist (artist.id)}
 					<a class="artist" href="/artist/{artist.id}">
-						<Cover id={artist.coverArt} size={96} class="w-11 shrink-0 !rounded-full" />
+						<Cover id={artist.coverArt} size={96} class="w-10 shrink-0 !rounded-full" />
 						<span class="min-w-0">
-							<span class="block truncate font-semibold text-[var(--z-ink)]">{artist.name}</span>
-							<span class="z-caption">{artist.albumCount ?? 0} {artist.albumCount === 1 ? 'album' : 'albums'}</span>
+							<span class="block truncate text-[13px] font-semibold text-[var(--z-ink)]">{artist.name}</span>
+							<span class="block text-[12px] text-[var(--z-muted)]">{artist.albumCount ?? 0} {artist.albumCount === 1 ? 'album' : 'albums'}</span>
 						</span>
 					</a>
 				{/each}
@@ -43,12 +43,18 @@
 </div>
 
 <style>
+	/* A letter over its artists: a list's heading, with a seam under it. */
 	.group {
-		margin-bottom: 18px;
+		margin-bottom: 16px;
 	}
 	.group h2 {
 		margin: 0 0 6px;
-		padding: 0 8px;
+		padding-bottom: 6px;
+		border-bottom: 1px solid var(--z-hairline);
+		color: var(--z-strong);
+		font-size: 14px;
+		font-weight: 500;
+		line-height: 20px;
 	}
 	.artists {
 		display: grid;
@@ -59,11 +65,15 @@
 		display: flex;
 		align-items: center;
 		gap: 12px;
-		padding: 6px 8px;
-		border-radius: 10px;
+		margin: 0 -8px;
+		padding: 5px 8px;
+		border-radius: 5px;
 		text-decoration: none;
+		transition: background-color 120ms ease;
 	}
-	.artist:hover {
-		background: var(--z-hover);
+	@media (hover: hover) {
+		.artist:hover {
+			background: color-mix(in oklab, var(--z-ink) 4%, transparent);
+		}
 	}
 </style>

@@ -11,7 +11,7 @@
 	import { loadTrix } from '#lib/compose/trix';
 	import { isMeetGroupId, meetingJoinPath } from '@zaur/mail-core/utils/meet';
 	import { switchAccount, whoami } from '../session.remote';
-	import { mailboxes, sharedMailboxes, threads, thread, quota, bulk, emptyFolder, labelCounts, copyAttachments,
+	import { mailboxes, sharedMailboxes, threads, thread, quota, bulk, emptyFolder, filterCounts, copyAttachments,
 		type BulkAction, type ListFilter, search as searchRemote
 	} from '../mail.remote';
 	import { cancelScheduled } from '../compose.remote';
@@ -19,7 +19,7 @@
 	import { contactDisplayName } from '@zaur/mail-core';
 	import TopBar from '#lib/components/mail/TopBar.svelte';
 	import PhoneMailBar from '#lib/components/mail/PhoneMailBar.svelte';
-	import { getShell } from '#lib/shell.svelte.ts';
+	import { getShell, useShellSide } from '#lib/shell.svelte.ts';
 	import Sidebar from '#lib/components/mail/Sidebar.svelte';
 	import MailList from '#lib/components/mail/MailList.svelte';
 	import Reader from '#lib/components/mail/Reader.svelte';
@@ -41,7 +41,7 @@
 		DEFAULT_PREFS
 	} from '#lib/settings.svelte.ts';
 	import { accountPrefs, identities, setAccountPrefs } from '../settings.remote';
-	import { openingPosition, type AnchorRect } from '#lib/compose/layout';
+	import { autoHeight, besideLetter, openingPosition, type AnchorRect } from '#lib/compose/layout';
 	import { draftSeed } from '#lib/compose/quote';
 	import { compose } from '#lib/compose/store.svelte.ts';
 	import { viewport } from '#lib/viewport.svelte.ts';
@@ -64,6 +64,7 @@
 	let topBar = $state<ReturnType<typeof TopBar> | null>(null);
 	let phoneBar = $state<ReturnType<typeof PhoneMailBar> | null>(null);
 	let statusLine = $state<ReturnType<typeof StatusLine> | null>(null);
+	let mailList = $state<ReturnType<typeof MailList> | null>(null);
 	const defaultFilter = (): ListFilter => (prefs.unseenByDefault ? 'unseen' : 'all');
 	let listFilter = $state<ListFilter>(defaultFilter());
 	let cursorId = $state<string | null>(null);
@@ -84,6 +85,15 @@
 	let mainEl = $state<HTMLElement | null>(null);
 
 	const sidebarVisible = $derived(viewport.compact ? drawerOpen : prefs.sidebarOpen);
+
+	// Mail's New action, drawn by the shell where every section's is. From the
+	// drawer it shuts the drawer first: the draft opens over the list, not under a scrim.
+	useShellSide(shell, undefined, () => ({
+		label: 'New message',
+		icon: 'compose',
+		key: 'c',
+		run: () => (drawerOpen ? void drawer.hide().then(() => openCompose()) : openCompose())
+	}));
 
 	function toggleSidebar() {
 		if (!viewport.compact) setPref('sidebarOpen', !prefs.sidebarOpen);
@@ -144,16 +154,6 @@
 	function setFilter(value: ListFilter) {
 		listFilter = value;
 		cursorId = null;
-	}
-
-	/**
-	 * A label picked in the sidebar is a view you want to see: the filter the
-	 * list header hides during a search, so the search goes, and so does the drawer.
-	 */
-	function pickLabel(value: ListFilter) {
-		setFilter(value);
-		void drawer.hide();
-		if (searchQuery) runSearch('');
 	}
 
 	function runSearch(next: string) {
@@ -366,14 +366,14 @@
 			.catch(() => {});
 	}
 
-	const labelCountsResource = $derived(
-		session && activeMailbox ? labelCounts({ mailboxId: activeMailbox.id, account }) : undefined
+	const countsResource = $derived(
+		session && activeMailbox ? filterCounts({ mailboxId: activeMailbox.id, account }) : undefined
 	);
 	// Whatever moves a folder's unread count moves its labels' too, and every
 	// path that changes one (push, a read, a move) refreshes the folder list.
 	$effect(() => {
 		if (!mailboxList) return;
-		untrack(() => void labelCountsResource?.refresh());
+		untrack(() => void countsResource?.refresh());
 	});
 
 	/** Whichever of the two is driving the list right now. */
@@ -551,8 +551,17 @@
 			anchor ? inFrame(anchor) : newMessageAnchor(),
 			rootW,
 			rootH,
-			compose.openPanels().length
+			compose.openPanels().length,
+			undefined,
+			autoHeight(rootH)
 		);
+	}
+
+	/** A reply opens beside the letter it answers, where the shell has the room. */
+	function replyPosition() {
+		const position = panelPosition();
+		const letter = document.querySelector('.z-letter-head')?.getBoundingClientRect();
+		return position && letter ? besideLetter(position, inFrame(letter).left) : position;
 	}
 
 	function openCompose(anchor?: AnchorRect | null) {
@@ -604,8 +613,8 @@
 		mode: 'reply' | 'replyAll' | 'forward',
 		message: MessageDetail
 	) {
-		// Where a new message opens: one place to look for every draft.
-		const position = panelPosition();
+		// Beside the letter it answers; a forward too, which is written with the letter in view.
+		const position = replyPosition();
 		// A forward is sent from your mailbox, so a shared one's files are copied into it first.
 		if (mailAccount && mode === 'forward' && message.attachments.length > 0) {
 			const copied = await copyAttachments({
@@ -1014,7 +1023,9 @@
 			const front = compose.frontPanel();
 			if (front) {
 				event.preventDefault();
-				compose.minimize(front.id);
+				// Out of Focus first: one press steps back one level.
+				if (front.stage === 'maximized' && !viewport.phone) compose.toggleMaximize(front.id);
+				else compose.minimize(front.id);
 				return;
 			}
 		}
@@ -1128,7 +1139,7 @@
 			case '/':
 				event.preventDefault();
 				if (viewport.phone) void phoneBar?.focusSearch();
-				else topBar?.focusSearch();
+				else if (!mailList?.focusSearch()) topBar?.focusSearch();
 				break;
 			case 'Escape':
 				if (selection.size > 0) selection = new Set();
@@ -1149,9 +1160,12 @@
 	filter, search, compose and, once something is selected, the bulk actions —
 	and TopBar hides the shell header below `md` so the two never stack.
 -->
+<!-- Wherever the sidebar is a column (from 1024px, open) there is no bar at all:
+     the sidebar names the place and carries the sections, and the search field
+     stands over the list. The header returns when the sidebar is shut or a drawer. -->
 <TopBar
 	bind:this={topBar}
-	class={openThreadId ? 'max-md:hidden' : ''}
+	class="{openThreadId ? 'max-md:hidden' : ''} {prefs.sidebarOpen ? 'lg:hidden' : ''}"
 	{searchQuery}
 	onSearch={runSearch}
 	mailboxes={mailboxList}
@@ -1183,6 +1197,7 @@
 			onSearch={runSearch}
 			filter={listFilter}
 			onFilter={setFilter}
+			counts={countsResource?.current}
 			rows={flatRows}
 			{selection}
 			onSetSelection={(ids) => (selection = ids)}
@@ -1195,7 +1210,7 @@
 		bind:this={mainEl}
 		class="z-shell relative min-h-0 flex-1"
 		data-sidebar={sidebarVisible ? 'open' : 'closed'}
-		style:--z-list-w="{prefs.listWidth}px"
+		style:--z-list-w={prefs.listWidth === DEFAULT_PREFS.listWidth ? undefined : `${prefs.listWidth}px`}
 	>
 		{#if sidebarVisible}
 			<!-- Below 1024px the sidebar leaves the grid and slides over the
@@ -1219,7 +1234,7 @@
 				data-drawer
 				role={viewport.compact ? 'dialog' : undefined}
 				aria-label={viewport.compact ? 'Mailboxes' : undefined}
-				class="{drawerOpen ? '' : 'max-lg:hidden'} max-lg:absolute max-lg:inset-y-0 max-lg:left-0 max-lg:z-50 max-lg:w-[280px] max-lg:max-w-[85%] max-lg:shadow-[var(--z-shadow-panel)]"
+				class="{drawerOpen ? '' : 'max-lg:hidden'} min-h-0 max-lg:absolute max-lg:inset-y-0 max-lg:left-0 max-lg:z-50 max-lg:w-[280px] max-lg:max-w-[85%] max-lg:shadow-[var(--z-shadow-panel)]"
 			>
 				<Sidebar
 					mailboxes={mailboxesResource?.current ?? undefined}
@@ -1227,11 +1242,7 @@
 					activeAccount={mailAccount}
 					activeMailboxId={selectedMailboxId}
 					onSelectMailbox={selectMailbox}
-					filter={listFilter}
-					onFilter={pickLabel}
-					labelCounts={labelCountsResource?.current}
 					onClose={viewport.compact ? () => drawer.hide() : undefined}
-					onNewMessage={() => void drawer.hide().then(() => openCompose())}
 					onDropThread={mailAccount
 						? undefined
 						: (mailboxId, threadId) => void runBulk('move', mailboxId, selection.has(threadId) ? undefined : [threadId])}
@@ -1240,7 +1251,10 @@
 		{/if}
 
 		<MailList
+			bind:this={mailList}
 			class={openThreadId ? 'max-md:hidden' : ''}
+			showSearch={prefs.sidebarOpen}
+			onSearch={runSearch}
 			{searchQuery}
 			onClearSearch={() => runSearch('')}
 			mailbox={activeMailbox}
@@ -1253,6 +1267,7 @@
 			{searchAll}
 			onSearchAll={(all) => (searchAll = all)}
 			filter={listFilter}
+			counts={countsResource?.current}
 			{cursorId}
 			{openThreadId}
 			{selection}
@@ -1267,7 +1282,7 @@
 			onEmpty={() => void emptyOpenFolder()}
 		/>
 
-		<Splitter width={prefs.listWidth} onResize={setListWidth} onReset={resetListWidth} />
+		<Splitter width={prefs.listWidth} min={LIST_MIN} max={LIST_MAX} onResize={setListWidth} onReset={resetListWidth} />
 
 		<Reader
 			class={openThreadId ? '' : 'max-md:hidden'}
@@ -1299,7 +1314,9 @@
 	<ComposeDock />
 {/if}
 
+<!-- The status line itself is gone; what stays of it is the sheet of keys behind `?`. -->
 <StatusLine
+	bare
 	bind:this={statusLine}
 	mailboxName={activeMailbox?.name ?? null}
 	unseen={activeMailbox?.unread ?? 0}

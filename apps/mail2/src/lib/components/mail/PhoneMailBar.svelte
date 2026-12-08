@@ -1,13 +1,15 @@
 <script lang="ts">
+	import NavIcon from '#lib/components/mail/NavIcon.svelte';
 	import { tick } from 'svelte';
 	import { Menu } from '@ark-ui/svelte/menu';
 	import { Portal } from '@ark-ui/svelte/portal';
 	import type { MailboxDTO } from '#lib/mail/types';
 	import type { ListRow } from '#lib/mail/rows';
 	import type { BulkAction, ListFilter } from '../../../routes/mail.remote';
-	import { filterName } from '#lib/mail/labels';
+	import type { FilterCounts } from '#lib/mail/labels';
+	import FilterMenu from './FilterMenu.svelte';
 	import { acceptsMoves } from '#lib/mail/folders';
-	import { COUNT_BADGE, mailboxChannel } from '#lib/mail/colors';
+	import { mailboxChannel } from '#lib/mail/colors';
 	import ActionIcon from './ActionIcon.svelte';
 
 	/**
@@ -29,6 +31,8 @@
 		onSearch?: (query: string) => void;
 		filter: ListFilter;
 		onFilter: (value: ListFilter) => void;
+		/** What each filter would show of the open folder. */
+		counts?: FilterCounts;
 		rows: ListRow[];
 		selection: Set<string>;
 		onSetSelection: (ids: Set<string>) => void;
@@ -46,6 +50,7 @@
 		searchQuery = '',
 		onSearch,
 		filter,
+		counts,
 		onFilter,
 		rows,
 		selection,
@@ -74,8 +79,6 @@
 	const archiveTarget = $derived(
 		(mailboxes ?? []).find((box) => box.kind === 'archive' && box.id !== activeMailbox?.id)
 	);
-	// A label ticked in the drawer shows here too, or the phone list would look unfiltered.
-	const filterLabel = $derived(filterName(filter));
 
 	export async function focusSearch() {
 		searchWanted = true;
@@ -105,11 +108,6 @@
 		onSetSelection(new Set(rows.filter(predicate).map((row) => row.threadId)));
 	}
 
-	const FILTERS: { value: ListFilter; label: string }[] = [
-		{ value: 'all', label: 'All' },
-		{ value: 'unseen', label: 'Unseen' },
-		{ value: 'flagged', label: 'Flagged' }
-	];
 </script>
 
 {#snippet selectMenu()}
@@ -136,9 +134,9 @@
 {/snippet}
 
 <header
-	class="flex h-14 shrink-0 items-center gap-1 border-b px-1.5 select-none md:hidden {selection.size > 0
-		? 'border-[var(--z-accent-stroke)] bg-[var(--z-accent-soft)]'
-		: 'border-[var(--z-line)] bg-[var(--z-surface)]'} {className}"
+	class="z-bar-bare flex h-14 shrink-0 items-center gap-1 border-b px-1.5 select-none md:hidden {selection.size > 0
+		? 'border-[var(--z-hairline)] bg-[var(--z-accent-soft)]'
+		: 'border-[var(--z-hairline)] bg-[var(--z-surface)]'} {className}"
 	aria-label={selection.size > 0 ? `${selection.size} selected` : 'Mail'}
 >
 	{#if selection.size > 0}
@@ -260,7 +258,7 @@
 			{#if draft || searchQuery}
 				<button
 					type="button"
-					class="absolute top-0 right-0 flex size-11 items-center justify-center rounded-[8px] text-[var(--z-strong)]"
+					class="absolute top-0 right-0 flex size-11 items-center justify-center rounded-[5px] text-[var(--z-strong)]"
 					aria-label="Clear search"
 					onclick={() => {
 						draft = '';
@@ -279,7 +277,7 @@
 		{#if onToggleSidebar}
 			<button
 				type="button"
-				class="flex h-11 min-w-0 items-center gap-1.5 rounded-[10px] pr-1.5 pl-1 text-left text-[var(--z-ink)] active:bg-[var(--z-hover)]"
+				class="flex h-11 min-w-0 items-center gap-1.5 rounded-[5px] pr-1.5 pl-1 text-left text-[var(--z-ink)] active:bg-[var(--z-hover)]"
 				aria-expanded={sidebarOpen}
 				aria-label="{activeMailbox?.name ?? 'Folder'}. {sidebarOpen ? 'Close folder list' : 'Open folder list'}"
 				onclick={onToggleSidebar}
@@ -289,25 +287,10 @@
 					<rect x="2" y="2.5" width="12" height="11" rx="2" stroke="currentColor" stroke-width="1.3" />
 					<line x1="6" y1="2.5" x2="6" y2="13.5" stroke="currentColor" stroke-width="1.3" />
 				</svg>
-				{#if activeMailbox}
-					{@const channel = mailboxChannel(activeMailbox.kind)}
-					<!-- The swatch yields on a very narrow phone so the folder name still fits. -->
-					<span
-						class="inline-block size-2.5 shrink-0 rounded-[3px] border max-[359px]:hidden"
-						style:background-color={channel.fill}
-						style:border-color={channel.stroke}
-						aria-hidden="true"
-					></span>
-				{/if}
 				<span class="min-w-0 truncate text-[15px] font-semibold">{activeMailbox?.name ?? 'Folder'}</span>
 				{#if activeMailbox && activeMailbox.unread > 0}
 					<!-- The count lives in the drawer too; on a very narrow phone the name wins. -->
-					<span
-						class="z-count [--z-count-h:18px] !px-1 !text-[12px] max-[359px]:hidden"
-						style:--z-stroke={COUNT_BADGE.border}
-						style:--z-ink-on={COUNT_BADGE.text}
-						style:background-color={COUNT_BADGE.bg}
-					>
+					<span class="z-mono text-[14px] font-medium text-[var(--z-muted)] max-[359px]:hidden">
 						{activeMailbox.unread}
 					</span>
 				{/if}
@@ -324,44 +307,7 @@
 		<div class="flex shrink-0 items-center gap-1">
 
 		{#if !searchQuery}
-			<Menu.Root positioning={{ placement: 'bottom-end', gutter: 6, overflowPadding: 12 }} lazyMount unmountOnExit>
-				<Menu.Trigger
-					class="btn-tactile h-11 min-w-11 shrink-0 px-2.5 text-[13px] font-semibold {filter === 'all'
-						? ''
-						: '!border-[var(--z-accent-line)] !text-[var(--z-accent-ink)]'}"
-					aria-label="Filter, {filterLabel}"
-				>
-					<!-- Quiet while the list is whole; once it narrows the list, it says how. -->
-					{#if filter === 'all'}
-						<svg class="size-[18px] text-[var(--z-strong)]" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-							<path d="M2.5 4.5h11M4.5 8h7M6.5 11.5h3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
-						</svg>
-					{:else}
-						{filterLabel}
-					{/if}
-				</Menu.Trigger>
-				<Portal>
-					<Menu.Positioner>
-						<Menu.Content class="z-menu z-40 w-[168px]">
-							<div class="z-menu-caption">Filter</div>
-							{#each FILTERS as item (item.value)}
-								<Menu.Item
-									value={item.value}
-									onSelect={() => onFilter(item.value)}
-									class="z-menu-item min-h-11 justify-between"
-								>
-									{item.label}
-									{#if filter === item.value}
-										<svg class="size-3.5 text-[var(--z-accent)]" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-											<path d="M3.5 8.5l3 3 6-7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
-										</svg>
-									{/if}
-								</Menu.Item>
-							{/each}
-						</Menu.Content>
-					</Menu.Positioner>
-				</Portal>
-			</Menu.Root>
+			<FilterMenu phone {filter} {onFilter} {counts} unseen={activeMailbox?.unread ?? 0} />
 		{/if}
 
 		{#if onSearch}
@@ -379,9 +325,8 @@
 			aria-label="New message"
 			onclick={(event) => onNewMessage(event.currentTarget.getBoundingClientRect())}
 		>
-			<svg class="size-[18px] text-white" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-				<path d="M8 3.5v9M3.5 8h9" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" />
-			</svg>
+			<!-- The glyph the desk's New message wears, so the action looks the same wherever it is found. -->
+			<NavIcon name="compose" class="size-[18px]" />
 		</button>
 		</div>
 	{/if}

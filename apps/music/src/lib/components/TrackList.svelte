@@ -7,7 +7,10 @@
 	import SongMenu from './SongMenu.svelte';
 
 	/**
-	 * Songs as rows. Tapping one plays the list from there; the heart
+	 * Songs as rows on the suite's line (`.z-line`): seams inset to the words, the
+ * playing row one step lighter with no seam against it. Wide, a row is one
+ * line (title, then artist and album in their own column); narrow, the title
+ * sits over them. Tapping one plays the list from there; the heart
 	 * favourites, the dots open the row's menu (queue, playlist, album, artist).
 	 * `numbered` is the album view: track numbers, a caption between discs, no
 	 * album under the title. `by` is the artist the page is already about: rows
@@ -47,18 +50,19 @@
 		<!-- A right-click, or a long press on Android, opens the row's menu where it was made (232px: the menu's width).
 		     ponytail: iOS has no contextmenu for a long press; the dots are the way there. -->
 		<li
-			class="track"
-			class:current
+			class="z-line track"
+			class:covered={!numbered}
+			data-state={current ? 'open' : undefined}
 			aria-current={current ? 'true' : undefined}
 			oncontextmenu={(event) => (event.preventDefault(), menu.open(song, i, new DOMRect(event.clientX, event.clientY, 232, 0)))}
 		>
-			<button class="main" type="button" onclick={() => player.play(songs, i)}>
+			<button class="z-line-main main" type="button" onclick={() => player.play(songs, i)}>
 				{#if numbered}
 					<span class="num z-mono">
 						{#if current && player.playing}<Icon name="note" class="size-3.5" />{:else}{song.track ?? i + 1}{/if}
 					</span>
 				{:else}
-					<Cover id={song.coverArt} size={96} class="w-10 shrink-0 !rounded-md" />
+					<Cover id={song.coverArt} size={96} class="shrink-0" />
 				{/if}
 				<span class="text">
 					<span class="title">{song.title}</span>
@@ -66,7 +70,7 @@
 				</span>
 			</button>
 			<button
-				class="z-icon-btn"
+				class="z-icon-btn act"
 				class:starred
 				type="button"
 				aria-label={starred ? 'Remove from favourites' : 'Add to favourites'}
@@ -76,7 +80,7 @@
 				<Icon name={starred ? 'heart-filled' : 'heart'} />
 			</button>
 			<button
-				class="z-icon-btn"
+				class="z-icon-btn act"
 				type="button"
 				aria-label="More for {song.title}"
 				aria-haspopup="dialog"
@@ -84,83 +88,82 @@
 			>
 				<Icon name="more" />
 			</button>
-			<span class="dur z-mono">{formatTime(song.duration)}</span>
+			<span class="dur z-line-figure">{formatTime(song.duration)}</span>
 		</li>
 	{/each}
 </ol>
 <SongMenu bind:this={menu} album={!numbered} onremove={onremove && remove} />
 
 <style>
+	/* Out past the page's column by the row's own inset, so the words line up with the page and the playing row's ground runs wider. */
 	.tracks {
-		margin: 0;
+		margin: 0 -14px;
 		padding: 0;
 		list-style: none;
+		container-type: inline-size;
 	}
 	.track {
-		display: flex;
-		align-items: center;
 		gap: 2px;
-		padding-right: 8px;
-		border-radius: 10px;
-	}
-	/* Where there is a hover to show: after a tap it would stay on the row. */
-	@media (hover: hover) {
-		.track:hover {
-			background: var(--z-hover);
-		}
+		padding-right: 10px;
 	}
 	/* A tap shows where it landed. */
 	@media (pointer: coarse) {
 		.track:has(.main:active) {
-			background: var(--z-hover);
+			background: color-mix(in oklab, var(--z-ink) 4%, transparent);
 		}
 	}
 	.disc {
-		padding: 14px 8px 4px;
+		padding: 15px 14px 7px;
 	}
 	.disc:first-child {
 		padding-top: 0;
 	}
 	.main {
-		display: flex;
-		flex: 1;
-		align-items: center;
-		gap: 12px;
-		min-width: 0;
-		/* Same floor with or without the artist line under the title. */
-		min-height: 44px;
-		padding: 7px 8px;
-		border: 0;
-		/* The focus ring follows the row's corners. */
-		border-radius: 10px;
-		background: none;
-		text-align: left;
 		cursor: pointer;
 	}
-	.z-icon-btn {
-		width: 32px;
-		height: 32px;
+	/* A row with a cover holds two lines until it is wide enough for one. */
+	.covered {
+		min-height: 48px;
+	}
+	.track :global(.cover) {
+		width: 36px;
+		border-radius: 3px;
+	}
+	/* Quiet until the row is under the pointer or the key: thirty hearts are not thirty things to read. */
+	.act {
 		flex-shrink: 0;
+		color: var(--z-faint);
+	}
+	@media (hover: hover) {
+		.track:hover .act,
+		.act:focus-visible {
+			color: var(--z-muted);
+		}
+		.track .act:hover {
+			color: var(--z-ink);
+		}
 	}
 	@media (pointer: coarse) {
-		.z-icon-btn {
+		.act {
 			width: 44px;
 			height: 44px;
+			color: var(--z-muted);
 		}
 		.track {
 			gap: 0;
+			padding-right: 4px;
 		}
 	}
 	.num {
 		display: grid;
 		place-items: center;
-		width: 24px;
+		width: 20px;
 		flex-shrink: 0;
 		color: var(--z-muted);
-		font-size: 12.5px;
 	}
 	.text {
 		display: flex;
+		flex: 1;
 		flex-direction: column;
 		min-width: 0;
 	}
@@ -172,34 +175,60 @@
 	}
 	.title {
 		color: var(--z-ink);
-		font-size: 14px;
 		font-weight: 500;
 	}
-	/* muted, not soft: these sit on the canvas, where soft falls under 4.5:1. */
 	.meta {
 		color: var(--z-muted);
-		font-size: 12.5px;
 	}
-	/* The playing row is a selection surface, like the sidebar's current section. */
-	.current {
-		background: var(--z-accent-tint);
+	/* The playing row: bold on its lighter ground. */
+	.track[data-state='open'] .title {
+		font-weight: 700;
 	}
-	.current .title,
-	.current .num {
-		color: var(--z-accent-ink);
+	.track[data-state='open'] .num {
+		color: var(--z-ink);
 	}
-	.starred {
+	.act.starred,
+	.track:hover .act.starred {
 		color: var(--z-ch-flagged-solid);
 	}
 	.dur {
 		width: 44px;
-		color: var(--z-muted);
-		font-size: 12px;
 		text-align: right;
 	}
 	@media (max-width: 640px) {
 		.dur {
 			display: none;
+		}
+	}
+	@media (max-width: 767px) {
+		.covered {
+			min-height: 56px;
+		}
+		.track :global(.cover) {
+			width: 40px;
+		}
+		.meta {
+			font-size: 13px;
+		}
+	}
+	/* Room for one line: the title, then who and where from in a column of their own. */
+	@container (min-width: 620px) {
+		.text {
+			flex-direction: row;
+			align-items: baseline;
+			gap: 16px;
+		}
+		.title {
+			flex: 1.25 1 0;
+		}
+		.meta {
+			flex: 1 1 0;
+		}
+		.covered {
+			min-height: 35px;
+		}
+		.track :global(.cover) {
+			width: 24px;
 		}
 	}
 </style>

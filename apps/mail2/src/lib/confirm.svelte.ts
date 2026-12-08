@@ -1,6 +1,8 @@
 /**
  * The one way Mail asks before it does something it cannot take back: a
  * delete for good, a revoke, a sign-out, a switch that drops formatting.
+ * Also before a written draft is discarded: that one has an Undo, but one
+ * that is easy to miss.
  * `ask` opens the shared `ConfirmDialog` (mounted once, in the root layout)
  * and resolves true when the person takes the action, false on Cancel,
  * Escape or a click outside.

@@ -75,7 +75,7 @@ export const CHANNELS: Record<ChannelKey, Channel> = {
 	discard: channel('discard', 'Junk')
 };
 
-/** Inline style vars the shared `.z-chip` / `.z-hue-wash` / `.z-tile` read. */
+/** Inline style vars the shared `.z-chip` / `.z-alert` / `.z-tile` read. */
 export function channelStyle(channel: Channel): string {
 	return `--z-fill:${channel.fill};--z-stroke:${channel.stroke};--z-rail:${channel.solid};--z-ink-on:${channel.ink}`;
 }
@@ -107,7 +107,7 @@ export function messageChannel(input: {
 	return mailboxChannel(input.mailboxKind);
 }
 
-/** A label wears the channel the rows it narrows to would: the sidebar's Labels, an empty label's tile. */
+/** A label wears the channel the rows it narrows to would: its dot in the filter menu. */
 export function labelChannel(filter: ListFilter | undefined): Channel {
 	if (filter === 'flagged') return CHANNELS.flagged;
 	if (filter === 'important') return CHANNELS.needs;
@@ -201,19 +201,12 @@ export function identityStyle(seed: string): string {
 
 /**
  * The kind badge on an attachment chip — the same in the reader and in a
- * compose draft, so a file looks the same before and after it is sent. PDFs
- * are the discard hue (a PDF has always been red), images sky, archives
- * needs-amber, everything else confirmed-green — light variants, because the
- * badge sits on a white chip and is 9px tall.
+ * compose draft, so a file looks the same before and after it is sent. The
+ * kind is the badge's word (PDF, ZIP); it takes no colour, because colour
+ * here is state and a file's type is not one.
  */
-export function attachmentBadge(type: string): { bg: string; border: string; text: string } {
-	const mime = (type || '').toLowerCase();
-	if (mime.includes('pdf')) return { bg: '#fee2e2', border: '#ef4444', text: '#b91c1c' };
-	if (mime.includes('image')) return { bg: '#e0f2fe', border: '#38bdf8', text: '#0369a1' };
-	if (mime.includes('zip') || mime.includes('archive') || mime.includes('compressed')) {
-		return { bg: '#fef3c7', border: '#fcd34d', text: '#b45309' };
-	}
-	return { bg: '#dcfce7', border: '#4ade80', text: '#15803d' };
+export function attachmentBadge(_type: string): { bg: string; border: string; text: string } {
+	return { bg: 'transparent', border: 'var(--z-line)', text: 'var(--z-strong)' };
 }
 
 /** The unread count's colours: sky, everywhere a count sits on a control. */

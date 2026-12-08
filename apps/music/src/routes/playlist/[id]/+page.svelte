@@ -71,11 +71,10 @@
 
 <div class="page">
 	<header class="hero">
-		<Cover id={list.coverArt} size={300} class="w-40 shrink-0 !rounded-xl" />
+		<Cover id={list.coverArt} size={300} class="w-40 shrink-0" />
 		<div class="min-w-0">
-			<span class="z-caption">{mine ? 'Playlist' : list.owner ? `Shared by ${list.owner}` : 'Shared playlist'}</span>
 			<h1>{list.name}</h1>
-			<p class="z-caption">{songs.length} {songs.length === 1 ? 'song' : 'songs'} · {formatTime(list.duration)}</p>
+			<p class="z-caption">{mine ? 'Playlist' : list.owner ? `Shared by ${list.owner}` : 'Shared playlist'} · {songs.length} {songs.length === 1 ? 'song' : 'songs'} · {formatTime(list.duration)}</p>
 			<div class="actions mt-3">
 				<button class="btn-tactile btn-primary tall" type="button" disabled={!songs.length} onclick={() => player.play(songs)}>
 					<Icon name="play" /> Play
@@ -125,13 +124,6 @@
 		align-items: flex-end;
 		gap: 20px;
 		margin-bottom: 24px;
-	}
-	h1 {
-		margin: 0;
-		color: var(--z-ink);
-		font-size: clamp(22px, 4vw, 32px);
-		font-weight: 700;
-		line-height: 1.15;
 	}
 	p {
 		margin: 4px 0 0;

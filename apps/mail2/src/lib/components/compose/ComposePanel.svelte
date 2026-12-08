@@ -8,8 +8,8 @@
 
 <script lang="ts">
 	import { ask } from '#lib/confirm.svelte.ts';
-	import { attachmentKind, formatAttachmentSize } from '#lib/compose/attachments';
-	import { EDGE, PANEL_TOP, BODY_H, clamp, clampPanel, computeAutoHeight, computeStep, fitPanel, maximizedRect } from '#lib/compose/layout';
+	import { owesAttachment, formatAttachmentSize } from '#lib/compose/attachments';
+	import { AUTO_H, EDGE, PANEL_TOP, autoHeight, clamp, clampPanel, computeStep, fitPanel, focusRect } from '#lib/compose/layout';
 	import { hasDraftContent } from '#lib/compose/draft-save';
 	import { backLayer } from '#lib/back-layer.svelte.ts';
 	import { filterContacts, highlightedSuggestion, makeRecipient, parseRecipients } from '#lib/compose/recipients';
@@ -18,9 +18,9 @@
 	import RichBody from './RichBody.svelte';
 	import RichToolbar from './RichToolbar.svelte';
 	import ActionIcon from '#lib/components/mail/ActionIcon.svelte';
-	import { attachmentBadge, identityTone } from '#lib/mail/colors';
 	import Tooltip from '#lib/components/ui/Tooltip.svelte';
 	import { Popover } from '@ark-ui/svelte/popover';
+	import { Menu } from '@ark-ui/svelte/menu';
 	import { Portal } from '@ark-ui/svelte/portal';
 	import { flushSync, onMount, tick, untrack } from 'svelte';
 	import {
@@ -30,6 +30,9 @@
 		isSendAtValid
 	} from '#lib/compose/schedule';
 	import { viewport } from '#lib/viewport.svelte.ts';
+	import { prefs } from '#lib/settings.svelte.ts';
+	import { fade } from 'svelte/transition';
+	import { prefersReducedMotion } from 'svelte/motion';
 	import type { Draft, Recipient, RecipientField } from '#lib/compose/types';
 
 	interface Props {
@@ -43,6 +46,8 @@
 	let panelEl = $state<HTMLDivElement | null>(null);
 	let headerEl = $state<HTMLElement | null>(null);
 	let fileInputEl = $state<HTMLInputElement | null>(null);
+	let fromColumn = $state<HTMLDivElement | null>(null);
+	let attachButton = $state<HTMLButtonElement | null>(null);
 
 	const fieldId = (field: RecipientField) => `compose-${field}-${draft.id}`;
 	const listboxId = (field: RecipientField) => `compose-suggestions-${field}-${draft.id}`;
@@ -50,11 +55,25 @@
 	const bodyId = $derived(`compose-body-${draft.id}`);
 	const toolsId = $derived(`compose-tools-${draft.id}`);
 	/**
-	 * Eleven formatting buttons sat in the bar between the message and Send.
-	 * They wait behind Aa; their keys (⌘B, ⌘I, ⌘K) work with the row closed.
+	 * Aa is the one formatting control. It opens the row of tools above the
+	 * bar; the keys (⌘B, ⌘I, ⌘K) work with it closed. On a plain-text draft it
+	 * turns formatting on, which is what opening the tools means there. Closing
+	 * it only puts the tools away, except for someone who writes in plain text
+	 * by choice (Settings): for them it goes back to plain text, asking first
+	 * if there is formatting to lose.
 	 */
 	let formatOpen = $state(formatRemembered);
-	function toggleFormat() {
+	const formatting = $derived(formatOpen && !draft.plain);
+	async function toggleFormat() {
+		if (draft.plain) {
+			compose.setPlain(draft.id, false);
+			formatOpen = formatRemembered = true;
+			return;
+		}
+		if (formatOpen && prefs.composePlain) {
+			await togglePlain();
+			if (!draft.plain) return; // kept the formatting, so the tools stay
+		}
 		formatOpen = formatRemembered = !formatOpen;
 	}
 
@@ -85,21 +104,34 @@
 	 */
 	const sheet = $derived(viewport.phone || rootH < 520);
 	const filled = $derived(maximized || sheet);
-	/** The attachment strip's height as drawn: its chips wrap into as many rows as they need. */
-	let stripH = $state(0);
+	/**
+	 * Focus: the window grows, stands in the middle of the screen and the app
+	 * behind it goes under a veil. What is written then stands on the reader's
+	 * column. (The stage is still called `maximized`: drafts kept on a device say so.)
+	 */
+	const focus = $derived(maximized && !sheet);
+	/** A message that speaks of an attachment and carries none: the paperclip says so, and Send asks. */
+	const owes = $derived(owesAttachment(draft));
 	/**
 	 * Where the panel is drawn. The draft keeps the rect the user gave it; the
 	 * shell may have shrunk since (a resized window), so it is fitted on the way
 	 * out — slid back inside, and cut down only when the shell is smaller than
 	 * the panel, where the field column scrolls instead.
 	 */
+	/** The key on Send is the one this keyboard has. */
+	const mac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
+	// The opening height is read from the shell once, as the window opens.
+	let openH = $state(untrack(() => (rootH ? autoHeight(rootH) : 0)));
+	$effect(() => {
+		if (!openH && rootH) openH = autoHeight(rootH);
+	});
 	const rect = $derived.by(() => {
-		if (maximized) return maximizedRect(rootW, rootH);
+		if (maximized) return focusRect(rootW, rootH);
 		const stored = {
 			x: draft.x,
 			y: draft.y,
 			w: draft.w,
-			h: draft.auto ? computeAutoHeight(draft, stripH || undefined) : draft.h
+			h: draft.auto ? openH || AUTO_H : draft.h
 		};
 		// Not measured yet (the page is mounting): nothing to fit against.
 		return rootW && rootH ? fitPanel(stored, rootW, rootH) : stored;
@@ -162,8 +194,7 @@
 	 * address rows open, files attached) the column scrolls, and the caret
 	 * brings the box into view.
 	 */
-	const bodyFloor = $derived(sheet ? 'min-h-[84px]' : 'min-h-0');
-	const subjectDim = $derived(draft.to.length === 0 ? 'opacity-68' : 'opacity-100');
+	const bodyFloor = $derived(sheet ? 'min-h-[84px]' : filled ? 'min-h-0' : 'min-h-[120px]');
 	/** Schedule picker state — transient UI, so local state rather than the draft record. */
 	let scheduleOpen = $state(false);
 	let customSendTime = $state('');
@@ -179,6 +210,11 @@
 	const scheduleLabel = $derived(sendAtDate ? formatScheduleTime(sendAtDate) : 'Schedule');
 	/** Overlays portal to <body>, so stack them just above their own panel. */
 	const overlayZ = $derived(draft.z + 1);
+	/** The From row's value, as a letter writes a sender: name, then the address. */
+	const fromLabel = $derived.by(() => {
+		const identity = compose.identities.find((candidate) => candidate.email === draft.from);
+		return identity?.name ? `${identity.name} <${identity.email}>` : (identity?.email ?? draft.from);
+	});
 
 	function pickSendAt(date: Date) {
 		if (!isSendAtValid(date)) {
@@ -416,16 +452,49 @@
 	/**
 	 * Tab stays in the panel: past the last button it comes round to the title
 	 * bar's (nothing else reached them going forward), not out onto the page
-	 * underneath, where the next key would be a shortcut.
+	 * underneath, where the next key would be a shortcut. The panel walks it
+	 * itself, in the order a message is written: To, Subject, the message, then
+	 * Send. Discard and the rest of the bar come after Send.
 	 */
 	function wrapTab(event: KeyboardEvent) {
 		if (event.key !== 'Tab' || event.defaultPrevented || !panelEl) return;
 		const stops = [
 			...panelEl.querySelectorAll<HTMLElement>('button, input, select, textarea, trix-editor, [tabindex]')
 		].filter((el) => el.tabIndex >= 0 && !(el as HTMLButtonElement).disabled && el.getClientRects().length > 0);
-		if (document.activeElement !== stops.at(event.shiftKey ? 0 : -1)) return;
+		const body = panelEl.querySelector<HTMLElement>(`#${CSS.escape(bodyId)}`);
+		// The rich editor is a stop the query misses.
+		if (body && !stops.includes(body)) {
+			const after = stops.findIndex((el) => body.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING);
+			stops.splice(after < 0 ? stops.length : after, 0, body);
+		}
+		const subject = stops.findIndex((el) => el.id === subjectId);
+		if (!sheet && subject >= 0 && body) {
+			// The subject is drawn in the bar, above the addresses, and still comes after
+			// them: To, Cc, Subject, message.
+			const [field] = stops.splice(subject, 1);
+			stops.splice(stops.indexOf(body), 0, field);
+			// Cc, Bcc and the buttons that take a row away are not on the way from To
+			// to the subject: a subject typed after Tab pressed Cc at its first space.
+			// They come before the address rows, which is where Shift+Tab finds them.
+			const late = stops.filter((el) => 'tabLate' in el.dataset);
+			if (late.length > 0) {
+				const rest = stops.filter((el) => !late.includes(el));
+				const from = rest.findIndex((el) => 'composeFrom' in el.dataset);
+				rest.splice(from + 1, 0, ...late);
+				stops.splice(0, stops.length, ...rest);
+			}
+		}
+		// What is written is next sent: Send follows the message, before Discard and the tools.
+		const send = stops.find((el) => 'composeSend' in el.dataset);
+		if (send && body) {
+			stops.splice(stops.indexOf(send), 1);
+			stops.splice(stops.indexOf(body) + 1, 0, send);
+		}
+		const active = document.activeElement as HTMLElement;
+		const at = stops.indexOf(body?.contains(active) ? body : active);
+		if (at < 0) return;
 		event.preventDefault();
-		stops.at(event.shiftKey ? -1 : 0)?.focus();
+		stops[(at + (event.shiftKey ? -1 : 1) + stops.length) % stops.length].focus();
 	}
 
 	/**
@@ -544,7 +613,7 @@
 		// Not Send (the page's key).
 		if (event.key === 'Enter' && !event.metaKey && !event.ctrlKey) {
 			event.preventDefault();
-			compose.patch(draft.id, { bodyOpened: true });
+			// The message marks itself opened as it takes focus, and reads that it had not been.
 			document.getElementById(bodyId)?.focus();
 		}
 	}
@@ -553,6 +622,31 @@
 	 * Going plain keeps the words and nothing else, and there is no way back:
 	 * when the message has more than words in it, ask first.
 	 */
+	/**
+	 * Discard still has its Undo, but that is a line at the foot of the screen
+	 * for a few seconds: easy to miss after a slip onto the red button. A draft
+	 * with anything written in it asks first; an empty one just goes.
+	 */
+	async function discard() {
+		if (hasDraftContent(draft)) {
+			const sure = await ask({ title: 'Discard this draft?', body: 'What you wrote and attached is removed.', action: 'Discard' });
+			if (!sure) return;
+		}
+		compose.discard(draft.id);
+	}
+
+	/**
+	 * Ctrl+K works with the formatting row closed, and the link box lives in that
+	 * row: it opens with it, and the address field takes the caret it could not
+	 * take while hidden.
+	 */
+	async function showLinkBox() {
+		if (formatOpen) return;
+		formatOpen = formatRemembered = true;
+		await tick();
+		document.getElementById(toolsId)?.querySelector<HTMLInputElement>('input[name="href"]')?.focus();
+	}
+
 	async function togglePlain() {
 		const more = /<(?!\/?(?:div|br|blockquote)\b)[a-z]/i.test(draft.bodyHtml);
 		if (!draft.plain && more) {
@@ -560,6 +654,21 @@
 			if (!sure) return;
 		}
 		compose.setPlain(draft.id, !draft.plain);
+	}
+
+	/**
+	 * A file taken away by keyboard hands the focus on: to the file that took its
+	 * place, the one before it, or the paperclip when it was the last.
+	 */
+	function removeAttachment(id: string) {
+		const buttons = () => [...(panelEl?.querySelectorAll<HTMLElement>('[data-attachment-remove]') ?? [])];
+		const before = buttons();
+		const at = before.findIndex((button) => button.dataset.attachmentRemove === id);
+		const held = before[at] === document.activeElement;
+		removing(() => compose.removeAttachment(draft.id, id));
+		if (!held) return;
+		const after = buttons();
+		(after[Math.min(at, after.length - 1)] ?? attachButton)?.focus();
 	}
 
 	function removeChip(event: MouseEvent, field: RecipientField, email: string) {
@@ -573,14 +682,6 @@
 
 <svelte:window onpointerdown={releaseKeys} onfocusin={releaseKeys} />
 
-<!-- Step markers, in the shell's status-dot vocabulary: the same ringed blue
-     dot that marks a draft with content in the dock. -->
-{#snippet stepDot(done: boolean)}
-	<span
-		class="size-[7px] shrink-0 rounded-full border {done ? 'border-[var(--z-accent-stroke)] bg-[var(--z-accent)]' : 'border-[var(--z-line)] bg-[var(--z-line)]'}"
-		aria-hidden="true"
-	></span>
-{/snippet}
 
 <!-- Primary, and recessed until there is a recipient — in any of the three rows; the key sits inside it on a desk. -->
 {#snippet sendButton(compact: boolean)}
@@ -588,35 +689,36 @@
 		type="button"
 		class="btn-tactile btn-primary shrink-0 whitespace-nowrap {compact ? '!h-11 !px-4 !text-[14px] !font-semibold' : '!h-[30px] !px-3.5'}"
 		disabled={draft.sending || draft.to.length + draft.cc.length + draft.bcc.length === 0}
+		data-compose-send
 		onclick={() => void compose.sendDraft(draft.id)}
 	>
 		{draft.sendAt ? 'Schedule send' : draft.sending ? 'Sending…' : 'Send'}
 		{#if !compact}
-			<kbd class="z-kbd z-kbd-inverse !h-[18px]" aria-hidden="true">⌘↵</kbd>
+			<kbd class="z-kbd z-kbd-inverse !h-[18px]" aria-hidden="true">{mac ? '⌘↵' : 'Ctrl ↵'}</kbd>
 		{/if}
 	</button>
 {/snippet}
 
 
 <!--
-	One address row, for whichever of the three it is drawing. `label` is the
-	placeholder it shows while empty — see the note where these are rendered.
+	One address row, for whichever of the three it is drawing. `label` names
+	it at the start of the row, as From is named.
 -->
 {#snippet addressRow(field: RecipientField, label: string)}
 	{@const list = draft[field]}
 	{@const items = suggestionsFor(field)}
-	<div class="flex min-h-[28px] shrink-0 items-start gap-2.5 border-b border-[var(--z-hairline)] py-2 max-md:min-h-8 max-md:py-2.5">
-		<span class="flex h-[26px] shrink-0 items-center max-md:h-8">{@render stepDot(list.length > 0)}</span>
+	<div class="relative flex min-h-[28px] shrink-0 items-start gap-2.5 border-b border-[var(--z-hairline)] py-2 has-[input:focus]:border-[var(--z-accent)] max-md:min-h-8 max-md:py-2.5">
+		<!-- The row's name, always there: a row of chips with no word beside it could be To or Cc. -->
+		<label for={fieldId(field)} class="flex h-[26px] w-[34px] shrink-0 items-center text-sm text-[var(--z-soft)] max-md:h-8">{label}</label>
 
 		<!-- svelte-ignore a11y_no_static_element_interactions -->
 		<!-- svelte-ignore a11y_click_events_have_key_events -->
 		<div
-			class="relative flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-[6px]"
+			class="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-[6px]"
 			onclick={() => focusField(field)}
 		>
 			<!-- No key: a recipient has no id, and an address that came in twice would be a duplicate one. -->
 			{#each list as person, index (index)}
-				{@const theme = identityTone(person.email || person.name)}
 				{#if editing?.field === field && editing.email === person.email}
 					<!-- The chip, opened. It keeps the chip's shape so the row does not
 					     jump, and grows with what is typed into it. -->
@@ -634,36 +736,29 @@
 						autocorrect="off"
 						spellcheck="false"
 						enterkeyhint="done"
-						class="h-[26px] max-w-full min-w-0 rounded-[6px] border px-2 text-[13px] font-medium shadow-[var(--z-shadow-tactile)] focus:outline-none max-md:text-base"
-						style:background-color={theme.fill}
-						style:border-color={editBad ? 'var(--z-danger)' : theme.stroke}
-						style:color={editBad ? 'var(--z-danger)' : theme.ink}
+						class="h-[26px] max-w-full min-w-0 rounded-[3px] border bg-[var(--z-canvas)] px-2 text-[13px] font-medium focus:outline-none max-md:text-base"
+						style:border-color={editBad ? 'var(--z-danger)' : 'var(--z-accent)'}
+						style:color={editBad ? 'var(--z-danger)' : 'var(--z-ink)'}
 					/>
 				{:else}
 					{@const revealEmail =
 						person.name.trim().length > 0 && person.name.trim() !== person.email.trim()}
 					<!--
-						The person's colour, at full strength: fill, stroke and text all
-						from their Hobday theme. It used to be a white chip carrying an
-						18px avatar tile — but a chip that already spells the name out
-						does not need initials too, and the tile confined the colour to
-						a corner. Now a row of recipients reads like the list does.
-						Hovering the name still reveals the address in an Ark tooltip;
-						clicking it opens the chip for editing.
+						A recipient is a small graphite part of the field: no person's
+						colour, as nowhere in the suite (a hue says what state a thing is
+						in, never who it is). Hovering the name reveals the address in
+						the app's tooltip, the only one; clicking it opens the chip for editing.
 					-->
 					<Tooltip disabled={!revealEmail} zIndex={overlayZ}>
 						{#snippet trigger({ props })}
 							<span
 								{...props}
-								class="flex h-[26px] items-center gap-1 rounded-[6px] border px-0.5 text-[13px] font-medium shadow-[var(--z-shadow-tactile)]"
-								style:background-color={theme.fill}
-								style:border-color={theme.stroke}
-								style:color={theme.ink}
+								class="flex h-[26px] items-center gap-1 rounded-[3px] border border-[var(--z-line)] bg-[var(--z-canvas)] px-0.5 text-[13px] font-medium text-[var(--z-ink)]"
 							>
 								<button
 									type="button"
-									class="max-w-[160px] truncate rounded-[4px] px-1.5 transition-colors hover:bg-black/10"
-									title="Edit {person.email}"
+									class="max-w-[240px] truncate rounded-[2px] px-1.5 transition-colors hover:bg-[var(--z-selected)]"
+									aria-label="Edit {person.name || person.email}"
 									onpointerdown={(event) => event.stopPropagation()}
 									onclick={(event) => startEdit(event, field, person)}
 								>
@@ -671,7 +766,7 @@
 								</button>
 								<button
 									type="button"
-									class="relative flex size-[18px] shrink-0 items-center justify-center rounded-[4px] transition-colors hover:bg-black/10 pointer-coarse:after:absolute pointer-coarse:after:-inset-y-[7px] pointer-coarse:after:-right-1.5 pointer-coarse:after:-left-2"
+									class="relative flex size-[18px] shrink-0 items-center justify-center rounded-[2px] text-[var(--z-muted)] transition-colors hover:bg-[var(--z-selected)] hover:text-[var(--z-ink)] pointer-coarse:after:absolute pointer-coarse:after:-inset-y-[7px] pointer-coarse:after:-right-1.5 pointer-coarse:after:-left-2"
 									aria-label="Remove {person.name || person.email}"
 									onpointerdown={(event) => event.stopPropagation()}
 									onclick={(event) => removeChip(event, field, person.email)}
@@ -684,10 +779,7 @@
 						{/snippet}
 						<div class="flex min-w-0 items-center gap-2">
 							<span
-								class="flex size-[22px] shrink-0 items-center justify-center rounded-[5px] text-[10px] font-bold"
-								style:background-color={theme.fill}
-								style:border="1px solid {theme.stroke}"
-								style:color={theme.ink}
+								class="flex size-[22px] shrink-0 items-center justify-center rounded-[5px] border border-[var(--z-line)] text-[11px] font-bold text-[var(--z-strong)]"
 								aria-hidden="true"
 							>
 								{initials(person.name, person.email)}
@@ -723,7 +815,6 @@
 				aria-autocomplete="list"
 				aria-controls={listboxId(field)}
 				aria-label={label}
-				placeholder={list.length > 0 ? '' : label}
 				autocomplete="off"
 				autocapitalize="none"
 				autocorrect="off"
@@ -745,21 +836,20 @@
 					id={listboxId(field)}
 					role="listbox"
 					aria-label="Contact suggestions"
-					class="absolute top-[calc(100%+4px)] right-0 left-0 z-5 max-h-[214px] overflow-y-auto rounded-[10px] border border-[var(--z-line)] bg-[var(--z-surface)] p-1.5 shadow-[var(--z-shadow-menu)] {typed
+					class="absolute top-[calc(100%+4px)] left-[44px] z-5 max-h-[214px] w-[min(360px,calc(100%-44px))] overflow-y-auto rounded-[7px] border border-[var(--z-float-edge)] bg-[var(--z-surface)] p-1.5 {typed
 						? 'pointer-fine:hidden'
 						: items.length === 0
 							? 'pointer-events-none'
 							: ''}"
 				>
 					{#each items as suggestion, index (suggestion.email)}
-						{@const theme = identityTone(suggestion.email || suggestion.name)}
 						<button
 							type="button"
 							role="option"
 							aria-selected={index === hiOf(field)}
-							class="flex w-full items-center gap-2.5 rounded-[8px] border px-[9px] py-1.5 text-left transition-colors {index ===
+							class="flex w-full items-center gap-2.5 rounded-[4px] border px-[9px] py-1.5 text-left transition-colors {index ===
 							hiOf(field)
-								? 'border-[var(--z-accent-stroke)] bg-[var(--z-accent-soft)]' : 'border-transparent'}"
+								? 'border-transparent bg-[var(--z-sunken)]' : 'border-transparent'}"
 							onmousedown={(event) => event.preventDefault()}
 							onclick={() => {
 								compose.addRecipient(draft.id, field, inputOf(field), suggestion);
@@ -767,10 +857,7 @@
 							}}
 						>
 							<span
-								class="flex size-[26px] shrink-0 items-center justify-center rounded-[6px] text-[10px] font-bold max-md:text-[12px]"
-								style:background-color={theme.fill}
-								style:border="1px solid {theme.stroke}"
-								style:color={theme.ink}
+								class="flex size-[26px] shrink-0 items-center justify-center rounded-[5px] border border-[var(--z-line)] text-[11px] font-bold text-[var(--z-strong)] max-md:text-[12px]"
 							>
 								{initials(suggestion.name, suggestion.email)}
 							</span>
@@ -779,7 +866,7 @@
 							</span>
 							<span class="min-w-0 truncate text-xs text-[var(--z-soft)] max-md:hidden">{suggestion.email}</span>
 							{#if suggestion.meta}
-								<span class="shrink-0 text-[11px] text-[var(--z-faint)] max-md:hidden">{suggestion.meta}</span>
+								<span class="shrink-0 text-[11px] text-[var(--z-soft)] max-md:hidden">{suggestion.meta}</span>
 							{/if}
 							{#if index === hiOf(field)}
 								<kbd class="z-kbd" aria-hidden="true">↵</kbd>
@@ -793,7 +880,7 @@
 								type="button"
 								role="option"
 								aria-selected="true"
-								class="w-full truncate rounded-[8px] px-2.5 py-1.5 text-left text-[13px] text-[var(--z-soft)] pointer-coarse:py-2.5"
+								class="w-full truncate rounded-[5px] px-2.5 py-1.5 text-left text-[13px] text-[var(--z-soft)] pointer-coarse:py-2.5"
 								onmousedown={(event) => event.preventDefault()}
 								onclick={() => {
 									compose.addRecipient(draft.id, field, inputOf(field), null);
@@ -807,7 +894,7 @@
 						{/if}
 					{:else}
 						<div
-							class="mt-1 flex items-center justify-end gap-3 border-t border-[var(--z-hairline)] px-2 pt-1.5 text-[11px] text-[var(--z-faint)] max-md:hidden"
+							class="mt-1 flex items-center justify-end gap-3 border-t border-[var(--z-hairline)] px-2 pt-1.5 text-[11px] text-[var(--z-soft)] max-md:hidden"
 						>
 							<span class="flex items-center gap-1"><kbd class="z-kbd" aria-hidden="true">↑↓</kbd> navigate</span>
 							<span class="flex items-center gap-1"><kbd class="z-kbd" aria-hidden="true">↵</kbd> add</span>
@@ -833,7 +920,7 @@
 				<div class="flex h-[26px] shrink-0 items-center gap-1 max-md:h-8">
 					<button
 						type="button"
-						class="btn-tactile relative !size-8 !rounded-[8px] !p-0 before:absolute before:-inset-[5px] before:content-[''] md:hidden"
+						class="btn-tactile relative !size-8 !rounded-[5px] !p-0 before:absolute before:-inset-[5px] before:content-[''] md:hidden"
 						aria-label="Show Cc and Bcc"
 						title="Cc and Bcc"
 						onclick={() => showFields(draft.ccShown ? ['bcc'] : ['cc', 'bcc'])}
@@ -845,7 +932,8 @@
 					{#if !draft.ccShown}
 						<button
 							type="button"
-							class="btn-tactile !h-[22px] !rounded-[6px] !px-2 !text-[11px] max-md:hidden"
+							class="btn-tactile !h-[22px] !rounded-[4px] !px-2 !text-[11px] max-md:hidden"
+							data-tab-late
 							onclick={() => showFields(['cc'])}
 						>
 							Cc
@@ -854,7 +942,8 @@
 					{#if !draft.bccShown}
 						<button
 							type="button"
-							class="btn-tactile !h-[22px] !rounded-[6px] !px-2 !text-[11px] max-md:hidden"
+							class="btn-tactile !h-[22px] !rounded-[4px] !px-2 !text-[11px] max-md:hidden"
+							data-tab-late
 							onclick={() => showFields(['bcc'])}
 						>
 							Bcc
@@ -866,8 +955,9 @@
 			<span class="flex h-[26px] shrink-0 items-center max-md:h-8">
 				<button
 					type="button"
-					class="relative flex size-[22px] items-center justify-center rounded-[4px] text-[var(--z-faint)] transition-colors hover:bg-[var(--z-sunken)] hover:text-[var(--z-ink)] max-md:size-8 max-md:rounded-[8px] max-md:before:absolute max-md:before:-inset-1 max-md:before:content-['']"
+					class="relative flex size-[22px] items-center justify-center rounded-[4px] text-[var(--z-muted)] transition-colors hover:bg-[var(--z-sunken)] hover:text-[var(--z-ink)] max-md:size-8 max-md:rounded-[5px] max-md:before:absolute max-md:before:-inset-1 max-md:before:content-['']"
 					aria-label="Remove {label}"
+					data-tab-late
 					onclick={() => removing(() => compose.showRecipientField(draft.id, field as 'cc' | 'bcc', false))}
 				>
 					<svg class="size-3 max-md:size-[15px]" viewBox="0 0 16 16" fill="none" aria-hidden="true">
@@ -886,35 +976,30 @@
 -->
 {#snippet attachmentStrip()}
 	{#if draft.attachments.length > 0}
-		<!-- Up to three rows of chips before it scrolls; the panel grows to hold them. -->
+		<!-- Up to three rows of chips before it scrolls. -->
 		<div
-			bind:offsetHeight={stripH}
-			class="flex shrink-0 flex-wrap content-start gap-2 pt-3 pb-3 pr-4 pl-4 {sheet
-				? '-mx-4'
-				: 'max-h-[130px] overflow-y-auto [scrollbar-width:thin]'}"
+			class="flex shrink-0 flex-wrap content-start gap-2 pt-3 pb-3 {sheet
+				? '-mx-4 px-4'
+				: 'max-h-[130px] overflow-y-auto [scrollbar-width:thin]'} {focus
+				? 'px-[max(16px,calc((100%_-_var(--z-letter-width))/2))]'
+				: sheet
+					? ''
+					: 'px-4'}"
 		>
 			{#each draft.attachments as attachment (attachment.id)}
-				{@const badge = attachmentBadge(attachment.type)}
 				{@const failed = attachment.status === 'error'}
 				<!--
-					Uploading replaces the size with a progress rule; a failure turns the
-					whole chip into the discard channel and offers the one action worth
-					having, Retry — the file is kept until it lands.
+					The reader's file, at the size of a row: an outline, the clip, the name and size
+					in the mono. Uploading replaces the size with a progress rule; a failure turns
+					the chip into the discard channel and offers Retry: the file is kept until it lands.
 				-->
 				<span
-					class="flex h-[30px] shrink-0 items-center gap-2 rounded-[8px] border pr-1.5 pl-1.5 {failed
+					class="flex h-[30px] max-w-full shrink-0 items-center gap-2 rounded-[5px] border pr-1 pl-2 {failed
 						? 'border-[var(--z-ch-discard-stroke)] bg-[var(--z-ch-discard-fill)]'
-						: 'border-[var(--z-line)] bg-[var(--z-surface)] shadow-[var(--z-shadow-tactile)]'}"
+						: 'border-[var(--z-line)]'}"
 				>
-					<span
-						class="flex h-5 min-w-5 items-center justify-center rounded-[5px] border px-1 text-[9px] font-bold uppercase"
-						style:background-color={failed ? 'var(--z-surface)' : badge.bg}
-						style:border-color={failed ? 'var(--z-ch-discard-stroke)' : badge.border}
-						style:color={failed ? 'var(--z-ch-discard-ink)' : badge.text}
-					>
-						{attachmentKind(attachment.name, attachment.type)}
-					</span>
-					<span class="max-w-[180px] truncate text-[13px] font-medium {failed ? 'text-[var(--z-ch-discard-ink)]' : 'text-[var(--z-body)]'}">
+					<ActionIcon name="clip" class="size-[15px] shrink-0 {failed ? 'text-[var(--z-ch-discard-ink)]' : 'text-[var(--z-muted)]'}" />
+					<span class="z-mono max-w-[180px] min-w-0 truncate text-[12px] {failed ? 'text-[var(--z-ch-discard-ink)]' : 'text-[var(--z-ink)]'}">
 						{attachment.name}
 					</span>
 					{#if attachment.status === 'uploading'}
@@ -922,22 +1007,23 @@
 							<span class="block h-full w-3/5 bg-[var(--z-accent)]"></span>
 						</span>
 					{:else if failed}
-						<span class="z-mono shrink-0 text-[10.5px] text-[var(--z-ch-discard-ink)]">Failed · {formatAttachmentSize(attachment.size)}</span>
+						<span class="z-mono shrink-0 text-[12px] text-[var(--z-ch-discard-ink)]">Failed · {formatAttachmentSize(attachment.size)}</span>
 						<button
 							type="button"
-							class="btn-tactile !h-[22px] !rounded-[6px] !border-[var(--z-ch-discard-line)] !px-2 !text-[11px] !font-semibold !text-[var(--z-ch-discard-ink)]"
+							class="btn-tactile !h-[22px] !rounded-[3px] !border-[var(--z-ch-discard-line)] !px-2 !text-[12px] !font-semibold !text-[var(--z-ch-discard-ink)]"
 							onclick={() => compose.retryAttachment(draft.id, attachment.id)}
 						>
 							Retry
 						</button>
 					{:else}
-						<span class="z-mono shrink-0 text-[10.5px] text-[var(--z-soft)]">{formatAttachmentSize(attachment.size)}</span>
+						<span class="z-mono shrink-0 text-[12px] text-[var(--z-muted)]">{formatAttachmentSize(attachment.size)}</span>
 					{/if}
 					<button
 						type="button"
-						class="z-icon-btn !size-[18px] !rounded-[5px] {failed ? 'hover:!bg-[color-mix(in_oklab,var(--z-surface)_70%,transparent)]' : ''}"
+						class="z-icon-btn !size-[22px] !rounded-[3px] {failed ? 'hover:!bg-[color-mix(in_oklab,var(--z-surface)_70%,transparent)]' : ''}"
 						aria-label="Remove {attachment.name}"
-						onclick={() => removing(() => compose.removeAttachment(draft.id, attachment.id))}
+						data-attachment-remove={attachment.id}
+						onclick={() => removeAttachment(attachment.id)}
 					>
 						<svg class="size-2.5" viewBox="0 0 16 16" fill="none" aria-hidden="true">
 							<path d="M4.5 4.5l7 7M11.5 4.5l-7 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
@@ -949,17 +1035,29 @@
 	{/if}
 {/snippet}
 
+{#if focus}
+	<!-- The veil: the app is still there, and nothing of it can be read. A press on it leaves Focus. -->
+	<div
+		class="absolute inset-0 bg-[var(--z-veil)] backdrop-blur-[3px]"
+		style:z-index={draft.z}
+		aria-hidden="true"
+		transition:fade={{ duration: prefersReducedMotion.current ? 0 : 180 }}
+		onclick={() => compose.toggleMaximize(draft.id)}
+	></div>
+{/if}
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <div
 	bind:this={panelEl}
 	role="dialog"
 	tabindex="-1"
+	aria-modal={focus || undefined}
+	data-formatting={formatting || undefined}
 	aria-label="Compose: {title}"
 	class="absolute flex flex-col overflow-hidden bg-[var(--z-surface)] {sheet
 		? 'inset-0'
-		: 'rounded-[12px] border border-[var(--z-line)] shadow-[0_24px_56px_rgba(11,18,32,0.26)]'} {draft.gesture
+		: 'rounded-[7px] border border-[var(--z-float-edge)]'} {draft.gesture
 		? 'transition-none'
-		: 'transition-[left,top,width,height] duration-[180ms]'}"
+		: 'transition-[left,top,width,height] duration-[180ms] motion-reduce:transition-none'}"
 	style:left={sheet ? undefined : `${rect.x}px`}
 	style:top={sheet ? undefined : `${rect.y}px`}
 	style:width={sheet ? undefined : `${rect.w}px`}
@@ -975,7 +1073,7 @@
 		bind:this={headerEl}
 		class="flex shrink-0 touch-none items-center border-b border-[var(--z-hairline)] select-none {sheet
 			? 'h-[60px] gap-2 bg-[var(--z-surface)] px-2.5'
-			: 'h-[44px] cursor-grab gap-2.5 bg-[var(--z-hover)] pr-2.5 pl-3.5 active:cursor-grabbing'}"
+			: `h-[44px] cursor-grab gap-2.5 bg-[var(--z-hover)] pr-2.5 active:cursor-grabbing ${focus ? 'pl-[max(14px,calc((100%_-_var(--z-letter-width))/2_-_2px))]' : 'pl-3.5'}`}"
 		onpointerdown={startDrag}
 		onpointermove={moveDrag}
 		onpointerup={endDrag}
@@ -1018,9 +1116,40 @@
 			</button>
 			{#if noBar}{@render sendButton(true)}{/if}
 		{:else}
-			<span class="min-w-0 flex-1 truncate text-[13px] font-semibold text-[var(--z-body)]">{title}</span>
+				<!--
+					The subject is the window's title, written where it is read. The field
+					is as wide as its words (the hidden twin sizes it), so the rest of the
+					bar still drags the window.
+				-->
+				<!-- svelte-ignore a11y_no_static_element_interactions -->
+				<span
+					class="-ml-1.5 inline-grid min-w-0 shrink items-center text-[13px] font-semibold"
+					onpointerdown={(event) => event.stopPropagation()}
+					ondblclick={(event) => event.stopPropagation()}
+				>
+					<span class="invisible col-start-1 row-start-1 overflow-hidden px-1.5 whitespace-pre" aria-hidden="true">{draft.subject || 'Subject'}</span>
+					<input
+						id={subjectId}
+						type="text"
+						value={draft.subject}
+						placeholder="Subject"
+						aria-label="Subject"
+						size="1"
+						autocomplete="off"
+						enterkeyhint="next"
+						oninput={(event) =>
+							compose.patch(draft.id, {
+								subject: (event.currentTarget as HTMLInputElement).value,
+								sendError: null
+							})}
+						onkeydown={onSubjectKeydown}
+						class="col-start-1 row-start-1 w-full min-w-0 rounded-[4px] border-0 bg-transparent px-1.5 font-[inherit] text-[var(--z-ink)] placeholder:font-normal placeholder:text-[var(--z-soft)] h-7 text-ellipsis hover:bg-[var(--z-hairline)] focus:bg-[var(--z-surface)] focus:outline-1 focus:-outline-offset-1 focus:outline-[var(--z-accent)]"
+					/>
+				</span>
+				<!-- Never less than this: with a long subject it is what is left of the bar to drag the window by. -->
+				<span class="min-w-12 flex-1" aria-hidden="true"></span>
 			{#if saveLabel}
-				<span class="z-mono shrink-0 text-[10.5px] text-[var(--z-soft)]">{saveLabel}</span>
+				<span class="z-mono shrink-0 text-[12px] text-[var(--z-soft)]">{saveLabel}</span>
 			{/if}
 
 			<div class="flex items-center gap-1">
@@ -1028,6 +1157,7 @@
 					type="button"
 					class="z-icon-btn hover:!bg-[var(--z-hairline)]"
 					aria-label="Minimize"
+					title="Keep at the bottom of the screen"
 					onpointerdown={(event) => event.stopPropagation()}
 					onclick={() => compose.minimize(draft.id)}
 				>
@@ -1035,36 +1165,29 @@
 						<path d="M3.5 8h9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
 					</svg>
 				</button>
-				{#if maximized}
-					<button
-						type="button"
-						class="z-icon-btn hover:!bg-[var(--z-hairline)]"
-						aria-label="Restore down"
-						onpointerdown={(event) => event.stopPropagation()}
-						onclick={() => compose.toggleMaximize(draft.id)}
-					>
-						<svg class="size-3.5" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-							<rect x="3.5" y="6" width="6.5" height="6.5" rx="1" stroke="currentColor" stroke-width="1.4" />
-							<path d="M6.5 3.5h6v6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
-						</svg>
-					</button>
-				{:else}
-					<button
-						type="button"
-						class="z-icon-btn hover:!bg-[var(--z-hairline)]"
-						aria-label="Maximize"
-						onpointerdown={(event) => event.stopPropagation()}
-						onclick={() => compose.toggleMaximize(draft.id)}
-					>
-						<svg class="size-3.5" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-							<rect x="4" y="4" width="8" height="8" rx="1" stroke="currentColor" stroke-width="1.4" />
-						</svg>
-					</button>
-				{/if}
+				<!-- Focus, where a window has Maximize: bigger alone was a bigger box over the same busy page. -->
 				<button
 					type="button"
-					class="z-icon-btn hover:!bg-[var(--z-ch-discard-hover)] hover:!text-[var(--z-ch-discard-solid)]"
+					class="z-icon-btn hover:!bg-[var(--z-hairline)]"
+					aria-label={maximized ? 'Leave focus' : 'Focus'}
+					title={maximized ? 'Leave focus (Esc)' : 'Focus: only this message'}
+					aria-pressed={maximized}
+					onpointerdown={(event) => event.stopPropagation()}
+					onclick={() => compose.toggleMaximize(draft.id)}
+				>
+					<svg class="size-3.5" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+						{#if maximized}
+							<path d="M6 3.5V5a1 1 0 0 1-1 1H3.5M12.5 6H11a1 1 0 0 1-1-1V3.5M10 12.5V11a1 1 0 0 1 1-1h1.5M3.5 10H5a1 1 0 0 1 1 1v1.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
+						{:else}
+							<path d="M3.5 6V4.5a1 1 0 0 1 1-1H6M10 3.5h1.5a1 1 0 0 1 1 1V6M12.5 10v1.5a1 1 0 0 1-1 1H10M6 12.5H4.5a1 1 0 0 1-1-1V10" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
+						{/if}
+					</svg>
+				</button>
+				<button
+					type="button"
+					class="z-icon-btn hover:!bg-[var(--z-hairline)]"
 					aria-label="Close draft"
+					title="Save to Drafts and close"
 					onpointerdown={(event) => event.stopPropagation()}
 					onclick={() => compose.close(draft.id)}
 				>
@@ -1076,17 +1199,14 @@
 		{/if}
 	</div>
 
-	<!-- Fields -->
-	<div class="flex min-h-0 flex-1 flex-col overflow-y-auto px-4" onfocusin={onFieldsFocus}>
+	<!-- Fields. In Focus they stand on the reader's column, in the middle of the window: what is written stands where it will be read. -->
+	<div class="flex min-h-0 flex-1 flex-col overflow-y-auto {focus ? 'px-[max(16px,calc((100%_-_var(--z-letter-width))/2))]' : 'px-4'}" onfocusin={onFieldsFocus}>
 		<!--
 			To, Cc and Bcc are one row drawn three times. Each is a chip list with
 			completion over the same address book, so a wrong address in Cc is
 			caught where a wrong address in To always was — the two used to be bare
-			comma-separated inputs that were only parsed at send.
-
-			The field's name is its placeholder, not a label in a 72px gutter: a
-			row with chips in it says what it is, and on a phone that gutter was a
-			fifth of the screen spent saying "To".
+			comma-separated inputs that were only parsed at send. Each row names
+			itself at its start, as From does.
 		-->
 		<!-- Only an account with aliases has a choice to make, so only then is there a row. -->
 		{#if cramped}
@@ -1098,11 +1218,10 @@
 				aria-label="Edit recipients"
 				onclick={unfold}
 			>
-				{@render stepDot(draft.to.length > 0)}
 				<span class="min-w-0 flex-1 truncate text-[var(--z-ink)]">
 					{#each foldedRows as row, index (row.label)}
 						{#if index > 0}<span class="mx-1.5 text-[var(--z-faint)]">·</span>{/if}
-						<span class="text-[var(--z-faint)]">{row.label}</span> {row.names}
+						<span class="text-[var(--z-soft)]">{row.label}</span> {row.names}
 					{:else}
 						<span class="text-[var(--z-soft)]">To</span>
 					{/each}
@@ -1112,25 +1231,49 @@
 				</svg>
 			</button>
 		{:else if compose.identities.length > 1}
-			<label class="flex h-[45px] items-center gap-2.5 border-b border-[var(--z-hairline)] max-md:h-[54px]">
-				{@render stepDot(true)}
-				<span class="shrink-0 text-sm text-[var(--z-soft)]">From</span>
-				<select
-					value={draft.from}
-					onchange={(event) => compose.setFrom(draft.id, event.currentTarget.value)}
-					class="h-7 min-w-0 flex-1 cursor-pointer appearance-none truncate border-0 bg-transparent text-sm text-[var(--z-ink)] focus:outline-none max-md:text-base"
+			<!-- The app's own menu, not a <select>: the browser draws an open select in its own face and colours. -->
+			<div class="flex h-[45px] shrink-0 items-center gap-2.5 border-b border-[var(--z-hairline)] max-md:h-[54px]">
+				<span class="w-[34px] shrink-0 text-sm text-[var(--z-soft)]" id="compose-from-{draft.id}">From</span>
+				<!-- The menu hangs from the row's value column, as an address row's suggestions do: same edge, same width. -->
+				<div bind:this={fromColumn} class="flex h-full min-w-0 flex-1 items-center">
+				<Menu.Root
+					positioning={{ placement: 'bottom-start', gutter: 4, overflowPadding: 12, getAnchorRect: () => fromColumn?.getBoundingClientRect() ?? null }}
+					lazyMount
+					unmountOnExit
 				>
-					{#each compose.identities as identity (identity.email)}
-						<option value={identity.email}>
-							{identity.name ? `${identity.name} <${identity.email}>` : identity.email}
-						</option>
-					{/each}
-				</select>
-				<!-- Our own arrow: the browser's is off, WebKit drew a grey native box round it. -->
-				<svg class="pointer-events-none size-4 shrink-0 text-[var(--z-strong)]" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-					<path d="M4 6l4 4 4-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
-				</svg>
-			</label>
+					<!-- The arrow stands beside the value it opens, not at the far end of the row. -->
+					<Menu.Trigger
+						class="flex h-full max-w-full min-w-0 cursor-pointer items-center gap-1.5 text-left text-sm text-[var(--z-ink)] max-md:text-base"
+						aria-labelledby="compose-from-{draft.id} compose-from-value-{draft.id}"
+						data-compose-from
+					>
+						<span class="min-w-0 truncate" id="compose-from-value-{draft.id}">{fromLabel}</span>
+						<svg class="pointer-events-none size-4 shrink-0 text-[var(--z-strong)]" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+							<path d="M4 6l4 4 4-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+						</svg>
+					</Menu.Trigger>
+					<Portal>
+						<Menu.Positioner style={`z-index: ${overlayZ}`}>
+							<!-- One width for the panel's lists: this one and the address rows' suggestions. -->
+							<Menu.Content class="z-menu w-[min(360px,var(--reference-width))]">
+								{#each compose.identities as identity (identity.email)}
+									{@const picked = identity.email === draft.from}
+									<Menu.Item
+										value={identity.email}
+										class="z-menu-item flex items-baseline gap-2 {viewport.phone ? 'min-h-11 !items-center' : ''} {picked ? '!bg-[var(--z-selected)] !font-semibold !text-[var(--z-ink)]' : ''}"
+										aria-current={picked ? 'true' : undefined}
+										onSelect={() => compose.setFrom(draft.id, identity.email)}
+									>
+										{#if identity.name}<span class="shrink-0">{identity.name}</span>{/if}
+										<span class="min-w-0 truncate {identity.name ? 'font-normal text-[var(--z-muted)]' : ''}">{identity.email}</span>
+									</Menu.Item>
+								{/each}
+							</Menu.Content>
+						</Menu.Positioner>
+					</Portal>
+				</Menu.Root>
+				</div>
+			</div>
 		{/if}
 		{#if !folded}
 			{@render addressRow('to', 'To')}
@@ -1138,14 +1281,16 @@
 			{#if draft.bccShown}{@render addressRow('bcc', 'Bcc')}{/if}
 		{/if}
 
+		<!-- A window writes its subject in its title bar; a sheet has no such bar and keeps the row. -->
+		{#if sheet}
 		<!-- Subject -->
-		<div class="{cramped ? 'hidden' : 'flex'} h-[45px] shrink-0 items-center gap-2.5 border-b border-[var(--z-hairline)] max-md:h-[54px] {subjectDim} transition-opacity duration-[160ms]">
-			{@render stepDot(step === 2)}
+		<div class="{cramped ? 'hidden' : 'flex'} h-[45px] shrink-0 items-center gap-2.5 border-b border-[var(--z-hairline)] has-[input:focus]:border-[var(--z-accent)] max-md:h-[54px]">
 			<input
 				id={subjectId}
 				type="text"
 				value={draft.subject}
 				placeholder="Subject"
+				aria-label="Subject"
 				autocomplete="off"
 				enterkeyhint="next"
 				oninput={(event) =>
@@ -1157,6 +1302,7 @@
 				class="h-7 min-w-0 flex-1 border-0 bg-transparent text-sm text-[var(--z-ink)] placeholder:text-[var(--z-soft)] focus:outline-none max-md:text-base"
 			/>
 		</div>
+		{/if}
 
 		<!-- Message -->
 		<!-- Maximized: the message box flexes to fill the pane instead of a fixed step. -->
@@ -1166,10 +1312,16 @@
 				value={draft.body}
 				oninput={(event) =>
 					compose.patch(draft.id, { body: event.currentTarget.value, bodyOpened: true, sendError: null })}
-				onfocus={() => compose.patch(draft.id, { bodyOpened: true })}
-				class="font-(family-name:--font-mail-mono) -mr-4 resize-none border-0 bg-transparent pt-[14px] pr-4 pb-4 text-[14px] leading-[1.7] text-[var(--z-body)] focus:outline-none max-md:text-base {filled ? `${bodyFloor} flex-1` : ''}"
-				style:height={filled ? undefined : `${BODY_H}px`}
-				style:transition="height 200ms ease"
+				onfocus={(event) => {
+					// The first time in, the caret stands at the top: above the signature and
+					// the quote, where the rich editor puts it. A click still lands where it is made.
+					if (!draft.bodyOpened) {
+						event.currentTarget.setSelectionRange(0, 0);
+						event.currentTarget.scrollTop = 0;
+					}
+					compose.patch(draft.id, { bodyOpened: true });
+				}}
+				class="font-(family-name:--font-mail-mono) -mr-4 resize-none border-0 bg-transparent pt-[14px] pr-4 pb-4 text-[14px] leading-[1.7] text-[var(--z-body)] focus:outline-none max-md:text-base {bodyFloor} flex-1"
 				style:scrollbar-width="thin"
 				aria-label="Message"
 				autocomplete="off"
@@ -1186,6 +1338,7 @@
 				text={draft.body}
 				onchange={(body, bodyHtml) => compose.patch(draft.id, { body, bodyHtml, bodyOpened: true, sendError: null })}
 				onfocus={() => compose.patch(draft.id, { bodyOpened: true })}
+				ondialog={showLinkBox}
 				onfiles={(files) => compose.attachFiles(draft.id, files)}
 				onimage={(file) => compose.uploadInlineImage(draft.id, file)}
 				onfail={() => {
@@ -1194,8 +1347,7 @@
 					if (!editorFailTold) compose.pushToast({ text: "Couldn't load the editor — writing in plain text", tone: 'warning' });
 					editorFailTold = true;
 				}}
-				class="-mr-4 pt-[14px] pr-4 pb-4 text-[15px] leading-[1.7] text-[var(--z-body)] max-md:text-base {filled ? `${bodyFloor} flex-1 [&>*]:max-w-[46em]` : '[&>*]:max-w-[33em]'}"
-				height={filled ? undefined : `${BODY_H}px`}
+				class="-mr-4 pt-[14px] pr-4 pb-4 text-[17px] leading-[25px] text-[var(--z-body)] {bodyFloor} flex-1 [&>*]:max-w-[var(--z-measure)]"
 			/>
 			{/key}
 		{/if}
@@ -1208,11 +1360,26 @@
 
 	{#if !sheet}{@render attachmentStrip()}{/if}
 
+	<!-- Formatting has a row of its own, between the message and its actions, open while Aa is on.
+	     It wraps when the window is narrow and stands six to a row on a phone: it never scrolls.
+	     The toolbar is always in the document, shown or not: the editor looks it up as it connects. -->
+	<div
+		class="relative shrink-0 border-t border-[var(--z-hairline)] {!formatting || noBar ? 'hidden' : ''} {viewport.phone
+			? 'px-2 py-1'
+			: focus
+				? 'px-[max(8px,calc((100%_-_var(--z-letter-width))/2_-_8px))] py-[5px]'
+				: 'py-[5px] pr-3 pl-2'}"
+	>
+		<RichToolbar id={toolsId} off={!formatting} large={viewport.phone} />
+	</div>
+
 	<!-- Action bar. On a phone every control is a 44px target and the bar grows to hold them. -->
 	<div
 		class="relative {noBar ? 'hidden' : 'flex'} shrink-0 items-center border-t border-[var(--z-hairline)] {viewport.phone
 			? 'h-16 gap-1 px-2'
-			: 'h-[53px] gap-2 pr-3 pl-4'}"
+			: focus
+				? 'h-[53px] gap-2 px-[max(16px,calc((100%_-_var(--z-letter-width))/2))]'
+				: 'h-[53px] gap-2 pr-3 pl-4'}"
 	>
 		<!-- Destructive first, alone at the start: as far from Send as the bar goes. Discard has an Undo. -->
 		<button
@@ -1220,19 +1387,24 @@
 			class="btn-tactile btn-danger shrink-0 !p-0 {viewport.phone ? '!size-11' : '!size-[30px]'}"
 			aria-label="Discard draft"
 			title="Discard draft"
-			onclick={() => compose.discard(draft.id)}
+			onclick={discard}
 		>
 			<ActionIcon name="trash" class="size-[18px]" />
 		</button>
 		<span class="{viewport.phone ? 'h-6' : 'h-5'} w-px shrink-0 bg-[var(--z-hairline)]" aria-hidden="true"></span>
 		<button
+			bind:this={attachButton}
 			type="button"
-			class="btn-tactile shrink-0 !p-0 {viewport.phone ? '!size-11' : '!size-[30px]'}"
-			aria-label="Attach a file"
-			title="Attach a file"
+			class="btn-tactile relative shrink-0 !p-0 {viewport.phone ? '!size-11' : '!size-[30px]'}"
+			aria-label={owes ? 'Attach a file: the message mentions an attachment and has none' : 'Attach a file'}
+			title={owes ? 'The message mentions an attachment and has none' : 'Attach a file'}
 			onclick={() => fileInputEl?.click()}
 		>
 			<ActionIcon name="clip" class="size-[18px] text-[var(--z-strong)]" />
+			<!-- The waiting-on-you mark: you wrote of an attachment and there is none yet. -->
+			{#if owes}
+				<span class="absolute -top-[3px] -right-[3px] size-[7px] rounded-full bg-[var(--z-ch-needs-solid)] ring-2 ring-[var(--z-surface)]" aria-hidden="true"></span>
+			{/if}
 		</button>
 		<input
 			bind:this={fileInputEl}
@@ -1255,18 +1427,22 @@
 					unmountOnExit
 				>
 					<Popover.Trigger
-						class="btn-tactile shrink-0 {viewport.phone ? '!h-11 !min-w-11 !px-2.5 !text-[14px]' : '!h-[30px] !px-2.5 !text-[12px]'} {draft.sendAt
-							? '!border-[var(--z-ch-needs-solid)] !bg-[var(--z-ch-needs-fill)] !text-[var(--z-ch-needs-ink)] !font-semibold'
-							: ''}"
+						class="btn-tactile shrink-0 {viewport.phone ? '!h-11 !min-w-11 !px-2.5 !text-[14px]' : '!h-[30px] !px-2.5 !text-[12px]'}"
 						aria-label="Schedule send"
 						title="Schedule send"
 					>
-						<svg class="size-[18px]" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-							<rect x="2" y="3" width="12" height="11" rx="2" stroke="currentColor" stroke-width="1.4" />
-							<path d="M2 6.5h12M5.5 1.5v3M10.5 1.5v3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
-						</svg>
+						<!-- A time is set: the mark is the amber dot, as on the paperclip. A hue is a mark, never a fill. -->
+						<span class="relative flex">
+							<svg class="size-[18px]" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+								<rect x="2" y="3" width="12" height="11" rx="2" stroke="currentColor" stroke-width="1.4" />
+								<path d="M2 6.5h12M5.5 1.5v3M10.5 1.5v3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
+							</svg>
+							{#if draft.sendAt}
+								<span class="absolute -top-[3px] -right-[3px] size-[7px] rounded-full bg-[var(--z-ch-needs-solid)] ring-2 ring-[var(--z-surface)]" aria-hidden="true"></span>
+							{/if}
+						</span>
 						<!-- The word eats the formatting row on a phone; the time stays once one is set. -->
-						<span class={viewport.phone && !draft.sendAt ? 'sr-only' : ''}>{scheduleLabel}</span>
+						<span class="{viewport.phone && !draft.sendAt ? 'sr-only' : ''} {draft.sendAt ? 'z-mono !text-[12px]' : ''}">{scheduleLabel}</span>
 					</Popover.Trigger>
 					<Portal>
 						<Popover.Positioner style={`z-index: ${overlayZ}`}>
@@ -1284,7 +1460,7 @@
 										}}
 									>
 										<span>Send immediately</span>
-										<span class="text-xs text-[var(--z-faint)]">clear</span>
+										<span class="text-xs text-[var(--z-soft)]">clear</span>
 									</button>
 									<div class="my-1.5 border-t border-[var(--z-hairline)]"></div>
 								{/if}
@@ -1295,7 +1471,7 @@
 										onclick={() => pickSendAt(preset.date)}
 									>
 										<span>{preset.label}</span>
-										<span class="text-xs tabular-nums text-[var(--z-soft)]">
+										<span class="z-mono text-xs text-[var(--z-soft)]">
 											{formatScheduleTime(preset.date)}
 										</span>
 									</button>
@@ -1316,7 +1492,7 @@
 									/>
 									<button
 										type="button"
-										class="btn-tactile {viewport.phone ? '!h-11 !text-[14px]' : '!h-8 !text-[12.5px]'} !border-[var(--z-ch-needs-solid)] !bg-[var(--z-ch-needs-fill)] !font-semibold !text-[var(--z-ch-needs-ink)]"
+										class="btn-tactile {viewport.phone ? '!h-11 !text-[14px]' : '!h-8 !text-[12.5px]'}"
 										disabled={!customSendTime}
 										onclick={pickCustomSendAt}
 									>
@@ -1330,38 +1506,15 @@
 		<span class="{viewport.phone ? 'h-6' : 'h-5'} w-px shrink-0 bg-[var(--z-hairline)]" aria-hidden="true"></span>
 		<button
 			type="button"
-			class="z-icon-btn shrink-0 text-[13px] font-semibold {viewport.phone ? '!size-11 text-[15px]' : ''} {formatOpen ? '!bg-[var(--z-sunken)] !text-[var(--z-ink)]' : ''}"
-			aria-expanded={formatOpen}
+			class="z-icon-btn shrink-0 text-[13px] font-semibold {viewport.phone ? '!size-11 text-[15px]' : ''} {formatting ? '!bg-[var(--z-sunken)] !text-[var(--z-ink)]' : ''}"
+			aria-expanded={formatting}
 			aria-controls={toolsId}
 			aria-label="Formatting"
-			title={formatOpen ? 'Hide formatting' : 'Formatting'}
+			title={formatting ? (prefs.composePlain ? 'Back to plain text' : 'Hide formatting') : draft.plain ? 'Use formatting: this message is plain text' : 'Formatting'}
 			onclick={toggleFormat}
 		>
-			<span aria-hidden="true"><span class="font-serif">A</span>a</span>
+			<span aria-hidden="true">Aa</span>
 		</button>
-		<RichToolbar id={toolsId} off={draft.plain || !formatOpen} large={viewport.phone} class="overflow-x-auto {viewport.phone ? 'pr-4' : ''}" />
-		{#if viewport.phone && formatOpen && !draft.plain}
-			<!-- A phone shows three of the eleven: the fade says the row goes on. -->
-			<span class="relative -ml-1 w-0 shrink-0 self-stretch" aria-hidden="true">
-				<span
-					class="pointer-events-none absolute inset-y-0 right-0 w-6"
-					style="background: linear-gradient(to left, var(--z-surface), transparent)"
-				></span>
-			</span>
-		{/if}
-		{#if formatOpen}
-			<button
-				type="button"
-				class="z-icon-btn !w-auto shrink-0 font-semibold {viewport.phone ? 'h-11 px-3 text-[14px]' : 'px-1.5 text-[11.5px]'} {draft.plain
-					? '!bg-[var(--z-accent-soft)] !text-[var(--z-accent-edge)]'
-					: ''}"
-				aria-pressed={draft.plain}
-				title={draft.plain ? 'Switch to rich text' : 'Switch to plain text — formatting is dropped'}
-				onclick={togglePlain}
-			>
-				Plain
-			</button>
-		{/if}
 		<!-- Primary last, at the far edge from Discard: a slip between the two used to throw a message away. -->
 		<span class="min-w-0 flex-1" aria-hidden="true"></span>
 		{@render sendButton(viewport.phone)}
@@ -1387,14 +1540,14 @@
 		></div>
 		<!-- svelte-ignore a11y_no_static_element_interactions -->
 		<div
-			class="absolute right-0 bottom-0 size-[18px] cursor-nwse-resize"
+			class="absolute right-0 bottom-0 size-3 cursor-nwse-resize"
 			role="presentation"
 			onpointerdown={(event) => startResize(event, 'se')}
 			onpointermove={moveResize}
 			onpointerup={endResize}
 			onpointercancel={endResize}
 		>
-			<svg class="absolute right-1 bottom-1" width="7" height="7" viewBox="0 0 7 7" fill="none" aria-hidden="true">
+			<svg class="absolute right-[3px] bottom-[3px]" width="7" height="7" viewBox="0 0 7 7" fill="none" aria-hidden="true">
 				<path d="M6.5 0.5L0.5 6.5M6.5 4L4 6.5" stroke="var(--z-faint)" stroke-width="1.5" stroke-linecap="round" />
 			</svg>
 		</div>

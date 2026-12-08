@@ -1,25 +1,64 @@
 /*
- * Mail 2.0 design tokens — design system v2, "Pastel channels, tactile
- * controls" (claude.ai/design project "Mail2 design system update").
+ * Zaur design tokens: "Graphite Seam".
  *
- * Two ideas carry the whole system:
+ * A seamed working surface. Three ideas carry the system:
  *
- * - **Colour means channel, not identity.** Six fixed hues, each a pastel
- *   fill, a saturated stroke that matches it, a dark ink for text on the fill
- *   and a solid for filled controls. A hue says what kind of thing this is —
- *   correspondence, confirmed, needs you, flagged, digest, discard — never who
- *   sent it. Rails, chips, unread washes and folder rows wear channels.
- * - **Identity lives on the avatar tile**, from a quieter ramp of eight tones
- *   picked deterministically per person. Teal is reserved for the brand.
+ * - **One step of elevation.** The working ground (`--z-canvas`: the sidebar,
+ *   a list) and one step lighter (`--z-surface`: the reading panel, the open
+ *   row, a menu). One step darker (`--z-selected`) says where you are. Panels
+ *   are divided by a one-pixel seam (`--z-hairline`), never by a shadow.
+ * - **Colour is state.** Ink and graphite do the work; a hue appears only as a
+ *   small mark that says what something is: written, waiting on you, flagged,
+ *   automated, gone. Six channels, each a stroke for the mark, an ink for text
+ *   and a quiet fill for the rare notice that needs one.
+ * - **Words in the sans, figures in the mono.** Source Sans 3 for everything
+ *   read; Ioskeley Mono for times, counts, sizes and addresses in a table.
  *
- * Every component reads these through `var(--z-*)` (or the Tailwind utilities
- * the @theme block maps them to), so the dark ramp below is the whole of dark
- * mode: in dark a stroke holds its saturation, a fill becomes a 22% wash of
- * that stroke over the surface, and the ink flips to the light tint.
+ * Light is the first theme; dark is the graphite original. Every component
+ * reads these through `var(--z-*)` (or the Tailwind utilities the @theme block
+ * maps them to), so the dark ramp below is the whole of dark mode.
  */
 
 /*
- * Ioskeley Mono (OFL, ./fonts/OFL.txt) — the interface mono. Subset to Latin,
+ * Source Sans 3 (OFL, ./fonts/SourceSans3-OFL.txt): the interface and reading
+ * face, one variable file per script range and slope. Polish and the rest of
+ * Latin Extended load only when a page uses them.
+ */
+@font-face {
+	font-family: 'Source Sans 3';
+	src: url('./fonts/SourceSans3-latin-normal.woff2') format('woff2-variations');
+	font-weight: 200 900;
+	font-style: normal;
+	font-display: swap;
+	unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+	font-family: 'Source Sans 3';
+	src: url('./fonts/SourceSans3-latin-ext-normal.woff2') format('woff2-variations');
+	font-weight: 200 900;
+	font-style: normal;
+	font-display: swap;
+	unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+	font-family: 'Source Sans 3';
+	src: url('./fonts/SourceSans3-latin-italic.woff2') format('woff2-variations');
+	font-weight: 200 900;
+	font-style: italic;
+	font-display: swap;
+	unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+	font-family: 'Source Sans 3';
+	src: url('./fonts/SourceSans3-latin-ext-italic.woff2') format('woff2-variations');
+	font-weight: 200 900;
+	font-style: italic;
+	font-display: swap;
+	unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+/*
+ * Ioskeley Mono (OFL, ./fonts/OFL.txt): the figures. Subset to Latin,
  * punctuation, arrows and key symbols with code ligatures dropped (~18 KB a
  * weight); anything outside that range falls through to the system mono.
  */
@@ -46,20 +85,23 @@
 	color-scheme: light;
 
 	/* Surfaces & ink */
-	--z-ground: #eef1f5; /* behind the app column */
-	--z-canvas: #f6f7f9; /* pane ground, settings body */
-	--z-surface: #ffffff; /* cards, panels, menus */
-	--z-sunken: #f1f5f9; /* inset wells, sunken rows, segmented frames */
-	--z-hover: #f8fafc; /* a tactile control under the pointer */
-	--z-ink: #0b1220; /* headings, unread */
-	--z-body: #1e293b; /* reader copy */
-	--z-strong: #334155; /* labels that carry weight */
-	--z-muted: #475569; /* labels, meta on tinted fills */
-	--z-soft: #64748b; /* captions and meta — the smallest text may use this, nothing lighter */
-	--z-faint: #94a3b8; /* rules and glyphs — never text */
-	--z-hairline: #e2e8f0; /* row separators */
-	--z-line: #cbd5e1; /* controls, panels */
-	--z-scrim: rgba(15, 23, 42, 0.25);
+	--z-ground: #dfe3ea; /* behind the app column, past its ceiling */
+	--z-canvas: #e8ebf1; /* the working ground: the sidebar, a list, a settings body */
+	--z-surface: #f4f6fa; /* one step lighter: the reading panel, the open row, menus, cards */
+	--z-sunken: #dadee6; /* inset wells, skeleton bars, a menu's highlighted row */
+	--z-selected: #cdd2da; /* one step darker: where you are (the open folder, a pressed segment) */
+	--z-hover: #eef0f5; /* a control under the pointer */
+	--z-ink: #0e0f11; /* headings, names, unread */
+	--z-body: #1b1c20; /* reader copy */
+	--z-strong: #2c2e34; /* labels that carry weight */
+	--z-muted: #474a52; /* labels, meta */
+	--z-soft: #5a5d66; /* captions and meta: the smallest text may use this, nothing lighter */
+	--z-faint: #9a9fa9; /* rules and glyphs, never text */
+	--z-hairline: #c3c7d0; /* the seam: between panels, between rows */
+	--z-line: #adb2bb; /* a control's outline */
+	--z-float-edge: #5a5d66; /* the edge of what floats over the panels (a menu, the compose window): no shadow, a darker line */
+	--z-scrim: rgba(14, 15, 17, 0.32);
+	--z-veil: color-mix(in srgb, var(--z-ground) 84%, transparent); /* over the app while a message is written in Focus: the page is still there and cannot be read. One value for both themes: it is the ground's own colour. */
 
 	/* Legacy aliases still read by a few call sites (@theme mapping below). */
 	--z-container: var(--z-surface);
@@ -77,55 +119,55 @@
 	--z-grip: var(--z-faint);
 	--z-hairline-cool: var(--z-sunken);
 
-	/* Accent — selection is the correspondence channel, everywhere. */
-	--z-accent: #2563eb; /* filled controls, checkboxes, the cursor's ring */
+	/* Accent: graphite. The one filled control on a surface, the focus ring, a ticked box. */
+	--z-accent: #313235;
 	--z-accent-fg: #ffffff;
-	--z-accent-edge: #1d4ed8; /* border of a filled blue control */
-	--z-accent-stroke: #3b82f6; /* border of a selection surface */
-	--z-accent-line: #93c5fd; /* a control's border on a selection surface */
-	--z-accent-ink: #1e40af; /* text on a selection surface */
-	--z-accent-soft: #dbeafe; /* active pills, selection header */
-	--z-accent-tint: #eff6ff; /* selected / open row */
-	--z-accent-faint: #f5f9ff; /* the keyboard cursor */
-	--z-link: #2563eb; /* a link in running text */
-	--z-link-hover: #1d4ed8;
-	--z-danger: #b91c1c; /* red ink on a plain surface: a destructive button, a menu's Sign out */
+	--z-accent-edge: #17181b; /* the filled control pressed or under the pointer */
+	--z-accent-stroke: #2e3035; /* border of a selection surface */
+	--z-accent-line: #adb2bb; /* a control's border on a selection surface */
+	--z-accent-ink: #0e0f11; /* text on a selection surface */
+	--z-accent-soft: var(--z-selected); /* active pills, the selection bar */
+	--z-accent-tint: #dfe3ea; /* a ticked row */
+	--z-accent-faint: var(--z-hover);
+	--z-link: #0e0f11; /* a link in running text: ink, underlined */
+	--z-link-hover: #474a52;
+	--z-danger: #b3261e; /* red ink on a plain surface: a destructive button, a menu's Sign out */
 
 	/* The unread count, wherever a count sits on a control. */
-	--z-count-fill: #e0f2fe;
-	--z-count-stroke: #38bdf8;
-	--z-count-ink: #0369a1;
+	--z-count-fill: transparent;
+	--z-count-stroke: var(--z-line);
+	--z-count-ink: var(--z-ink);
 
-	/* Channels: fill / stroke / solid / ink, plus a hover wash and a light line */
-	--z-ch-correspondence-fill: #dbeafe;
-	--z-ch-correspondence-stroke: #3b82f6;
-	--z-ch-correspondence-solid: #2563eb;
-	--z-ch-correspondence-ink: #1e40af;
-	--z-ch-confirmed-fill: #dcfce7;
-	--z-ch-confirmed-stroke: #16a34a;
-	--z-ch-confirmed-solid: #16a34a;
+	/* Channels: stroke (the mark) / solid / ink (text on the fill) / fill (a notice's ground) */
+	--z-ch-correspondence-stroke: #313235;
+	--z-ch-correspondence-solid: #313235;
+	--z-ch-correspondence-ink: #0e0f11;
+	--z-ch-correspondence-fill: var(--z-accent-tint);
+	--z-ch-confirmed-stroke: #1f9d55;
+	--z-ch-confirmed-solid: #1f9d55;
 	--z-ch-confirmed-ink: #14532d;
-	--z-ch-needs-fill: #fde68a;
-	--z-ch-needs-stroke: #d97706;
-	--z-ch-needs-solid: #d97706;
-	--z-ch-needs-ink: #78350f;
-	--z-ch-flagged-fill: #fbcfe8;
+	--z-ch-confirmed-fill: color-mix(in oklab, #1f9d55 14%, var(--z-surface));
+	--z-ch-needs-stroke: #c96a00;
+	--z-ch-needs-solid: #c96a00;
+	--z-ch-needs-ink: #7a3f00;
+	--z-ch-needs-fill: color-mix(in oklab, #c96a00 16%, var(--z-surface));
 	--z-ch-flagged-stroke: #db2777;
 	--z-ch-flagged-solid: #db2777;
-	--z-ch-flagged-ink: #831843;
-	--z-ch-flagged-hover: #fdf2f8;
-	--z-ch-digest-fill: #ddd6fe;
+	--z-ch-flagged-ink: #8f1650;
+	--z-ch-flagged-fill: color-mix(in oklab, #db2777 14%, var(--z-surface));
+	--z-ch-flagged-hover: color-mix(in oklab, #db2777 8%, var(--z-surface));
 	--z-ch-digest-stroke: #7c3aed;
 	--z-ch-digest-solid: #7c3aed;
-	--z-ch-digest-ink: #4c1d95;
-	--z-ch-discard-fill: #fee2e2;
-	--z-ch-discard-stroke: #ef4444;
-	--z-ch-discard-solid: #dc2626;
-	--z-ch-discard-ink: #b91c1c;
-	--z-ch-discard-hover: #fef2f2;
-	--z-ch-discard-line: #fca5a5;
+	--z-ch-digest-ink: #4a1f9e;
+	--z-ch-digest-fill: color-mix(in oklab, #7c3aed 14%, var(--z-surface));
+	--z-ch-discard-stroke: #d6392f;
+	--z-ch-discard-solid: #d6392f;
+	--z-ch-discard-ink: #a3241c;
+	--z-ch-discard-fill: color-mix(in oklab, #d6392f 12%, var(--z-surface));
+	--z-ch-discard-hover: color-mix(in oklab, #d6392f 7%, var(--z-surface));
+	--z-ch-discard-line: color-mix(in oklab, #d6392f 55%, var(--z-surface));
 
-	/* Identity tones — the avatar ramp. Teal is reserved for the brand. */
+	/* Identity tones: the avatar ramp, for those who turn avatars on. */
 	--z-id-steel-fill: #dbe3ec;
 	--z-id-steel-stroke: #64748b;
 	--z-id-steel-ink: #1e293b;
@@ -152,21 +194,26 @@
 	--z-id-stone-ink: #292524;
 
 	/* Type */
-	/* System sans; the interface mono is Ioskeley, but mail itself — a
-	   plain-text body, code in a message — keeps the system mono. */
-	--font-sans: Seravek, 'Gill Sans Nova', Ubuntu, Calibri, 'DejaVu Sans', source-sans-pro, sans-serif;
+	/* Source Sans 3 for words. Mail itself (a plain-text body, code in a
+	   message) keeps the system mono; the interface's figures are Ioskeley. */
+	--font-sans: 'Source Sans 3', 'Source Sans Pro', Seravek, 'Gill Sans Nova', Ubuntu, Calibri, 'DejaVu Sans', sans-serif;
 	--font-mail-mono: ui-monospace, 'Cascadia Code', 'Source Code Pro', Menlo, Consolas, 'DejaVu Sans Mono', monospace;
 	--font-mono: 'Ioskeley Mono', var(--font-mail-mono);
-	--z-measure: 33em; /* ~70 characters — reading AND writing measure */
+	--z-measure: 30em; /* about 60 characters of the reading size: the letter's measure, reading AND writing */
+	--z-letter-width: 640px; /* the open letter's column: the measure plus room for the date above it and for Delete to stand apart. It stands in the middle of its panel. */
+	--z-mail-width: 640px; /* a mail with a layout of its own (a newsletter, a receipt, a wide table): most are drawn 600 to 640 wide */
+	--z-measure-wide: 33em; /* the measure once the reading panel is 800px or wider: about 66 characters */
+	--z-letter-width-wide: 700px; /* and the column that goes with it */
 
 	/* Fixed columns */
-	--z-list-width: 480px; /* mail list, user-resizable 380–760 */
+	--z-list-width: 397px; /* mail list, user-resizable */
 	--z-label-column: 62px; /* compose labels */
-	--z-sidebar-width: 240px;
+	--z-sidebar-width: 203px;
 	--z-drawer-width: 280px; /* the sidebar as a phone drawer */
 
-	/* Motion — all geometry transitions are suppressed during pointer gestures */
+	/* Motion: all geometry transitions are suppressed during pointer gestures */
 	--z-ease-nav: cubic-bezier(0.4, 0, 0.2, 1);
+	--z-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 	--z-motion-lift: 150ms ease;
 	--z-motion-color: 160ms ease;
 	--z-motion-geometry: 180ms ease;
@@ -185,73 +232,86 @@
 	--z-panel: 70;
 	--z-scrim-z: 70;
 
-	/* Elevation — four levels, no more */
-	--z-shadow-tactile: 0 1px 2px rgba(15, 23, 42, 0.06); /* buttons, chips, fields */
-	--z-shadow-raised: 0 1px 2px rgba(15, 23, 42, 0.05), 0 0 0 1px rgba(15, 23, 42, 0.02); /* unread rows, cards */
-	--z-shadow-menu: 0 12px 32px rgba(11, 18, 32, 0.14); /* menus, popovers, dock chips, toasts */
-	--z-shadow-panel: 0 24px 56px rgba(11, 18, 32, 0.22); /* compose, dialogs */
-	--z-shadow-window: 0 24px 56px rgba(11, 18, 32, 0.14); /* the sign-in card */
-	--z-shadow-primary: 0 1px 2px rgba(15, 23, 42, 0.18); /* filled blue buttons */
+	/* Elevation. Nothing casts a shadow. What floats over the panels (a menu,
+	   the compose window) is one step lighter with a darker edge
+	   (`--z-float-edge`). The names stay for what still asks for them. */
+	--z-shadow-tactile: none;
+	--z-shadow-raised: none;
+	--z-shadow-menu: none; /* menus, popovers, dock chips, toasts */
+	--z-shadow-panel: none; /* compose, dialogs */
+	--z-shadow-window: none; /* the sign-in card */
+	--z-shadow-primary: none;
 
-	/* Tactile control surfaces */
+	/* Control surfaces: an outline on whatever ground the control stands on */
 	--z-tactile-border: var(--z-line);
-	--z-tactile-border-hover: var(--z-faint);
-	--z-tactile-bg: var(--z-surface);
-	--z-tactile-bg-hover: var(--z-hover);
-	--z-tactile-bg-active: var(--z-sunken);
+	--z-tactile-border-hover: var(--z-soft);
+	--z-tactile-bg: transparent;
+	--z-tactile-bg-hover: color-mix(in oklab, var(--z-ink) 5%, transparent);
+	--z-tactile-bg-active: color-mix(in oklab, var(--z-ink) 9%, transparent);
 }
 
 /*
- * Dark. Applied by the explicit preference (`data-theme` on <html>, written
- * before first paint from the stored prefs) or by the OS when the preference
- * is "system". Surfaces and ink flip; a channel keeps its stroke and solid,
- * takes a 22% wash of the stroke as its fill, and its light fill as its ink.
+ * Dark: the graphite original. Applied by the explicit preference
+ * (`data-theme` on <html>, written before first paint from the stored prefs)
+ * or by the OS when the preference is "system". The ground goes to graphite,
+ * the lighter step stays the lighter step, the filled control turns to
+ * porcelain, and each channel's mark takes its soft dark-ground hue.
  */
 @media (prefers-color-scheme: dark) {
 	:root:not([data-theme='light']) {
 		color-scheme: dark;
-		--z-ground: #070b10;
-		--z-canvas: #0f141a;
-		--z-surface: #161d26;
-		--z-sunken: #11171f;
-		--z-hover: #1b2430;
-		--z-ink: #e8eef6;
-		--z-body: #c3cedb;
-		--z-strong: #b3bfcd;
-		--z-muted: #a3b1c2;
-		--z-soft: #8fa0b3;
-		--z-faint: #55637a;
-		--z-hairline: #1e2836;
-		--z-line: #2c3949;
-		--z-scrim: rgba(0, 0, 0, 0.5);
-		--z-accent: #2563eb; /* white on #3b82f6 is 3.7:1; this is 5.2:1 */
-		--z-accent-edge: #1d4ed8;
-		--z-accent-stroke: #3b82f6;
-		--z-accent-line: color-mix(in oklab, #3b82f6 55%, var(--z-surface));
-		--z-accent-ink: #dbeafe;
-		--z-accent-soft: color-mix(in oklab, #3b82f6 22%, var(--z-surface));
-		--z-accent-tint: color-mix(in oklab, #3b82f6 14%, var(--z-surface));
-		--z-accent-faint: color-mix(in oklab, #3b82f6 8%, var(--z-surface));
-		--z-link: #60a5fa; /* the accent is 3.4:1 on the dark canvas */
-		--z-link-hover: #93c5fd;
-		--z-danger: #f87171;
-		--z-count-fill: color-mix(in oklab, #38bdf8 22%, var(--z-surface));
-		--z-count-ink: #e0f2fe;
-		--z-ch-correspondence-fill: color-mix(in oklab, #3b82f6 22%, var(--z-surface));
-		--z-ch-correspondence-ink: #dbeafe;
-		--z-ch-confirmed-fill: color-mix(in oklab, #16a34a 22%, var(--z-surface));
-		--z-ch-confirmed-ink: #dcfce7;
-		--z-ch-needs-fill: color-mix(in oklab, #d97706 22%, var(--z-surface));
-		--z-ch-needs-ink: #fde68a;
-		--z-ch-flagged-fill: color-mix(in oklab, #db2777 22%, var(--z-surface));
-		--z-ch-flagged-ink: #fbcfe8;
-		--z-ch-flagged-hover: color-mix(in oklab, #db2777 12%, var(--z-surface));
-		--z-ch-digest-fill: color-mix(in oklab, #7c3aed 22%, var(--z-surface));
-		--z-ch-digest-ink: #ddd6fe;
-		--z-ch-discard-fill: color-mix(in oklab, #ef4444 22%, var(--z-surface));
-		--z-ch-discard-ink: #fecaca;
-		--z-ch-discard-hover: color-mix(in oklab, #ef4444 12%, var(--z-surface));
-		--z-ch-discard-line: color-mix(in oklab, #ef4444 55%, var(--z-surface));
+		--z-ground: #121316;
+		--z-canvas: #1b1d21;
+		--z-surface: #25282d;
+		--z-sunken: #17191c;
+		--z-selected: #31353b;
+		--z-hover: #2b2e34;
+		--z-ink: #e8eaed;
+		--z-body: #d3d6db;
+		--z-strong: #bfc3ca;
+		--z-muted: #a6abb3;
+		--z-soft: #9197a0;
+		--z-faint: #5d626c;
+		--z-hairline: #32363c;
+		--z-line: #4a4f58;
+		--z-float-edge: #7b818b;
+		--z-scrim: rgba(0, 0, 0, 0.55);
+		--z-accent: #e8eaed; /* the filled control turns to porcelain on graphite */
+		--z-accent-fg: #1b1d21;
+		--z-accent-edge: #ffffff;
+		--z-accent-stroke: #e8eaed;
+		--z-accent-line: #5d626c;
+		--z-accent-ink: #e8eaed;
+		--z-accent-tint: #2b2e34;
+		--z-link: #e8eaed;
+		--z-link-hover: #a6abb3;
+		--z-danger: #ee8088;
+		--z-ch-correspondence-stroke: #e8eaed;
+		--z-ch-correspondence-solid: #e8eaed;
+		--z-ch-correspondence-ink: #e8eaed;
+		--z-ch-confirmed-stroke: #7fd4a0;
+		--z-ch-confirmed-solid: #7fd4a0;
+		--z-ch-confirmed-ink: #c9f0d8;
+		--z-ch-confirmed-fill: color-mix(in oklab, #7fd4a0 16%, var(--z-surface));
+		--z-ch-needs-stroke: #f0a53a;
+		--z-ch-needs-solid: #f0a53a;
+		--z-ch-needs-ink: #f8ddb0;
+		--z-ch-needs-fill: color-mix(in oklab, #f0a53a 16%, var(--z-surface));
+		--z-ch-flagged-stroke: #f472b6;
+		--z-ch-flagged-solid: #f472b6;
+		--z-ch-flagged-ink: #fbd0e6;
+		--z-ch-flagged-fill: color-mix(in oklab, #f472b6 16%, var(--z-surface));
+		--z-ch-flagged-hover: color-mix(in oklab, #f472b6 9%, var(--z-surface));
+		--z-ch-digest-stroke: #a78bfa;
+		--z-ch-digest-solid: #a78bfa;
+		--z-ch-digest-ink: #ded3fd;
+		--z-ch-digest-fill: color-mix(in oklab, #a78bfa 16%, var(--z-surface));
+		--z-ch-discard-stroke: #e06c75;
+		--z-ch-discard-solid: #e06c75;
+		--z-ch-discard-ink: #f6c9cd;
+		--z-ch-discard-fill: color-mix(in oklab, #e06c75 16%, var(--z-surface));
+		--z-ch-discard-hover: color-mix(in oklab, #e06c75 9%, var(--z-surface));
+		--z-ch-discard-line: color-mix(in oklab, #e06c75 55%, var(--z-surface));
 		--z-id-steel-fill: color-mix(in oklab, #64748b 22%, var(--z-surface));
 		--z-id-steel-ink: #dbe3ec;
 		--z-id-sky-fill: color-mix(in oklab, #0284c7 22%, var(--z-surface));
@@ -268,58 +328,66 @@
 		--z-id-plum-ink: #e9d5ff;
 		--z-id-stone-fill: color-mix(in oklab, #78716c 22%, var(--z-surface));
 		--z-id-stone-ink: #e7e5e4;
-		--z-shadow-tactile: 0 1px 2px rgba(0, 0, 0, 0.3);
-		--z-shadow-raised: 0 1px 2px rgba(0, 0, 0, 0.3), 0 0 0 1px rgba(255, 255, 255, 0.03);
-		--z-shadow-menu: 0 12px 32px rgba(0, 0, 0, 0.45);
-		--z-shadow-panel: 0 24px 56px rgba(0, 0, 0, 0.6);
-		--z-shadow-window: 0 24px 56px rgba(0, 0, 0, 0.5);
+		--z-shadow-menu: none;
+		--z-shadow-panel: none;
+		--z-shadow-window: none;
 	}
 }
 
 :root[data-theme='dark'] {
 	color-scheme: dark;
-	--z-ground: #070b10;
-	--z-canvas: #0f141a;
-	--z-surface: #161d26;
-	--z-sunken: #11171f;
-	--z-hover: #1b2430;
-	--z-ink: #e8eef6;
-	--z-body: #c3cedb;
-	--z-strong: #b3bfcd;
-	--z-muted: #a3b1c2;
-	--z-soft: #8fa0b3;
-	--z-faint: #55637a;
-	--z-hairline: #1e2836;
-	--z-line: #2c3949;
-	--z-scrim: rgba(0, 0, 0, 0.5);
-	--z-accent: #2563eb;
-	--z-accent-edge: #1d4ed8;
-	--z-accent-stroke: #3b82f6;
-	--z-accent-line: color-mix(in oklab, #3b82f6 55%, var(--z-surface));
-	--z-accent-ink: #dbeafe;
-	--z-accent-soft: color-mix(in oklab, #3b82f6 22%, var(--z-surface));
-	--z-accent-tint: color-mix(in oklab, #3b82f6 14%, var(--z-surface));
-	--z-accent-faint: color-mix(in oklab, #3b82f6 8%, var(--z-surface));
-	--z-link: #60a5fa; /* the accent is 3.4:1 on the dark canvas */
-	--z-link-hover: #93c5fd;
-	--z-danger: #f87171;
-	--z-count-fill: color-mix(in oklab, #38bdf8 22%, var(--z-surface));
-	--z-count-ink: #e0f2fe;
-	--z-ch-correspondence-fill: color-mix(in oklab, #3b82f6 22%, var(--z-surface));
-	--z-ch-correspondence-ink: #dbeafe;
-	--z-ch-confirmed-fill: color-mix(in oklab, #16a34a 22%, var(--z-surface));
-	--z-ch-confirmed-ink: #dcfce7;
-	--z-ch-needs-fill: color-mix(in oklab, #d97706 22%, var(--z-surface));
-	--z-ch-needs-ink: #fde68a;
-	--z-ch-flagged-fill: color-mix(in oklab, #db2777 22%, var(--z-surface));
-	--z-ch-flagged-ink: #fbcfe8;
-	--z-ch-flagged-hover: color-mix(in oklab, #db2777 12%, var(--z-surface));
-	--z-ch-digest-fill: color-mix(in oklab, #7c3aed 22%, var(--z-surface));
-	--z-ch-digest-ink: #ddd6fe;
-	--z-ch-discard-fill: color-mix(in oklab, #ef4444 22%, var(--z-surface));
-	--z-ch-discard-ink: #fecaca;
-	--z-ch-discard-hover: color-mix(in oklab, #ef4444 12%, var(--z-surface));
-	--z-ch-discard-line: color-mix(in oklab, #ef4444 55%, var(--z-surface));
+	--z-ground: #121316;
+	--z-canvas: #1b1d21;
+	--z-surface: #25282d;
+	--z-sunken: #17191c;
+	--z-selected: #31353b;
+	--z-hover: #2b2e34;
+	--z-ink: #e8eaed;
+	--z-body: #d3d6db;
+	--z-strong: #bfc3ca;
+	--z-muted: #a6abb3;
+	--z-soft: #9197a0;
+	--z-faint: #5d626c;
+	--z-hairline: #32363c;
+	--z-line: #4a4f58;
+	--z-float-edge: #7b818b;
+	--z-scrim: rgba(0, 0, 0, 0.55);
+	--z-accent: #e8eaed; /* the filled control turns to porcelain on graphite */
+	--z-accent-fg: #1b1d21;
+	--z-accent-edge: #ffffff;
+	--z-accent-stroke: #e8eaed;
+	--z-accent-line: #5d626c;
+	--z-accent-ink: #e8eaed;
+	--z-accent-tint: #2b2e34;
+	--z-link: #e8eaed;
+	--z-link-hover: #a6abb3;
+	--z-danger: #ee8088;
+	--z-ch-correspondence-stroke: #e8eaed;
+	--z-ch-correspondence-solid: #e8eaed;
+	--z-ch-correspondence-ink: #e8eaed;
+	--z-ch-confirmed-stroke: #7fd4a0;
+	--z-ch-confirmed-solid: #7fd4a0;
+	--z-ch-confirmed-ink: #c9f0d8;
+	--z-ch-confirmed-fill: color-mix(in oklab, #7fd4a0 16%, var(--z-surface));
+	--z-ch-needs-stroke: #f0a53a;
+	--z-ch-needs-solid: #f0a53a;
+	--z-ch-needs-ink: #f8ddb0;
+	--z-ch-needs-fill: color-mix(in oklab, #f0a53a 16%, var(--z-surface));
+	--z-ch-flagged-stroke: #f472b6;
+	--z-ch-flagged-solid: #f472b6;
+	--z-ch-flagged-ink: #fbd0e6;
+	--z-ch-flagged-fill: color-mix(in oklab, #f472b6 16%, var(--z-surface));
+	--z-ch-flagged-hover: color-mix(in oklab, #f472b6 9%, var(--z-surface));
+	--z-ch-digest-stroke: #a78bfa;
+	--z-ch-digest-solid: #a78bfa;
+	--z-ch-digest-ink: #ded3fd;
+	--z-ch-digest-fill: color-mix(in oklab, #a78bfa 16%, var(--z-surface));
+	--z-ch-discard-stroke: #e06c75;
+	--z-ch-discard-solid: #e06c75;
+	--z-ch-discard-ink: #f6c9cd;
+	--z-ch-discard-fill: color-mix(in oklab, #e06c75 16%, var(--z-surface));
+	--z-ch-discard-hover: color-mix(in oklab, #e06c75 9%, var(--z-surface));
+	--z-ch-discard-line: color-mix(in oklab, #e06c75 55%, var(--z-surface));
 	--z-id-steel-fill: color-mix(in oklab, #64748b 22%, var(--z-surface));
 	--z-id-steel-ink: #dbe3ec;
 	--z-id-sky-fill: color-mix(in oklab, #0284c7 22%, var(--z-surface));
@@ -336,11 +404,9 @@
 	--z-id-plum-ink: #e9d5ff;
 	--z-id-stone-fill: color-mix(in oklab, #78716c 22%, var(--z-surface));
 	--z-id-stone-ink: #e7e5e4;
-	--z-shadow-tactile: 0 1px 2px rgba(0, 0, 0, 0.3);
-	--z-shadow-raised: 0 1px 2px rgba(0, 0, 0, 0.3), 0 0 0 1px rgba(255, 255, 255, 0.03);
-	--z-shadow-menu: 0 12px 32px rgba(0, 0, 0, 0.45);
-	--z-shadow-panel: 0 24px 56px rgba(0, 0, 0, 0.6);
-	--z-shadow-window: 0 24px 56px rgba(0, 0, 0, 0.5);
+	--z-shadow-menu: none;
+	--z-shadow-panel: none;
+	--z-shadow-window: none;
 }
 
 @theme inline {
@@ -349,6 +415,7 @@
 	--color-surface: var(--z-surface);
 	--color-sunken: var(--z-sunken);
 	--color-hover: var(--z-hover);
+	--color-selected: var(--z-selected);
 	--color-container: var(--z-container);
 	--color-surface-subtle: var(--z-surface-subtle);
 	--color-ink: var(--z-ink);
@@ -382,15 +449,15 @@
 	--color-border-hover: var(--z-border-hover);
 	--color-grip: var(--z-grip);
 
-	--radius-chip: 5px; /* checkbox, count badge */
-	--radius-badge: 5px;
-	--radius-row: 10px; /* cards, message rows */
-	--radius-menu-item: 8px; /* menu rows */
-	--radius-control: 8px; /* controls, buttons, fields */
-	--radius-btn: 8px;
-	--radius-card: 10px; /* settings cards */
-	--radius-pop: 12px; /* menus, popovers, compose panel */
-	--radius-panel: 14px; /* the app column's corners on a ground */
+	--radius-chip: 3px; /* checkbox, count badge */
+	--radius-badge: 3px;
+	--radius-row: 5px; /* cards, a sidebar row */
+	--radius-menu-item: 4px; /* menu rows */
+	--radius-control: 5px; /* controls, buttons, fields */
+	--radius-btn: 5px;
+	--radius-card: 5px; /* settings cards */
+	--radius-pop: 7px; /* menus, popovers, compose panel */
+	--radius-panel: 0px; /* panels meet at seams, square */
 	--radius-pill: 999px;
 
 	--shadow-tactile: var(--z-shadow-tactile);

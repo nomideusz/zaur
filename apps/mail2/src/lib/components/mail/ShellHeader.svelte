@@ -28,7 +28,19 @@
 	 * header, and above Mail's own phone bar, which replaces it): in the flow, so
 	 * it covers nothing, and the page is that much shorter while it shows.
 	 */
-	let { bar, class: className = '' }: { bar?: Snippet; class?: string } = $props();
+	/**
+	 * `railed`: a wide screen's left column carries the mark, the sections, the account and the notices.
+	 * `drawered`: Mail on a tablet, where the folder drawer carries the mark, the sections and the
+	 * account, so the header is the toggle, the folder's name and the search field; a notice stays.
+	 */
+	let {
+		bar,
+		railed = false,
+		drawered = false,
+		class: className = ''
+	}: { bar?: Snippet; railed?: boolean; drawered?: boolean; class?: string } = $props();
+	const stepOut = $derived(railed ? 'lg:hidden' : '');
+	const toDrawer = $derived(drawered ? 'md:max-lg:hidden' : '');
 
 	const waiting = $derived(compose.outboxCount);
 </script>
@@ -53,16 +65,16 @@
 {/if}
 
 <header
-	class="z-shell-header flex h-[52px] shrink-0 items-center gap-3 border-b border-[var(--z-line)] bg-[var(--z-surface)] px-4 select-none max-lg:gap-2 max-md:px-2.5 {className}"
+	class="z-shell-header flex h-[52px] shrink-0 items-center gap-3 border-b border-[var(--z-hairline)] bg-[var(--z-canvas)] px-4 select-none max-lg:gap-2 max-md:px-2.5 {className}"
 >
-	<ZaurMark class="max-md:hidden" />
-	<div class="h-4 w-px shrink-0 bg-[var(--z-hairline)] max-md:hidden"></div>
+	<ZaurMark class="max-md:hidden {stepOut} {toDrawer}" />
+	<div class="h-4 w-px shrink-0 bg-[var(--z-hairline)] max-md:hidden {stepOut} {toDrawer}"></div>
 
 	<div class="@container -mx-1 flex min-w-0 flex-1 items-center gap-3 overflow-x-clip px-1 max-lg:gap-2">
 		{@render bar?.()}
 	</div>
 
-	<div class="flex shrink-0 items-center gap-2.5 max-md:hidden">
+	<div class="flex shrink-0 items-center gap-2.5 max-md:hidden {stepOut}">
 		{#if waiting > 0}
 			<!-- Beside a tablet's tabs only the number has room; the words are its title.
 			     (A chip is a block of text, not a flex row: the space and the inline
@@ -94,7 +106,7 @@
 				Reload<span class="max-lg:hidden">&nbsp;to update</span>
 			</button>
 		{/if}
-		<SectionTabs />
-		<AccountMenu />
+		<SectionTabs class={toDrawer} />
+		<AccountMenu class={toDrawer} />
 	</div>
 </header>

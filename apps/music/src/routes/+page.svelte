@@ -109,10 +109,10 @@
 			<div class="lists">
 				{#each data.playlists as list (list.id)}
 					<a class="list" href="/playlist/{list.id}">
-						<Cover id={list.coverArt} size={96} class="w-12 shrink-0 !rounded-md" />
+						<Cover id={list.coverArt} size={96} class="w-10 shrink-0 !rounded-[3px]" />
 						<span class="min-w-0">
-							<span class="block truncate font-semibold text-[var(--z-ink)]">{list.name}</span>
-							<span class="z-caption">{list.songCount ?? 0} songs</span>
+							<span class="block truncate text-[13px] font-semibold text-[var(--z-ink)]">{list.name}</span>
+							<span class="block text-[12px] text-[var(--z-muted)]">{list.songCount ?? 0} {list.songCount === 1 ? 'song' : 'songs'}</span>
 						</span>
 					</a>
 				{/each}
@@ -139,7 +139,8 @@
 		.turn {
 			display: flex;
 			align-self: center;
-			margin: 0 10px 0 auto;
+			gap: 2px;
+			margin: -3px 6px -3px auto;
 		}
 	}
 	.shortcuts {
@@ -161,13 +162,15 @@
 		display: flex;
 		align-items: center;
 		gap: 10px;
-		padding: 8px;
+		padding: 7px;
 		border: 1px solid var(--z-hairline);
-		border-radius: 10px;
-		background: var(--z-surface);
+		border-radius: 5px;
 		text-decoration: none;
+		transition: background-color 120ms ease;
 	}
-	.list:hover {
-		border-color: var(--z-line);
+	@media (hover: hover) {
+		.list:hover {
+			background: color-mix(in oklab, var(--z-ink) 4%, transparent);
+		}
 	}
 </style>

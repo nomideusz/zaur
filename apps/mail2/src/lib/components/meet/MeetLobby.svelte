@@ -378,7 +378,7 @@
 			{/if}
 
 			{#if error}
-				<p class="z-railed z-alert z-tone-discard" role="alert">{error}</p>
+				<p class="z-alert z-tone-discard" role="alert">{error}</p>
 			{/if}
 
 			<div class="flex flex-col gap-2.5">

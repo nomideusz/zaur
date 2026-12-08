@@ -76,31 +76,6 @@ const streamUrl = (id: string) => `/api/stream/${encodeURIComponent(id)}`;
 /** Wide enough for Now playing to stand beside the page rather than over it. */
 export const wide = new MediaQuery('min-width: 1280px');
 
-/**
- * A cover's average colour, for what is around it to be tinted with; '' until known.
- * Same origin, so the canvas may read it.
- */
-const tints = new SvelteMap<string, string>();
-const asked = new Set<string>();
-export function tintOf(id: string | undefined): string {
-	if (id && !asked.has(id)) {
-		asked.add(id);
-		const img = new Image();
-		img.onload = () => {
-			const context = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
-			if (!context) return;
-			// 8×8 and averaged: drawn straight to one pixel, a browser samples only a few.
-			context.drawImage(img, 0, 0, 8, 8);
-			const data = context.getImageData(0, 0, 8, 8).data;
-			const sum = [0, 0, 0];
-			for (let i = 0; i < data.length; i += 4) for (let c = 0; c < 3; c++) sum[c] += data[i + c];
-			tints.set(id, `rgb(${sum.map((v) => Math.round(v / 64)).join(' ')})`);
-		};
-		img.src = coverUrl(id, 64)!;
-	}
-	return (id && tints.get(id)) || '';
-}
-
 export const coverUrl = (id: string | undefined, size = 300) => (id ? `/api/cover/${encodeURIComponent(id)}?size=${size}` : undefined);
 
 class Player {

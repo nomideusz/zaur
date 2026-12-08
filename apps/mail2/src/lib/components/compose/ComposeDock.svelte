@@ -57,8 +57,19 @@
 		compose.trayDragId = null;
 	}
 
-	function chipTitle(draft: { subject: string }) {
-		return draft.subject.trim() || 'New message';
+	/**
+	 * The subject, or else the first words written (above the signature and the
+	 * quote) in the soft ink, so two drafts without one are still two drafts.
+	 */
+	function written(draft: { body: string }): string {
+		return draft.body
+			.split(/(?:^|\n)--[ \u00a0]\n|\n---\n|\n>/)[0]!
+			.replace(/\s+/g, ' ')
+			.trim()
+			.slice(0, 80);
+	}
+	function chipTitle(draft: { subject: string; body: string }) {
+		return draft.subject.trim() || written(draft) || 'New message';
 	}
 </script>
 
@@ -78,7 +89,7 @@
 				role="button"
 				tabindex="0"
 				aria-label="Minimized draft: {chipTitle(draft)}. Activate to reopen."
-				class="flex h-11 w-[220px] shrink-0 cursor-grab items-center gap-[9px] rounded-[10px] border border-[var(--z-line)] bg-[var(--z-surface)] pr-1.5 pl-[11px] shadow-[var(--z-shadow-menu)] select-none max-md:pr-0.5 transition-[transform,border-color,box-shadow] duration-[150ms] hover:border-[var(--z-faint)] max-md:w-auto max-md:min-w-[140px] max-md:flex-1 max-md:cursor-default {compose.trayDragId ===
+				class="flex h-11 w-[220px] shrink-0 cursor-grab items-center gap-[9px] rounded-[7px] border border-[var(--z-float-edge)] bg-[var(--z-surface)] pr-1.5 pl-[11px] shadow-[var(--z-shadow-menu)] select-none max-md:pr-0.5 transition-[transform,border-color,box-shadow] duration-[150ms] hover:border-[var(--z-faint)] max-md:w-auto max-md:min-w-[140px] max-md:flex-1 max-md:cursor-default {compose.trayDragId ===
 				draft.id
 					? '-translate-y-1 shadow-[var(--z-shadow-panel)]'
 					: ''}"
@@ -102,8 +113,8 @@
 					aria-hidden="true"
 				></span>
 				<span class="min-w-0 flex-1">
-					<span class="block truncate text-[12px] font-bold text-[var(--z-body)]">{chipTitle(draft)}</span>
-					<span class="z-mono block truncate text-[10px] text-[var(--z-soft)] max-md:text-[12px]">{chipMeta(draft)}</span>
+					<span class="block truncate text-[12px] {draft.subject.trim() ? 'font-bold text-[var(--z-body)]' : 'text-[var(--z-muted)]'}">{chipTitle(draft)}</span>
+					<span class="z-mono block truncate text-[11px] text-[var(--z-soft)] max-md:text-[12px]">{chipMeta(draft)}</span>
 				</span>
 				<!-- On a phone the chip itself is the way back in, so the one icon left is a thumb-sized Close. -->
 				<button

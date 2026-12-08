@@ -95,8 +95,8 @@
 		</p>
 	{:else if !identitiesResource?.current}
 		<div class="z-card-body z-skeleton flex flex-col gap-2.5" aria-hidden="true">
-			<div class="h-[40px] rounded-[8px] bg-[var(--z-sunken)]"></div>
-			<div class="h-[40px] rounded-[8px] bg-[var(--z-sunken)]"></div>
+			<div class="h-[40px] rounded-[5px] bg-[var(--z-sunken)]"></div>
+			<div class="h-[40px] rounded-[5px] bg-[var(--z-sunken)]"></div>
 		</div>
 	{:else}
 		<ul class="divide-y divide-[var(--z-hairline)] border-t border-[var(--z-hairline)]" role="list">

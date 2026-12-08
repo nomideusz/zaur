@@ -18,8 +18,8 @@
 		weekDays
 	} from '@zaur/mail-core/utils/dates';
 	import SectionShell from '#lib/components/mail/SectionShell.svelte';
-	import Splitter from '#lib/components/mail/Splitter.svelte';
-	import { CALENDAR_SIDEBAR_MAX, CALENDAR_SIDEBAR_MIN, DEFAULT_PREFS } from '#lib/settings';
+	import NavIcon from '#lib/components/mail/NavIcon.svelte';
+	import NewAction from '#lib/components/mail/NewAction.svelte';
 	import EventEditor, { type EventDraft } from '#lib/components/calendar/EventEditor.svelte';
 	import CalendarList from '#lib/components/calendar/CalendarList.svelte';
 	import CalendarSettings from '#lib/components/calendar/CalendarSettings.svelte';
@@ -835,7 +835,43 @@
 
 <svelte:window onkeydown={keys} ononline={() => failed && void reload()} />
 
-<SectionShell title="Calendar">
+<!-- The calendars, in the left column: what Mail keeps there is folders, and these are Calendar's. -->
+{#snippet side()}
+	{#if calendarsResource?.error}
+		<p class="px-2.5 py-1 text-[13px] text-[var(--z-danger)]">The calendars did not load.</p>
+	{:else if !calendarsState}
+		<ul class="flex flex-col gap-[3px]" aria-hidden="true">
+			{#each [1, 2] as n (n)}<li class="z-skeleton h-[29px] rounded-[5px] bg-[var(--z-sunken)]"></li>{/each}
+		</ul>
+	{:else if !calendarsState.supported}
+		<p class="px-2.5 py-1 text-[13px] leading-relaxed text-[var(--z-muted)]">This mail server does not offer calendars over JMAP.</p>
+	{:else}
+		<CalendarList
+			flat
+			calendars={calendarList}
+			primaryAccountId={calendarsState.primaryAccountId}
+			onToggle={toggleCalendar}
+			onEdit={openSettings}
+			onAdd={addCalendar}
+			onImport={openImport}
+			adding={addingCalendar}
+		/>
+	{/if}
+{/snippet}
+
+<SectionShell
+	title="Calendar"
+	crowded
+	{side}
+	create={() => ({
+		label: 'New event',
+		icon: 'plus',
+		key: 'n',
+		pressed: quick !== null,
+		disabled: !calendarsState?.supported || readOnly,
+		run: () => (quick ? closeQuick() : openQuick())
+	})}
+>
 	{#snippet controls()}
 		<!-- A phone's panel covers the grid: what would move the grid steps out with it. -->
 		<div class="contents {railOpen ? 'max-md:hidden' : ''}">
@@ -889,10 +925,10 @@
 			</div>
 		</div>
 
-		<!-- Wherever the calendars are not a sidebar, they open in the rail. -->
+		<!-- Where there is no left column to hold the calendars (this header shows only then), they open in the rail. -->
 		<button
 			type="button"
-			class="btn-tactile shrink-0 !px-2 {railOpen ? 'xl:hidden' : 'lg:hidden'}"
+			class="btn-tactile shrink-0 !px-2"
 			aria-label="Calendars"
 			aria-pressed={mode === 'calendars'}
 			onclick={() => (mode === 'calendars' ? closePanel() : openPanel('calendars'))}
@@ -901,17 +937,6 @@
 			<svg class="size-3.5" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="2.5" y="3" width="11" height="10.5" rx="2" stroke="currentColor" stroke-width="1.5" /><path d="M2.5 6.5h11M5.5 1.75v2.5M10.5 1.75v2.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" /></svg>
 		</button>
 
-		<button
-			type="button"
-			class="btn-tactile shrink-0 gap-1.5 max-xl:!px-2"
-			onclick={() => (quick ? closeQuick() : openQuick())}
-			aria-pressed={quick !== null}
-			title="New event (n)"
-			disabled={!calendarsState?.supported || readOnly}
-		>
-			<svg class="size-3.5" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 3.5v9M3.5 8h9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg>
-			<span class="max-xl:sr-only">New event</span>
-		</button>
 	{/snippet}
 
 	<!-- Above both columns: on a phone the panel covers the grid, and what it did is said here. -->
@@ -926,51 +951,29 @@
 
 	<!-- On touch every button and field in the panes is a fingertip tall, as the header's are (base.css); a phone's selects are 16px, under which iOS zooms the page on focus. -->
 	<div class="flex min-h-0 flex-1 pointer-coarse:[&_:is(.btn-tactile,.z-segment,.z-field)]:min-h-10 pointer-coarse:[&_:is(.btn-tactile,.z-segment)]:min-w-10 max-md:[&_select]:text-base" bind:this={panes}>
-		<!-- Calendars. Under 1280px this and the rail together leave the grid three
-		     day columns, so while the rail is open the sidebar steps out and the
-		     header's Calendars button stands in for it. -->
-		<aside
-			class="flex shrink-0 flex-col bg-[var(--z-surface)] {railOpen ? 'max-xl:hidden' : 'max-lg:hidden'}"
-			style:width="{prefs.calendarSidebarWidth}px"
-			aria-label="Calendars"
-		>
-			{#if calendarsResource?.error}
-				<p class="px-5 py-4 text-[12.5px] text-[var(--z-ch-discard-ink)]">Could not load calendars.</p>
-			{:else if !calendarsState}
-				<ul class="space-y-1 px-3 py-4">
-					{#each [1, 2] as n (n)}<li class="z-skeleton h-[32px] rounded-[8px] bg-[var(--z-sunken)]"></li>{/each}
-				</ul>
-			{:else if !calendarsState.supported}
-				<p class="px-5 py-4 text-[12.5px] leading-relaxed text-[var(--z-soft)]">
-					This mail server does not offer calendars over JMAP.
-				</p>
-			{:else}
-				<CalendarList
-					calendars={calendarList}
-					primaryAccountId={calendarsState.primaryAccountId}
-					onToggle={toggleCalendar}
-					onEdit={openSettings}
-					onAdd={addCalendar}
-					onImport={openImport}
-					adding={addingCalendar}
-				/>
-			{/if}
-		</aside>
-
-		<!-- Dragged like Mail's list; a double-click puts it back. It goes wherever the sidebar goes. -->
-		<div class="contents {railOpen ? 'max-xl:hidden' : 'max-lg:hidden'}">
-			<Splitter
-				width={prefs.calendarSidebarWidth}
-				min={CALENDAR_SIDEBAR_MIN}
-				max={CALENDAR_SIDEBAR_MAX}
-				label="Resize calendars"
-				onResize={(width) => setPref('calendarSidebarWidth', width)}
-				onReset={() => setPref('calendarSidebarWidth', DEFAULT_PREFS.calendarSidebarWidth)}
-			/>
-		</div>
-
 		<!-- The grid -->
 		<div class="@container relative flex min-w-0 flex-1 flex-col {railOpen ? 'max-md:hidden' : ''}">
+			<!-- The head of the pane, where Mail's list has its search: which dates these are, the way back to today, and how many days to show. A tablet and a phone have these in the header. -->
+			<div class="z-pane-head z-cal-head {shell.whenRailed}">
+				<h2 class="z-column-title shrink-0">{title}</h2>
+				<div class="flex shrink-0 items-center">
+					{#if view === 'day'}
+						<button type="button" class="z-icon-btn !size-8" onclick={() => step(-1)} aria-label="Previous day" title="Previous day (k)">
+							<svg class="size-3.5" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M10 4l-4 4 4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
+						</button>
+						<button type="button" class="z-icon-btn !size-8" onclick={() => step(1)} aria-label="Next day" title="Next day (j)">
+							<svg class="size-3.5" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6 4l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
+						</button>
+					{/if}
+					<button type="button" class="z-text-btn !h-8" onclick={() => (anchor = today)} title="Back to today (t)">Today</button>
+				</div>
+				<div class="z-group ml-auto shrink-0" role="group" aria-label="View">
+					{#each VIEWS as option (option.value)}
+						<button type="button" class="z-segment" aria-pressed={view === option.value} onclick={() => (view = option.value)}>{option.label}</button>
+					{/each}
+				</div>
+				<NewAction site="head" />
+			</div>
 			{#if phone && !quick && calendarsState?.supported}
 				<CalendarStatusLine phone {voice} {colorOf} onOpen={openEvent} />
 			{/if}
@@ -1020,7 +1023,7 @@
 					height={gridHeight || 600}
 					borderRadius={0}
 					eventFill={0.2}
-					eventBar={3}
+					eventBar={0}
 					{readOnly}
 					{locale}
 					visibleHours={view === 'week' ? WEEK_HOURS : undefined}
@@ -1171,10 +1174,18 @@
 </SectionShell>
 
 <style>
+	/* The pane's head ends on a seam: the grid under it is drawn to its own edges. */
+	.z-cal-head {
+		padding-bottom: 12px;
+		border-bottom: 1px solid var(--z-hairline);
+		background: var(--z-canvas);
+	}
+
 	/*
 	 * The grid's look is the package's: each event a wash of its calendar's
-	 * colour with a rail on its leading edge (`eventFill`, `eventBar`), the
-	 * shell's tokens through `ZAUR_THEME`. What is left here is the phone.
+	 * colour (`eventFill`) with no rail on its edge (`eventBar` is 0: a stripe
+	 * down one side is decoration here), the shell's tokens through
+	 * `ZAUR_THEME`. What is left here is the phone.
 	 *
 	 * `:global` because the markup is not ours; the `.z-cal` in front both
 	 * fences it to this grid and outranks the package's own scoped rules.
@@ -1210,14 +1221,14 @@
 			}
 		}
 
-		/* All-day events are a wash with a rail, like the timed ones, not solid
-		   bars of saturated colour shouting over the hours under them. */
+		/* All-day events are a wash in a thin outline, not solid bars of
+		   saturated colour shouting over the hours under them. */
 		.wg-ad,
 		.tw-ad,
 		.mb-allday-chip {
 			background: color-mix(in srgb, var(--ev-color) 20%, var(--z-surface));
 			color: var(--z-ink);
-			box-shadow: inset 3px 0 0 var(--ev-color);
+			box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ev-color) 55%, var(--z-surface));
 		}
 		.wg-ad:hover,
 		.tw-ad:hover,

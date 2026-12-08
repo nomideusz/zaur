@@ -28,7 +28,7 @@
 
 	/* The eye on a password field. */
 	.r-eye {
-		@apply -mr-1.5 grid size-7 shrink-0 place-items-center rounded-[6px] text-[var(--z-soft)] hover:bg-[var(--z-hover)] hover:text-[var(--z-ink)];
+		@apply -mr-1.5 grid size-7 shrink-0 place-items-center rounded-[4px] text-[var(--z-soft)] hover:bg-[var(--z-sunken)] hover:text-[var(--z-ink)];
 	}
 	.r-eye svg {
 		@apply size-[15px];
@@ -43,7 +43,7 @@
 	/* ── The address picker ─────────────────────────────────────────── */
 
 	.z-domain-pick {
-		@apply overflow-hidden rounded-[8px] border border-[var(--z-line)] bg-[var(--z-surface)];
+		@apply overflow-hidden rounded-[5px] border border-[var(--z-line)] bg-[var(--z-surface)];
 	}
 	.z-domain-option {
 		@apply flex h-[38px] w-full items-center gap-3 border-t border-[var(--z-hairline)] px-[11px] text-left text-[13.5px] first:border-t-0;
@@ -60,12 +60,13 @@
 	.z-result-tld {
 		@apply text-[var(--z-soft)];
 	}
+	/* Taken: struck through in the soft ink. Faint is never text. */
 	.z-domain-option.taken .z-domain-option__addr {
-		@apply text-[var(--z-faint)] line-through;
+		@apply text-[var(--z-soft)] line-through;
 	}
 	.z-domain-option.taken .z-result-name,
 	.z-domain-option.taken .z-result-tld {
-		@apply text-[var(--z-faint)];
+		@apply font-normal text-[var(--z-soft)];
 	}
 	.z-domain-option.selected {
 		@apply bg-[var(--z-accent-tint)] hover:bg-[var(--z-accent-tint)];
@@ -112,7 +113,7 @@
 
 	/* The success page's settings: label on the left, value in mono. */
 	.r-settings {
-		@apply grid grid-cols-[auto_1fr] gap-x-4 rounded-[8px] border border-[var(--z-hairline)] bg-[var(--z-surface)] px-3 py-1;
+		@apply grid grid-cols-[auto_1fr] gap-x-4 rounded-[5px] border border-[var(--z-hairline)] bg-[var(--z-surface)] px-3 py-1;
 	}
 	.r-settings > dt,
 	.r-settings > dd {

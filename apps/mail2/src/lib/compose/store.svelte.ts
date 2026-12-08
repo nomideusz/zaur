@@ -2,9 +2,11 @@ import { goto } from '$app/navigation';
 import { outgoingHtml } from './html';
 import { messageOf } from '../errors';
 import { prefs } from '../settings.svelte.ts';
+import { ask } from '../confirm.svelte.ts';
 import type { MessageDetail } from '@zaur/mail-core';
 import { inlineImageDownloadUrl } from '@zaur/mail-core/email/inline-images';
 import {
+	owesAttachment,
 	MAX_ATTACHMENT_BYTES,
 	MAX_ATTACHMENT_COUNT,
 	attachmentFromServer,
@@ -349,6 +351,16 @@ class ComposeStore {
 		const transport = this.#transport;
 		if (hasDraftContent(draft)) {
 			const signature = draftContentSignature(draft);
+			// Close puts the window away and says where the draft went: it used to
+			// vanish without a word, which read as a discard.
+			const kept = { ...$state.snapshot(draft), sending: false, draftSaving: false } as Draft;
+			const saved = (emailId: string | null) =>
+				this.pushToast({
+					text: 'Saved to Drafts',
+					tone: 'info',
+					actionLabel: 'Open',
+					action: () => this.#reopenClosed(kept, emailId)
+				});
 			if (signature !== this.#savedSignatures.get(id) && transport) {
 				const record = localDraft(draft, transport.account, true);
 				this.#removeInternal(id);
@@ -356,8 +368,9 @@ class ComposeStore {
 					await putLocalDraft(record).catch(() => {});
 					try {
 						record.draft.jmapDraftId = await this.#savedCopy(draft);
-						await transport.saveDraft(buildDraftSaveInput(record.draft));
+						const { emailId } = await transport.saveDraft(buildDraftSaveInput(record.draft));
 						await removeLocalDraft(id);
+						saved(emailId);
 					} catch (cause) {
 						this.pushToast(
 							classifySendFailure(cause) === 'network'
@@ -368,6 +381,7 @@ class ComposeStore {
 				})();
 				return;
 			}
+			if (transport) void this.#savedCopy(draft).then(saved, () => {});
 		} else if (transport) {
 			void this.#savedCopy(draft)
 				.then((emailId) => emailId && transport.deleteDraft(emailId))
@@ -421,6 +435,15 @@ class ComposeStore {
 		void this.#savedCopy(draft)
 			.then((emailId) => emailId && transport.deleteDraft(emailId))
 			.catch(() => {});
+	}
+
+	/** "Open" on Close's notice: the same draft again, over the copy Close saved. */
+	#reopenClosed(kept: Draft, emailId: string | null) {
+		const draft = this.#find(this.newDraft({ kind: kept.kind }));
+		if (!draft) return;
+		Object.assign(draft, kept, { id: draft.id, z: draft.z, jmapDraftId: emailId, focusTarget: 'body' });
+		// It is what Drafts holds: nothing to save until it changes.
+		if (emailId) this.#savedSignatures.set(draft.id, draftContentSignature(draft));
 	}
 
 	#restoreDiscarded(kept: Draft) {
@@ -684,6 +707,11 @@ class ComposeStore {
 			}
 			if (file.size > MAX_ATTACHMENT_BYTES) {
 				this.pushToast({ text: `"${file.name}" is too large — the limit is 25 MB`, tone: 'warning' });
+				continue;
+			}
+			// The same file picked again is a slip, not a second copy to send.
+			if (draft.attachments.some((held) => held.name === (file.name || 'file') && held.size === file.size && held.type === (file.type || 'application/octet-stream'))) {
+				this.pushToast({ text: `"${file.name}" is already attached` });
 				continue;
 			}
 			const chip: DraftAttachment = {
@@ -969,6 +997,30 @@ class ComposeStore {
 		if (draft.inlineUploads) {
 			draft.sendError = 'Images are still uploading — try again in a moment.';
 			return;
+		}
+		// Said to be attached and not there, or no subject: slips a sent mail cannot
+		// take back. One question for both, never two in a row.
+		const owes = owesAttachment(draft);
+		const untitled = draft.subject.trim().length === 0;
+		if (owes || untitled) {
+			if (draft.stage === 'minimized') this.restore(id);
+			const send = await ask({
+				title:
+					owes && untitled
+						? 'Send without a subject or an attachment?'
+						: owes
+							? 'Send without an attachment?'
+							: 'Send without a subject?',
+				body:
+					owes && untitled
+						? 'The subject is empty, and the message mentions an attachment that is not there.'
+						: owes
+							? 'The message mentions an attachment, and nothing is attached.'
+							: 'The subject line is empty.',
+				action: draft.sendAt ? 'Schedule anyway' : 'Send anyway',
+				tone: 'neutral'
+			});
+			if (!send || draft.sending) return;
 		}
 
 		const payload: SendPayload = {

@@ -257,10 +257,10 @@
 	<div class="min-h-0 flex-1 overflow-y-auto px-6 py-5 max-md:px-4">
 		<div class="mx-auto flex max-w-[560px] flex-col gap-4">
 			{#if error}
-				<p class="z-railed z-alert z-tone-discard" role="alert">{error}</p>
+				<p class="z-alert z-tone-discard" role="alert">{error}</p>
 			{/if}
 			{#if instance}
-				<p class="rounded-[8px] border border-[var(--z-hairline)] bg-[var(--z-hover)] px-3 py-2 text-[12.5px] text-[var(--z-muted)]">
+				<p class="rounded-[5px] border border-[var(--z-hairline)] bg-[var(--z-hover)] px-3 py-2 text-[12.5px] text-[var(--z-muted)]">
 					This is one occurrence of a repeating event. Changes here apply to this date only.
 				</p>
 			{/if}
@@ -324,12 +324,12 @@
 
 			{#if meetEnabled || meeting}
 				<div
-					class="rounded-[10px] border p-3 {meeting
+					class="rounded-[5px] border p-3 {meeting
 						? 'border-[var(--z-accent-stroke)] bg-[var(--z-accent-tint)] text-[var(--z-accent-ink)]'
 						: 'border-[var(--z-line)] text-[var(--z-strong)]'}"
 				>
 					<label class="flex cursor-pointer items-center gap-2.5">
-						<span class="flex size-[30px] shrink-0 items-center justify-center rounded-[8px] border border-current/40 bg-[var(--z-surface)]">
+						<span class="flex size-[30px] shrink-0 items-center justify-center rounded-[3px] border border-current/40 bg-[var(--z-surface)]">
 							<MeetIcon name="cam" />
 						</span>
 						<span class="min-w-0 flex-1">

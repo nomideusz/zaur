@@ -2430,11 +2430,12 @@ export class JMAPClient {
 		mailboxId: string,
 		limit = 50,
 		position = 0,
-		options?: { unseenOnly?: boolean; flaggedOnly?: boolean; keyword?: string }
+		options?: { unseenOnly?: boolean; flaggedOnly?: boolean; keyword?: string; hasAttachment?: boolean }
 	): Promise<EmailQueryResult> {
 		// One FilterCondition can carry several properties (RFC 8620 §5.5); they AND.
 		const filter: Record<string, unknown> = { inMailbox: mailboxId };
 		if (options?.unseenOnly) filter.notKeyword = '$seen';
+		if (options?.hasAttachment) filter.hasAttachment = true;
 		if (options?.flaggedOnly) filter.hasKeyword = '$flagged';
 		// One hasKeyword per condition; the list offers Flagged or a category, never both.
 		if (options?.keyword) filter.hasKeyword = options.keyword;

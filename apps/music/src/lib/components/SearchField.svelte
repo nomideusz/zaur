@@ -54,7 +54,7 @@
 		margin: auto 0;
 	}
 	.large input {
-		height: 44px;
+		height: 40px;
 		font-size: 16px;
 	}
 	@media (pointer: coarse) {

@@ -11,8 +11,8 @@ const manifest = JSON.stringify({
 	start_url: '/',
 	scope: '/',
 	display: 'standalone',
-	background_color: '#ffffff',
-	theme_color: '#ffffff',
+	background_color: '#f4f6fa',
+	theme_color: '#f4f6fa',
 	categories: ['productivity', 'business'],
 	shortcuts: [
 		{ name: 'New message', url: '/?to=' },

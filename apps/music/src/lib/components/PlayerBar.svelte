@@ -50,7 +50,7 @@
 			onclick={() => player.show()}
 			aria-label="Now playing: {song.title}{song.artist ? ` — ${song.artist}` : ''}. Open player"
 		>
-			<Cover id={song.coverArt} size={96} class="w-11 shrink-0 !rounded-md" />
+			<Cover id={song.coverArt} size={96} class="w-11 shrink-0 !rounded-[3px]" />
 			<span class="text">
 				<span class="title">{song.title}</span>
 				<span class="meta">{song.artist ?? ''}</span>
@@ -183,7 +183,7 @@
 		gap: 12px;
 		height: 64px;
 		padding: 0 12px;
-		border-top: 1px solid var(--z-line);
+		border-top: 1px solid var(--z-hairline);
 		background: var(--z-surface);
 	}
 	.line {
@@ -221,7 +221,7 @@
 		font-weight: 600;
 	}
 	.meta {
-		color: var(--z-soft);
+		color: var(--z-muted);
 		font-size: 12.5px;
 	}
 	.transport {
@@ -229,52 +229,43 @@
 		align-items: center;
 		gap: 4px;
 	}
+	/* The bar's one filled control. */
 	.play {
-		position: relative;
 		display: grid;
 		place-items: center;
 		width: 40px;
-		height: 40px;
+		height: 36px;
+		margin: 0 4px;
 		border: 1px solid var(--z-accent-edge);
-		border-radius: 999px;
+		border-radius: 5px;
 		background: var(--z-accent);
 		color: var(--z-accent-fg);
-		box-shadow: var(--z-shadow-primary);
 		cursor: pointer;
+		transition: background-color 120ms ease;
 	}
-	/* Loading or buffering: a ring turns around the button (after a beat, so a quick start shows nothing). */
-	.play::after {
-		content: '';
-		position: absolute;
-		inset: -5px;
-		border: 2px solid transparent;
-		border-top-color: var(--z-accent);
-		border-radius: inherit;
-		opacity: 0;
+	.play:hover {
+		background: var(--z-accent-edge);
 	}
-	.play.waiting::after {
-		opacity: 1;
-		transition: opacity 0.2s 0.3s;
-		animation: turn 0.8s linear infinite;
+	/* Loading or buffering: the glyph breathes (after a beat, so a quick start shows nothing). */
+	.play.waiting :global(svg) {
+		animation: wait 1.2s ease-in-out 0.3s infinite;
 	}
-	@keyframes turn {
-		to {
-			transform: rotate(360deg);
+	@keyframes wait {
+		50% {
+			opacity: 0.3;
 		}
 	}
-	/* A toggle that is on: the accent, and a dot so it is not told by colour alone. */
-	.on {
-		position: relative;
-		color: var(--z-accent);
+	@media (prefers-reduced-motion: reduce) {
+		.play.waiting :global(svg) {
+			animation: none;
+			opacity: 0.5;
+		}
 	}
-	.on::after {
-		content: '';
-		position: absolute;
-		bottom: 3px;
-		width: 4px;
-		height: 4px;
-		border-radius: 999px;
-		background: currentColor;
+	/* A toggle that is on is pressed: one step darker, as a pressed segment is. */
+	.on,
+	.on:hover {
+		background: var(--z-selected);
+		color: var(--z-ink);
 	}
 	.starred {
 		color: var(--z-ch-flagged-solid);
@@ -311,7 +302,7 @@
 			display: none;
 		}
 		.play {
-			width: 44px;
+			width: 48px;
 			height: 44px;
 		}
 	}

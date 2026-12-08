@@ -13,9 +13,15 @@
 	const id = $props.id();
 
 	function modal(node: HTMLDialogElement) {
+		// The dialog is taken out of the page as it closes, and the browser then
+		// has nowhere to hand focus back from: it is handed back here.
+		const before = document.activeElement as HTMLElement | null;
 		node.showModal();
 		node.querySelector<HTMLElement>(danger ? '[data-cancel]' : '[data-action]')?.focus();
-		return () => node.close();
+		return () => {
+			node.close();
+			if (before?.isConnected) before.focus({ preventScroll: true });
+		};
 	}
 </script>
 
@@ -27,7 +33,7 @@
 			role="alertdialog"
 			aria-labelledby="{id}-title"
 			aria-describedby={request.body ? `${id}-body` : undefined}
-			class="z-confirm m-auto w-[400px] max-w-[calc(100vw-32px)] overflow-hidden rounded-[12px] border border-[var(--z-line)] bg-[var(--z-surface)] p-0 text-[var(--z-ink)] shadow-[var(--z-shadow-panel)] outline-none backdrop:bg-[var(--z-scrim)]"
+			class="z-confirm m-auto w-[400px] max-w-[calc(100vw-32px)] overflow-hidden rounded-[7px] border border-[var(--z-float-edge)] bg-[var(--z-surface)] p-0 text-[var(--z-ink)] shadow-[var(--z-shadow-panel)] outline-none backdrop:bg-[var(--z-scrim)]"
 			oncancel={(event) => {
 				event.preventDefault();
 				request.settle(false);

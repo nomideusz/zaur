@@ -27,8 +27,7 @@
 </script>
 
 <div
-	class="z-railed mb-3 rounded-[10px] border border-[var(--z-ch-needs-solid)] bg-[var(--z-ch-needs-fill)] p-4"
-	style:--z-rail="var(--z-ch-needs-solid)"
+	class="mb-3 rounded-[5px] border border-[var(--z-ch-needs-stroke)] bg-[var(--z-ch-needs-fill)] p-4"
 	role="alert"
 >
 	<div class="text-[13px] font-semibold text-[var(--z-ink)]">{label}</div>

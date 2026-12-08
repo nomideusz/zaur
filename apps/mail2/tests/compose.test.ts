@@ -27,15 +27,18 @@ import {
 } from '../src/lib/compose/quote.ts';
 import {
 	computeStep,
-	computeAutoHeight,
-	maximizedRect,
+	AUTO_H,
+	autoHeight,
+	besideLetter,
+	focusRect,
 	openingPosition,
 	clampPanel,
 	fitPanel,
 	PANEL_DEFAULT_W,
-	PANEL_MAX_W,
 	PANEL_TYPICAL_H
 } from '../src/lib/compose/layout.ts';
+import { owesAttachment } from '../src/lib/compose/attachments.ts';
+import { normalizeLinkAddress, trailingAddress } from '../src/lib/compose/links.ts';
 import { classifySendFailure } from '../src/lib/compose/outbox.ts';
 import {
 	buildSchedulePresets,
@@ -343,37 +346,17 @@ test('computeStep follows the quiet-guidance ladder', () => {
 	assert.equal(computeStep(draft({ to: [chip('a@x.com')], subject: 'Hi' })), 2);
 });
 
-test('computeAutoHeight matches the spec formula', () => {
-	// 45 header + 44 To + 45 subject + 340 body + 53 actions = 527: a new message opens at a reply's size
-	assert.equal(computeAutoHeight(draft()), 527);
-	// one chip adds one 32px row
-	assert.equal(
-		computeAutoHeight(draft({ to: [chip('a@x.com')], subject: 'Hi' })),
-		45 + 44 + 32 + 45 + 340 + 53
-	);
-	// A shown Cc row costs the same 44 as To, plus a chip row once it has one.
-	assert.equal(
-		computeAutoHeight(draft({ to: [chip('a@x.com')], subject: 'Hi', ccShown: true, sendError: 'x' })),
-		45 + 44 + 32 + 45 + 340 + 44 + 34 + 53
-	);
-	assert.equal(
-		computeAutoHeight(
-			draft({ to: [chip('a@x.com')], subject: 'Hi', ccShown: true, cc: [chip('c@x.com')] })
-		),
-		45 + 44 + 32 + 45 + 340 + 44 + 32 + 53
-	);
-	// Attachments add the strip: one row until the panel has measured it, then as drawn.
-	const attached = draft({ to: [chip('a@x.com')], subject: 'Hi', attachments: [{ id: 'a', name: 'a.pdf', type: 'application/pdf', size: 1, blobId: 'b', status: 'ready' }] });
-	assert.equal(computeAutoHeight(attached), 45 + 44 + 32 + 45 + 340 + 54 + 53);
-	assert.equal(computeAutoHeight(attached, 92), 45 + 44 + 32 + 45 + 340 + 92 + 53);
+test('AUTO_H: a new message opens at one height and keeps it', () => {
+	// 45 header + 44 To + 45 subject + 340 message + 53 actions
+	assert.equal(AUTO_H, 527);
 });
 
-test('maximizedRect: fills the pane between the top bar and the status line', () => {
-	assert.deepEqual(maximizedRect(1400, 900), { x: 220, y: 64, w: 960, h: 788 });
-	// A short shell has no room for the chrome inset — fall back to the margin.
-	assert.deepEqual(maximizedRect(500, 400), { x: 12, y: 12, w: 476, h: 340 });
-	// Never wider than the cap, however wide the shell gets.
-	assert.equal(maximizedRect(2400, 1200).w, PANEL_MAX_W);
+test('focusRect: the middle of the shell, as tall as it allows', () => {
+	assert.deepEqual(focusRect(1400, 900), { x: 300, y: 32, w: 800, h: 836 });
+	// A short, narrow shell: the margin instead of the wide edge.
+	assert.deepEqual(focusRect(500, 400), { x: 12, y: 12, w: 476, h: 376 });
+	// Never wider than the column and its air, never taller than the cap.
+	assert.deepEqual(focusRect(2400, 1400), { x: 800, y: 200, w: 800, h: 1000 });
 });
 
 test('openingPosition: leans from the shell centre toward the button, cascades', () => {
@@ -512,4 +495,73 @@ test('signature: "-- " delimiter, under new text, above a quote', () => {
 	assert.equal(withSignature('Invite', block), `Invite${block}`);
 	const quote = '\n\n---\nOn Monday, Bob wrote:\nHi';
 	assert.equal(withSignature(quote, block), `${block}${quote}`);
+});
+
+test('owesAttachment: the message speaks of an attachment and carries none', () => {
+	const say = (body: string, more = {}) => owesAttachment({ body, signature: '', bodyHtml: '', attachments: [], ...more });
+	assert.equal(say('Hi, the contract is attached.'), true);
+	assert.equal(say('See the attachment for the numbers.'), true);
+	assert.equal(say('I am attaching the two scans.'), true);
+	assert.equal(say('Umowa w załączniku.'), true);
+	assert.equal(say('W załączeniu przesyłam fakturę.'), true);
+	assert.equal(say('Załączam skan.'), true);
+	// Nothing said, nothing owed.
+	assert.equal(say('See you on Thursday.'), false);
+	// Words that only contain it.
+	assert.equal(say('She is very attachable, and reattached the hook.'), false);
+	// One is there already.
+	assert.equal(
+		say('The contract is attached.', { attachments: [{ id: 'a', name: 'a.pdf', type: 'application/pdf', size: 1, blobId: 'b', status: 'ready' }] }),
+		false
+	);
+	// A picture set in the message is what was meant.
+	assert.equal(say('Screenshot attached.', { bodyHtml: '<div>Screenshot attached.<img src="cid:1"></div>' }), false);
+	// Somebody else's words: the quoted mail, a forwarded one, the signature.
+	assert.equal(say('Thanks!\n\n---\nOn Monday, Ann wrote:\nPlease find the file attached.'), false);
+	assert.equal(say('Thanks!\n> the file is attached'), false);
+	assert.equal(say('FYI\n\n---\nForwarded message:\nFrom: Ann\n\nattached'), false);
+	assert.equal(say('Hello\n-- \nAnn, Attachment Dept.', { signature: '-- \nAnn, Attachment Dept.' }), false);
+});
+
+test('normalizeLinkAddress: an address gets its scheme, anything else is refused', () => {
+	assert.equal(normalizeLinkAddress('example.org/page'), 'https://example.org/page');
+	assert.equal(normalizeLinkAddress('  https://zaur.app/rod  '), 'https://zaur.app/rod');
+	assert.equal(normalizeLinkAddress('ann@example.org'), 'mailto:ann@example.org');
+	assert.equal(normalizeLinkAddress('mailto:ann@example.org'), 'mailto:ann@example.org');
+	assert.equal(normalizeLinkAddress('tel:+48 600 100 200'), null); // spaces: not typed as an address
+	assert.equal(normalizeLinkAddress('tel:+48600100200'), 'tel:+48600100200');
+	assert.equal(normalizeLinkAddress('localhost:5173/x'), null); // reads as a scheme nobody links to
+	assert.equal(normalizeLinkAddress('http://localhost:5173/x'), 'http://localhost:5173/x');
+	assert.equal(normalizeLinkAddress('not a url'), null);
+	assert.equal(normalizeLinkAddress('word'), null);
+	assert.equal(normalizeLinkAddress('javascript:alert(1)'), null);
+	assert.equal(normalizeLinkAddress(''), null);
+});
+
+test('trailingAddress: the web address the text ends with', () => {
+	assert.deepEqual(trailingAddress('see https://zaur.app/rod'), { start: 4, end: 24, href: 'https://zaur.app/rod' });
+	assert.deepEqual(trailingAddress('www.example.org'), { start: 0, end: 15, href: 'https://www.example.org' });
+	// The sentence's own punctuation stays outside.
+	assert.deepEqual(trailingAddress('(see https://zaur.app/rod).'), { start: 5, end: 25, href: 'https://zaur.app/rod' });
+	assert.equal(trailingAddress('no address here'), null);
+	assert.equal(trailingAddress('mid https://zaur.app word'), null);
+	assert.equal(trailingAddress('prefixhttps://zaur.app'), null);
+	assert.equal(trailingAddress('https://'), null);
+});
+
+test('autoHeight: a window opens taller on a tall shell, within 527 and 720', () => {
+	assert.equal(autoHeight(900), 720);
+	assert.equal(autoHeight(800), 660);
+	assert.equal(autoHeight(700), 560);
+	assert.equal(autoHeight(600), AUTO_H);
+	assert.equal(autoHeight(1400), 720);
+});
+
+test('besideLetter: a reply stands a gap short of the letter, narrowed if need be', () => {
+	// 1440 wide: the letter's column starts at 739, so the window narrows to fit beside it.
+	assert.deepEqual(besideLetter({ x: 340, y: 90 }, 739), { x: 8, y: 90, w: 717 });
+	// A wide desk: full width, its right edge 14px from the letter.
+	assert.deepEqual(besideLetter({ x: 580, y: 90 }, 950), { x: 176, y: 90, w: 760 });
+	// No room beside the letter: where any message opens.
+	assert.deepEqual(besideLetter({ x: 100, y: 90 }, 480), { x: 100, y: 90 });
 });

@@ -247,7 +247,7 @@ function renderExtensionList() {
   resultsContainer.innerHTML = `
     <p class="z-caption mb-1.5">Type a name to see where it's free</p>
     <ul class="flex flex-wrap gap-1.5">${sortedDomains()
-      .map((d) => `<li class="rounded-[6px] border border-[var(--z-hairline)] bg-[var(--z-sunken)] px-2 py-0.5 font-mono text-[11px] text-[var(--z-soft)]">@${escapeHtml(d.name)}</li>`)
+      .map((d) => `<li class="rounded-[3px] border border-[var(--z-hairline)] bg-[var(--z-sunken)] px-2 py-0.5 font-mono text-[11px] text-[var(--z-soft)]">@${escapeHtml(d.name)}</li>`)
       .join('')}</ul>`;
 }
 

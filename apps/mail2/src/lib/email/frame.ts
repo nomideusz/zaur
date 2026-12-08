@@ -3,59 +3,80 @@
  * sandboxed iframe. The iframe is a CSS + script isolation boundary on top of the
  * DOMPurify sanitization in `html.ts` (defense in depth — the frame runs no scripts).
  *
- * A frame cannot read the shell's tokens, so the reader typography is baked in
- * from design system v2 (14px / 1.65 body ink, mono for code, the accent for
- * links) in two palettes. Plain-text mail is ours to typeset and follows the
- * theme. HTML mail was authored for a light page: in dark it keeps the light
- * palette and the frame sits on a white card, because recolouring someone
- * else's layout is how you get invisible text.
+ * A frame cannot read the shell's tokens, so the letter's typography is baked
+ * in from the design system (17px on a 25px line in the body ink, mono for
+ * code, ink underlined for links) in two palettes. On a dark shell the dark
+ * one is for mail that stands on the page: plain text, HTML that paints no
+ * background of its own, and HTML designed dark. HTML designed for a light
+ * page keeps the light palette and the frame sits on a light card, because
+ * recolouring someone else's layout is how you get invisible text. Which of
+ * these a mail is, the sanitizer decides (html.ts, `lightSurface`).
+ *
+ * The frame's policy lets it load images and nothing else, so it cannot fetch
+ * the reading face. `EmailHtmlFrame` hands it Source Sans 3 from the page's
+ * side instead (bytes the page already has, added to the frame's font set);
+ * until that lands, and wherever it cannot, the humanist system stack stands
+ * in at the same x-height.
  */
 import { INLINE_IMAGE_PATH } from './urls';
 
 const LIGHT = {
-	ink: '#1e293b',
-	quote: '#475569',
-	deepQuote: '#64748b',
-	link: '#2563eb',
-	linkHover: '#1d4ed8',
-	rule: '#e2e8f0',
-	deepRule: '#f1f5f9',
-	well: '#f8fafc'
+	ink: '#1b1c20',
+	quote: '#474a52',
+	deepQuote: '#5a5d66',
+	link: '#0e0f11',
+	linkHover: '#474a52',
+	rule: '#c3c7d0',
+	line: '#adb2bb',
+	deepRule: '#dadee6',
+	well: '#e8ebf1'
 };
 
 const DARK = {
-	ink: '#c3cedb',
-	quote: '#a3b1c2',
-	deepQuote: '#8fa0b3',
-	link: '#93c5fd',
-	linkHover: '#bfdbfe',
-	rule: '#2c3949',
-	deepRule: '#1e2836',
-	well: '#11171f'
+	ink: '#d3d6db',
+	quote: '#a6abb3',
+	deepQuote: '#9197a0',
+	link: '#e8eaed',
+	linkHover: '#ffffff',
+	rule: '#4a4f58',
+	line: '#6b717b',
+	deepRule: '#32363c',
+	well: '#1b1d21'
 };
 
 function frameStyles(palette: typeof LIGHT, scheme: 'light' | 'dark'): string {
 	return `
 	:root { color-scheme: ${scheme}; }
-	html { overflow-x: auto; }
+	/* A mail too wide for the column (a table) scrolls sideways; the bar is thin, in the seam's colour, and always there to say so. */
+	html { overflow-x: auto; scrollbar-width: thin; scrollbar-color: ${palette.line} transparent; }
 	body {
 		margin: 0;
-		font-family: Seravek, 'Gill Sans Nova', Ubuntu, Calibri, 'DejaVu Sans', source-sans-pro, sans-serif;
-		font-size: 14px;
-		line-height: 1.65;
+		font-family: 'Source Sans 3', 'Source Sans Pro', Seravek, 'Gill Sans Nova', Ubuntu, Calibri, 'DejaVu Sans', sans-serif;
+		font-size: 17px;
+		/* As the page does: every face in the stack at one x-height. */
+		font-size-adjust: 0.56;
+		line-height: 25px;
+		letter-spacing: -0.01em;
 		color: ${palette.ink};
 		overflow-wrap: anywhere;
 	}
 	p { margin: 0; }
 	p + p, p + ul, p + ol, ul + p, ol + p, p + pre, pre + p { margin-top: 0.9em; }
 	.z-email-body--plain p + p { margin-top: 0; }
+	/* A blank line in plain text is a paragraph's gap, not a whole empty line (html.ts). */
+	.z-email-gap { display: block; height: 0.7em; }
 	/* Only what can be followed looks like a link: html.ts takes the address off some. */
-	a:any-link { color: ${palette.link}; text-decoration: underline; text-underline-offset: 2px; }
+	a:any-link { color: ${palette.link}; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.18em; }
 	a:any-link:hover { color: ${palette.linkHover}; }
 	img, video { max-width: 100%; height: auto; }
+	/* A dark, see-through picture on the dark page gets a light plate (EmailHtmlFrame, plate.ts). */
+	/* The plate's margin is taken from the picture's own box, so nothing around it moves and nothing overflows. */
+	img[data-z-plate] { background: #f4f6fa; padding: 4px; box-sizing: border-box; border-radius: 3px; }
 	/* A remote image that was not fetched (html.ts): a quiet box of the size it was given. */
 	img[data-blocked-src] { background: ${palette.well}; outline: 1px dashed ${palette.rule}; outline-offset: -1px; border-radius: 4px; }
 	table { max-width: 100%; }
+	/* A column's label is a word or two: it stays whole, however narrow the table gets. */
+	th { overflow-wrap: normal; }
 	/* Fixed-width marketing wrappers (tagged by the sanitizer) reflow to the column. */
 	[data-z-fixed-width] { width: 100% !important; max-width: 100% !important; }
 	blockquote {
@@ -88,9 +109,9 @@ function frameStyles(palette: typeof LIGHT, scheme: 'light' | 'dark'): string {
 		display: inline-block;
 		padding: 1px 8px;
 		border: 1px solid ${palette.rule};
-		border-radius: 6px;
+		border-radius: 4px;
 		color: ${palette.quote};
-		font-size: 12px;
+		font-size: 13px;
 		cursor: pointer;
 		list-style: none;
 		user-select: none;
@@ -104,8 +125,9 @@ function frameStyles(palette: typeof LIGHT, scheme: 'light' | 'dark'): string {
 	}
 	/* Wraps rather than scrolls: inside a layout table an unwrapped line is the table's
 	   minimum width, and the whole mail would be as wide as its longest line of code. */
-	pre { background: ${palette.well}; border: 1px solid ${palette.rule}; border-radius: 6px; padding: 12px; overflow-x: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
-	code { background: ${palette.well}; border-radius: 4px; padding: 1px 4px; }
+	pre { background: ${palette.well}; border: 1px solid ${palette.rule}; border-radius: 4px; padding: 12px; overflow-x: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+	code { background: ${palette.well}; border-radius: 3px; padding: 1px 4px; }
+	::selection { background: ${palette.deepRule}; }
 	hr { border: 0; border-top: 1px solid ${palette.rule}; margin: 1rem 0; }
 `;
 }
@@ -136,7 +158,7 @@ const DARK_STYLES = frameStyles(DARK, 'dark');
 export function buildEmailFrameSrcdoc(options: {
 	html: string;
 	plain: boolean;
-	/** The shell is dark. Only plain-text mail follows it; see the module note. */
+	/** Use the dark palette: the shell is dark and this mail stands on it; see the module note. */
 	dark?: boolean;
 	/** The reader said yes to remote images. Anything else keeps the frame offline. */
 	remote?: boolean;
@@ -144,7 +166,7 @@ export function buildEmailFrameSrcdoc(options: {
 	origin?: string;
 }): string {
 	const bodyClass = options.plain ? 'z-email-body z-email-body--plain' : 'z-email-body';
-	const styles = options.dark && options.plain ? DARK_STYLES : LIGHT_STYLES;
+	const styles = options.dark ? DARK_STYLES : LIGHT_STYLES;
 	return `<!doctype html>
 <html>
 <head>

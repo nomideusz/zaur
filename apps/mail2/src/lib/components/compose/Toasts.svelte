@@ -3,16 +3,13 @@
 	import type { ToastTone } from '#lib/compose/store.svelte.ts';
 
 	/**
-	 * Notification cards in the inspiration's vocabulary: a white 10px card with
-	 * a tone-coloured accent bar on the left, the message as the title, and a
-	 * tactile action button (not a bare link) plus a dismiss X.
-	 *
-	 * That accent bar is where `.z-railed` came from, so the toast wears the
-	 * real thing — the tone in place of a person's hue.
+	 * A notice floats as a menu does: the surface step, a float-edge line, 7px.
+	 * Its tone is a 7px dot before the words (a hue is a mark, never a bar or a
+	 * fill); a plain notice has none. Then an outline action and a dismiss X.
 	 */
-	// A tone is a channel's solid: correspondence, confirmed, needs, discard.
-	const TONE: Record<ToastTone, string> = {
-		info: 'var(--z-accent)',
+	// A tone is a channel's solid: confirmed, needs, discard.
+	const TONE: Record<ToastTone, string | null> = {
+		info: null,
 		success: 'var(--z-ch-confirmed-solid)',
 		warning: 'var(--z-ch-needs-solid)',
 		error: 'var(--z-ch-discard-solid)'
@@ -23,34 +20,43 @@
 	 * a notice must never land on it. Same store, so this costs no plumbing.
 	 */
 	const docked = $derived(compose.drafts.some((draft) => draft.stage === 'minimized'));
+	/**
+	 * A window in Focus reaches almost to the bottom edge, and on a phone every
+	 * open draft is a sheet whose action bar is the bottom edge: a notice there
+	 * sat on Send for as long as it stayed. In Focus it stands above the bar; on
+	 * a phone, under the sheet's head.
+	 */
+	const focused = $derived(compose.drafts.some((draft) => draft.stage === 'maximized'));
+	const writing = $derived(compose.drafts.some((draft) => draft.stage !== 'minimized'));
 </script>
 
 {#if compose.toasts.length > 0}
 	<!--
-		Centred, because the bottom corners are both spoken for: the sidebar's
-		New message button sits bottom left (and the message list does when the
-		sidebar is collapsed), the compose dock bottom right. The middle is the
-		one strip of the bottom edge that nothing persistent occupies, and a
-		notice that covers a message row for three seconds costs nothing.
+		Centred, because the bottom right is the compose dock's, and the left is
+		the sidebar's sections and account. The middle is the one strip of the
+		bottom edge that nothing persistent occupies, and a notice that covers a
+		message row for three seconds costs nothing.
 
 		Above every compose panel and the popovers a panel opens (one over its
 		own `z`, which climbs each time a panel is raised): Undo send is a
 		notice's button, and a tall panel reaches the bottom centre.
 	-->
-	<div class="z-toasts absolute flex flex-col items-center gap-2" style:z-index={compose.zTop + 2} data-docked={docked}>
+	<div class="z-toasts absolute flex flex-col items-center gap-2" style:z-index={compose.zTop + 2} data-docked={docked} data-focused={focused} data-writing={writing}>
 		{#each compose.toasts as toast (toast.id)}
+			{@const tone = TONE[toast.tone ?? 'info']}
 			<div
-				class="z-railed flex max-w-[min(380px,calc(100vw-3rem))] items-center gap-2.5 rounded-[10px] border border-[var(--z-line)] bg-[var(--z-surface)] py-2.5 pr-2 pl-[18px] shadow-[var(--z-shadow-menu)] max-md:max-w-none max-md:py-1.5 max-md:pr-1.5"
-				style:--z-rail={TONE[toast.tone ?? 'info']}
-				style:--z-rail-inset="10px"
+				class="flex max-w-[min(380px,calc(100vw-3rem))] items-center gap-2.5 rounded-[7px] border border-[var(--z-float-edge)] bg-[var(--z-surface)] py-2.5 pr-2 pl-3.5 max-md:max-w-none max-md:py-1.5 max-md:pr-1.5"
 				role="status"
 			>
+				{#if tone}
+					<span class="size-[7px] shrink-0 rounded-full" style:background-color={tone} aria-hidden="true"></span>
+				{/if}
 				<!-- On a phone the two controls are thumb-sized: Undo send is time-limited, and this is its only button. -->
 				<p class="min-w-0 flex-1 text-[13px] font-medium text-[var(--z-body)] max-md:py-1.5 max-md:text-[14px]">{toast.text}</p>
 				{#if toast.actionLabel}
 					<button
 						type="button"
-						class="btn-tactile shrink-0 !h-[26px] !rounded-[6px] !px-2.5 !text-[12px] !font-semibold max-md:!h-11 max-md:!rounded-[8px] max-md:!px-4 max-md:!text-[14px]"
+						class="btn-tactile shrink-0 !h-[26px] !rounded-[5px] !px-2.5 !text-[12px] !font-semibold max-md:!h-11 max-md:!px-4 max-md:!text-[14px]"
 						onclick={() => compose.runToastAction(toast.id)}
 					>
 						{toast.actionLabel}
@@ -85,6 +91,17 @@
 		bottom: 104px;
 	}
 
+	/* Focus: the window ends 32px from the edge and its action bar is 53px. */
+	@media (min-width: 768px) {
+		.z-toasts[data-focused='true'] {
+			bottom: 96px;
+		}
+		/* With the formatting row open over the bar, above that row too (it is 41px). */
+		:global(body:has([role='dialog'][aria-modal='true'][data-formatting])) .z-toasts[data-focused='true'] {
+			bottom: 137px;
+		}
+	}
+
 	/*
 	 * A phone has no status line and no sidebar in the layout, so the notice
 	 * spans the width — but the dock is a strip on the same edge there, so the
@@ -101,6 +118,16 @@
 
 		.z-toasts[data-docked='true'] {
 			bottom: calc(var(--z-tabbar-h, 0px) + 68px);
+		}
+
+		/*
+		 * A sheet's bottom edge is its action bar, the formatting grid above it,
+		 * and the keyboard over both: a notice goes under the sheet's head, the
+		 * one place that is on screen and holds no button.
+		 */
+		.z-toasts[data-writing='true'] {
+			top: calc(env(safe-area-inset-top, 0px) + 68px);
+			bottom: auto;
 		}
 	}
 </style>
