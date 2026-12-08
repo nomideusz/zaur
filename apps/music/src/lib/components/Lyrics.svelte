@@ -92,28 +92,30 @@
 		margin: 0;
 		padding: 5px 8px;
 		border: 0;
-		border-radius: 8px;
+		border-radius: 5px;
 		background: none;
 		color: var(--z-ink);
 		font: inherit;
-		font-size: 17px;
+		font-size: 16px;
 		font-weight: 600;
 		line-height: 1.4;
 		text-align: left;
 	}
+	/* The line being sung is the ink; what is to come is muted, what has gone is soft and light (soft is the lightest ink words may wear). */
 	button.line {
-		color: var(--z-soft);
+		color: var(--z-muted);
 		cursor: pointer;
 	}
 	button.line.past {
-		color: var(--z-muted);
+		color: var(--z-soft);
+		font-weight: 400;
 	}
 	button.line.now {
 		color: var(--z-ink);
 	}
 	@media (hover: hover) {
 		button.line:hover {
-			background: var(--z-hover);
+			background: color-mix(in oklab, var(--z-ink) 5%, transparent);
 		}
 	}
 	@media (prefers-reduced-motion: no-preference) {
@@ -126,6 +128,6 @@
 	}
 	.empty {
 		margin: 6px 0 0;
-		color: var(--z-soft);
+		color: var(--z-muted);
 	}
 </style>

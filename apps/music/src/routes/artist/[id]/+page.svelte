@@ -23,10 +23,9 @@
 	<header class="hero">
 		<Cover id={artist.coverArt} size={300} class="w-28 shrink-0 !rounded-full" />
 		<div class="min-w-0">
-			<span class="z-caption">Artist</span>
 			<h1>{artist.name}</h1>
 			<p class="z-caption">
-				{albums.length} {albums.length === 1 ? 'album' : 'albums'} · {songs.length} {songs.length === 1 ? 'song' : 'songs'}
+				Artist · {albums.length} {albums.length === 1 ? 'album' : 'albums'} · {songs.length} {songs.length === 1 ? 'song' : 'songs'}
 			</p>
 			<div class="actions mt-3">
 				<button class="btn-tactile btn-primary tall" type="button" onclick={() => player.play(songs)} disabled={!songs.length}>
@@ -101,13 +100,6 @@
 		display: flex;
 		align-items: center;
 		gap: 20px;
-	}
-	h1 {
-		margin: 0;
-		color: var(--z-ink);
-		font-size: clamp(22px, 4vw, 32px);
-		font-weight: 700;
-		line-height: 1.15;
 	}
 	p {
 		margin: 4px 0 0;

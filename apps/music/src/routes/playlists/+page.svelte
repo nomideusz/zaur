@@ -55,8 +55,8 @@
 		{#each lists as list (list.id)}
 			<a class="tile" href="/playlist/{list.id}">
 				<Cover id={list.coverArt} class="mb-1.5" />
-				<span class="truncate font-semibold text-[var(--z-ink)]">{list.name}</span>
-				<span class="z-caption truncate">
+				<span class="truncate text-[13px] font-semibold text-[var(--z-ink)]">{list.name}</span>
+				<span class="truncate text-[12px] text-[var(--z-muted)]">
 					{list.songCount ?? 0} {list.songCount === 1 ? 'song' : 'songs'} · {shared && list.owner ? `by ${list.owner}` : formatTime(list.duration)}
 				</span>
 			</a>

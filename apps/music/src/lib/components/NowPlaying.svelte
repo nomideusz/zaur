@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { formatTime, isStarred, player, tintOf, toggleStar } from '#lib/player.svelte';
+	import { formatTime, isStarred, player, toggleStar } from '#lib/player.svelte';
 	import Cover from './Cover.svelte';
 	import Icon from './Icon.svelte';
 	import Lyrics from './Lyrics.svelte';
@@ -57,7 +57,7 @@
 </script>
 
 <!-- A click that lands on the dialog itself is on the backdrop: everything inside is covered by its children. -->
-<dialog bind:this={dialog} class="sheet" style:--tint={tintOf(song?.coverArt) || undefined} tabindex="-1" aria-label="Now playing" onclose={close}
+<dialog bind:this={dialog} class="sheet" tabindex="-1" aria-label="Now playing" onclose={close}
 	class:pulled={pull > 0}
 	style:translate={pull ? `0 ${pull}px` : undefined}
 	ontouchstart={grab}
@@ -216,9 +216,8 @@
 		padding: 0 0 env(safe-area-inset-bottom);
 		border: 0;
 		flex-direction: column;
-		/* The cover's colour washes down from the top, as in a phone's own player. */
-		background: linear-gradient(color-mix(in oklab, var(--tint, var(--z-surface)) 38%, var(--z-surface)), var(--z-surface) 75%)
-			var(--z-surface);
+		/* What is open: the surface step, plain. The cover is the only colour here. */
+		background: var(--z-surface);
 		color: inherit;
 		outline: none;
 	}
@@ -267,8 +266,6 @@
 		flex-shrink: 0;
 		align-self: center;
 		width: min(100%, 40dvh);
-		border-radius: 12px;
-		box-shadow: var(--z-shadow-menu);
 	}
 	.about {
 		display: flex;
@@ -286,7 +283,7 @@
 		line-clamp: 2;
 		color: var(--z-ink);
 		font-size: 20px;
-		font-weight: 650;
+		font-weight: 700;
 		line-height: 1.25;
 	}
 	.about p {
@@ -312,8 +309,10 @@
 	}
 	@media (hover: hover) {
 		.about a:hover {
-			color: var(--z-accent-ink);
+			color: var(--z-ink);
 			text-decoration: underline;
+			text-decoration-thickness: 1px;
+			text-underline-offset: 0.18em;
 		}
 	}
 	.starred {
@@ -350,51 +349,43 @@
 		min-width: 0;
 		accent-color: var(--z-accent);
 	}
-	/* A toggle that is on: the accent, and a dot so it is not told by colour alone. */
-	.on {
-		position: relative;
-		color: var(--z-accent);
+	/* A toggle that is on is pressed: one step darker, as a pressed segment is. */
+	.on,
+	.on:hover {
+		background: var(--z-selected);
+		color: var(--z-ink);
 	}
-	.on::after {
-		content: '';
-		position: absolute;
-		bottom: 3px;
-		width: 4px;
-		height: 4px;
-		border-radius: 999px;
-		background: currentColor;
-	}
+	/* The one filled control: a control's corner at a thumb's size. */
 	.play {
-		position: relative;
 		display: grid;
 		place-items: center;
-		width: 64px;
-		height: 64px;
+		width: 72px;
+		height: 56px;
 		border: 1px solid var(--z-accent-edge);
-		border-radius: 999px;
+		border-radius: 5px;
 		background: var(--z-accent);
 		color: var(--z-accent-fg);
-		box-shadow: var(--z-shadow-primary);
 		cursor: pointer;
+		transition: background-color 120ms ease;
 	}
-	/* Loading or buffering: a ring turns around the button (after a beat, so a quick start shows nothing). */
-	.play::after {
-		content: '';
-		position: absolute;
-		inset: -6px;
-		border: 2px solid transparent;
-		border-top-color: var(--z-accent);
-		border-radius: inherit;
-		opacity: 0;
+	@media (hover: hover) {
+		.play:hover {
+			background: var(--z-accent-edge);
+		}
 	}
-	.play.waiting::after {
-		opacity: 1;
-		transition: opacity 0.2s 0.3s;
-		animation: turn 0.8s linear infinite;
+	/* Loading or buffering: the glyph breathes (after a beat, so a quick start shows nothing). */
+	.play.waiting :global(svg) {
+		animation: wait 1.2s ease-in-out 0.3s infinite;
 	}
-	@keyframes turn {
-		to {
-			transform: rotate(360deg);
+	@keyframes wait {
+		50% {
+			opacity: 0.3;
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.play.waiting :global(svg) {
+			animation: none;
+			opacity: 0.5;
 		}
 	}
 
@@ -405,8 +396,8 @@
 			width: min(880px, 92vw);
 			margin: 0 auto;
 			padding: 0;
-			border-radius: 14px;
-			box-shadow: var(--z-shadow-panel);
+			border: 1px solid var(--z-float-edge);
+			border-radius: 7px;
 			overflow: hidden;
 		}
 		/* The queue scrolls by itself; the player beside it stays put. */
@@ -423,17 +414,17 @@
 			padding-bottom: 24px;
 			overflow-y: auto;
 		}
-		/* Out to the panel's edge and into the gap, or the scroller would cut the cover's shadow… */
 		.stage {
 			width: auto;
 			max-width: none;
-			margin: 0 -24px;
-			padding-inline: 24px;
 		}
-		/* …and the focus rings along the queue's edge. */
-		.body > :global(.queue) {
-			margin: -4px -4px 0;
-			padding: 4px 4px 24px;
+		/* A seam between the player and what is next, as between any two panes. */
+		.body > :global(.queue),
+		.body > :global(.lyrics) {
+			/* Out by the rows' own inset on the right, so they end where the panel's padding does and nothing overflows sideways. */
+			margin-right: -14px;
+			padding: 0 14px 24px 24px;
+			border-left: 1px solid var(--z-hairline);
 		}
 		/* Here the window's height is the limit: what is left of it once the controls have theirs. */
 		.stage :global(.art) {

@@ -32,9 +32,9 @@
 		place-items: center;
 		aspect-ratio: 1;
 		overflow: hidden;
-		border-radius: 8px;
+		/* A control's corner; the small ones in rows ask for 3px. No shadow, no edge: the picture is the edge. */
+		border-radius: 5px;
 		background: var(--z-sunken);
-		box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--z-ink) 6%, transparent);
 	}
 	img {
 		width: 100%;

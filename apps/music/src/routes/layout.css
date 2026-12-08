@@ -19,8 +19,8 @@ html {
 }
 
 /*
- * What the browser draws by itself wears the palette too: the scrollbars (a shelf's runs under
- * every row of tiles), the caret and selected text. Both themes, through the tokens.
+ * What the browser draws by itself wears the palette too: the scrollbars, the
+ * caret and selected text. Both themes, through the tokens.
  */
 :root {
 	scrollbar-color: var(--z-line) transparent;
@@ -48,8 +48,9 @@ img {
 		padding: calc(16px + env(safe-area-inset-top)) 16px 32px;
 	}
 	@media (min-width: 768px) {
+		/* 15px over a 32px head: the page's title sits level with the wordmark in the column beside it (its 62px head). */
 		.page {
-			padding: 28px 32px 48px;
+			padding: 15px 32px 48px;
 		}
 	}
 	.page-head {
@@ -58,14 +59,32 @@ img {
 		align-items: center;
 		justify-content: space-between;
 		gap: 12px;
-		margin-bottom: 18px;
+		min-height: 32px;
+		margin-bottom: 16px;
 	}
+	/* The suite's Title. */
 	.page-head h1 {
 		margin: 0;
 		color: var(--z-ink);
-		font-size: 24px;
+		font-size: 20px;
 		font-weight: 700;
+		line-height: 28px;
+		letter-spacing: -0.005em;
+	}
+	/* A record's, an artist's or a playlist's own name: the Headline, the largest words in the suite. */
+	.hero h1 {
+		margin: 0;
+		color: var(--z-ink);
+		font-size: 22px;
+		font-weight: 700;
+		line-height: 1.15;
 		letter-spacing: -0.01em;
+		text-wrap: balance;
+	}
+	@media (min-width: 768px) {
+		.hero h1 {
+			font-size: 26px;
+		}
 	}
 	.actions {
 		display: flex;
@@ -73,30 +92,46 @@ img {
 		gap: 8px;
 	}
 	.section {
-		margin-top: 28px;
+		margin-top: 26px;
 	}
+	/* A group's heading, as over any list in the suite: more room above it than below, it belongs to what is under it. */
 	.section-head {
 		display: flex;
 		align-items: baseline;
 		justify-content: space-between;
-		margin-bottom: 10px;
+		gap: 12px;
+		margin-bottom: 9px;
 	}
 	.section-head h2 {
 		margin: 0;
-		color: var(--z-ink);
-		font-size: 16px;
-		font-weight: 650;
+		color: var(--z-strong);
+		font-size: 14px;
+		font-weight: 500;
+		line-height: 20px;
 	}
-	.section-head a,
+	/* A link in running words: the ink, underlined. */
 	.link {
-		color: var(--z-accent-ink);
+		color: var(--z-ink);
 		font-size: 13px;
 		font-weight: 600;
+		text-decoration: underline;
+		text-decoration-thickness: 1px;
+		text-underline-offset: 0.18em;
+		cursor: pointer;
+	}
+	/* The soft word at the far end of a heading: what else the group can show. */
+	.section-head a,
+	.section-head .link {
+		flex-shrink: 0;
+		border-radius: 3px;
+		color: var(--z-soft);
+		font-size: 13px;
+		font-weight: 400;
 		text-decoration: none;
 	}
 	.section-head a:hover,
-	.link:hover {
-		text-decoration: underline;
+	.section-head .link:hover {
+		color: var(--z-ink);
 	}
 	/* Tiles grow with a wide screen, rather than only more of them. */
 	.album-grid {
@@ -115,10 +150,18 @@ img {
 		grid-auto-columns: clamp(136px, 10vw, 200px);
 		grid-auto-flow: column;
 		gap: 16px;
-		padding-bottom: 6px;
 		overflow-x: auto;
 		scroll-snap-type: x proximity;
 		scrollbar-width: thin;
+	}
+	/* Where the arrows in its heading turn the shelf, or a finger swipes it, there is no bar to draw under it. */
+	.section:has(.turn) .album-row {
+		scrollbar-width: none;
+	}
+	@media (pointer: coarse) {
+		.album-row {
+			scrollbar-width: none;
+		}
 	}
 	.album-row > * {
 		scroll-snap-align: start;
@@ -130,13 +173,17 @@ img {
 			gap: 12px;
 		}
 	}
+	/* Nothing to show: a sentence where the rows would start, not a picture in the middle. */
 	.empty-note {
-		padding: 24px 0;
+		max-width: 34em;
+		margin: 0;
+		padding: 6px 0 0;
 		color: var(--z-muted);
+		line-height: 1.5;
 	}
 	.btn-tactile.tall {
-		height: 36px;
-		padding: 0 14px;
+		height: 32px;
+		padding: 0 12px;
 	}
 	/* A fingertip's height on a touch screen, like the fields these sit beside. */
 	@media (pointer: coarse) {
@@ -146,7 +193,29 @@ img {
 	}
 	/* The shared placeholder is --z-faint, under 3:1 on a field; here it is often the only label. */
 	.z-field::placeholder {
-		color: var(--z-muted);
+		color: var(--z-soft);
+	}
+	/* The order of a page, as the suite's segmented control. A phone's row scrolls sideways under a thumb. */
+	.sorts {
+		display: flex;
+		margin: -4px 0 18px;
+		overflow-x: auto;
+		scrollbar-width: none;
+	}
+	.sorts .z-group {
+		flex-shrink: 0;
+	}
+	.sorts .z-segment {
+		flex-shrink: 0;
+		text-decoration: none;
+		white-space: nowrap;
+	}
+	@media (pointer: coarse) {
+		.sorts .z-segment {
+			height: 38px;
+			padding: 0 13px;
+			font-size: 14px;
+		}
 	}
 	/* A tap leaves :hover on a button until the next tap lands elsewhere; a touch screen has no hover to show. */
 	@media (hover: none) {

@@ -92,14 +92,14 @@
 		display: flex;
 		align-items: center;
 		gap: 12px;
-		padding: 10px 8px;
+		padding: 10px 0;
 		border-bottom: 1px solid var(--z-hairline);
 	}
 	.thumb {
 		width: 64px;
 		height: 36px;
 		flex-shrink: 0;
-		border-radius: 4px;
+		border-radius: 3px;
 		background: var(--z-sunken);
 		object-fit: cover;
 	}
@@ -109,21 +109,21 @@
 		width: 32px;
 		height: 32px;
 		flex-shrink: 0;
-		border-radius: 999px;
-		background: var(--z-sunken);
+		/* A small outlined tile; the state is its glyph, and its hue only when it is done or failed. */
+		border: 1px solid var(--z-line);
+		border-radius: 4px;
 		color: var(--z-muted);
 	}
 	.state.done {
-		background: var(--z-ch-confirmed-fill);
+		border-color: var(--z-ch-confirmed-stroke);
 		color: var(--z-ch-confirmed-ink);
 	}
 	.state.failed {
-		background: var(--z-ch-discard-fill);
-		color: var(--z-ch-discard-ink);
+		border-color: var(--z-ch-discard-stroke);
+		color: var(--z-danger);
 	}
 	.state.downloading {
-		background: var(--z-accent-soft);
-		color: var(--z-accent-ink);
+		color: var(--z-ink);
 	}
 	.text {
 		display: flex;
@@ -186,10 +186,9 @@
 		}
 	}
 	.bar {
-		height: 3px;
+		height: 2px;
 		margin-top: 6px;
-		border-radius: 999px;
-		background: var(--z-sunken);
+		background: var(--z-hairline);
 		overflow: hidden;
 	}
 	.bar span {

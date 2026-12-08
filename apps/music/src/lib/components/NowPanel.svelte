@@ -1,16 +1,20 @@
 <script lang="ts">
-	import { isStarred, player, tintOf, toggleStar } from '#lib/player.svelte';
+	import { isStarred, player, toggleStar } from '#lib/player.svelte';
 	import Cover from './Cover.svelte';
 	import Icon from './Icon.svelte';
 	import Lyrics from './Lyrics.svelte';
 	import Queue from './Queue.svelte';
 
-	/** Now playing beside the page, on a wide screen: the cover, the song, and the queue. Not modal. */
+	/**
+	 * Now playing beside the page, on a wide screen: the cover, the song, and the
+	 * queue. Not modal. What is open, so it stands on the surface step with a
+	 * seam down its side; the cover is the only colour in it.
+	 */
 	const song = $derived(player.current);
 </script>
 
 {#if song}
-	<aside class="panel" tabindex="-1" aria-label="Now playing" style:--tint={tintOf(song.coverArt) || undefined}>
+	<aside class="panel" tabindex="-1" aria-label="Now playing">
 		<header>
 			<span class="z-caption">Now playing</span>
 			<button class="z-icon-btn !size-8" type="button" aria-label="Hide" title="Hide" onclick={() => player.show()}>
@@ -58,10 +62,10 @@
 		flex-direction: column;
 		gap: 14px;
 		min-height: 0;
-		padding: 12px 16px 16px;
+		padding: 0 14px 16px;
 		overflow-y: auto;
 		border-left: 1px solid var(--z-hairline);
-		background: linear-gradient(color-mix(in oklab, var(--tint, var(--z-surface)) 22%, var(--z-surface)), var(--z-surface) 420px);
+		background: var(--z-surface);
 		outline: none;
 	}
 	/* It scrolls as a whole: nothing in it is squeezed to fit. */
@@ -72,14 +76,14 @@
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
+		height: 45px;
+		margin: 0 -6px -6px 0;
 	}
 	header .z-caption {
 		margin: 0;
 	}
 	.panel :global(.art) {
 		width: 100%;
-		border-radius: 10px;
-		box-shadow: var(--z-shadow-menu);
 	}
 	.about {
 		display: flex;
@@ -90,9 +94,9 @@
 	h2 {
 		margin: 0;
 		color: var(--z-ink);
-		font-size: 18px;
-		font-weight: 650;
-		line-height: 1.25;
+		font-size: 16px;
+		font-weight: 700;
+		line-height: 1.3;
 	}
 	p {
 		margin: 2px 0 0;
@@ -106,13 +110,18 @@
 		text-decoration: none;
 	}
 	a:hover {
-		color: var(--z-accent-ink);
+		color: var(--z-ink);
 		text-decoration: underline;
+		text-decoration-thickness: 1px;
+		text-underline-offset: 0.18em;
 	}
 	.starred {
 		color: var(--z-ch-flagged-solid);
 	}
-	.on {
-		color: var(--z-accent);
+	/* A toggle that is on is pressed: one step darker, as a pressed segment is. */
+	.on,
+	.on:hover {
+		background: var(--z-selected);
+		color: var(--z-ink);
 	}
 </style>

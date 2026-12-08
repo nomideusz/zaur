@@ -67,7 +67,9 @@
 	let heading = $state('');
 	function scrolled() {
 		const h1 = main.querySelector('h1');
-		const under = main.getBoundingClientRect().top + bar.offsetHeight;
+		// A page with Back starts below the bar; any other has its heading where the bar is, and the
+		// bar is clear until that heading has all but left.
+		const under = main.getBoundingClientRect().top + (up ? bar.offsetHeight : 8);
 		// A heading only for screen readers (Search's) is 1px at the very top: there, any scroll counts.
 		solid = h1 && h1.offsetWidth > 1 ? h1.getBoundingClientRect().bottom < under : main.scrollTop > 0;
 		if (solid) heading = h1?.textContent?.trim() ?? '';
@@ -200,6 +202,10 @@
 	// The phone's row has no Playlists, Favourites or Account: they hang off Home, so Home is lit for them.
 	const isCurrentTab = (href: string) =>
 		isCurrent(href) || (href === '/' && ['/playlists', '/favourites', '/account'].some(isCurrent));
+	// The sidebar's row for where you are sits one step darker. With one of your own playlists
+	// open that row is the place, and Playlists above it is only bold ('page').
+	const ownOpen = $derived(playlists.some((list) => path === `/playlist/${list.id}`));
+	const marked = (href: string) => (!isCurrent(href) ? undefined : href === '/playlists' && ownOpen ? 'page' : 'true');
 
 	async function openSearch() {
 		// From Now playing, visit() closes the sheet first: Back is then the page, not the sheet again.
@@ -252,37 +258,51 @@
 <svelte:window onkeydown={shortcut} onpointerdown={press} />
 
 <div class="shell" class:paneled={wide.current && player.panel && player.current}>
-	<aside class="side">
-		<a class="brand" href="/">
-			<Mark />
-			<span>Zaur Music</span>
-		</a>
-		<nav aria-label="Sections">
-			{#each sections as section (section.href)}
-				<a href={section.href} class="navlink" aria-current={isCurrent(section.href) ? 'page' : undefined}>
-					<Icon name={section.icon} />
-					{section.label}
-				</a>
-			{/each}
-			{#if playlists.length}
-				<h2 class="z-caption">Your playlists</h2>
-				{#each playlists as list (list.id)}
-					<a href="/playlist/{list.id}" class="navlink list" aria-current={page.url.pathname === `/playlist/${list.id}` ? 'page' : undefined}>
-						{list.name}
-					</a>
+	<!-- The suite's left column, as Mail has it: the name of the place, its sections, your own lists, whose account. -->
+	<aside class="side" aria-label="Library">
+		<div class="side-head">
+			<a class="z-wordmark" href="/" aria-label="Zaur Music, home">
+				<Mark class="w-[24px]" />
+				<span>Zaur Music</span>
+			</a>
+		</div>
+		<nav class="side-scroll" aria-label="Sections">
+			<ul class="rows" role="list">
+				{#each sections as section (section.href)}
+					<li>
+						<a href={section.href} class="z-nav-row" aria-current={marked(section.href)}>
+							<span class="z-nav-glyph"><Icon name={section.icon} class="size-[19px]" /></span>
+							<span class="min-w-0 flex-1 truncate">{section.label}</span>
+						</a>
+					</li>
 				{/each}
+			</ul>
+			{#if playlists.length}
+				<div class="z-seam mx-1 mt-[13px] mb-[9px]" aria-hidden="true"></div>
+				<h2 class="z-caption mb-1 px-2.5">Your playlists</h2>
+				<ul class="rows" role="list">
+					{#each playlists as list (list.id)}
+						<li>
+							<a href="/playlist/{list.id}" class="z-nav-row" aria-current={path === `/playlist/${list.id}` ? 'true' : undefined}>
+								<span class="min-w-0 flex-1 truncate">{list.name}</span>
+							</a>
+						</li>
+					{/each}
+				</ul>
 			{/if}
 		</nav>
 		{#if user}
-			<form class="account" method="POST" action="/auth/logout" onsubmit={submit}>
-				<a class="who" href="/account" title="Account" aria-current={isCurrent('/account') ? 'page' : undefined}>
-					<span class="name">{user.name}</span>
-					<span class="email z-mono">{user.email}</span>
-				</a>
-				<button class="z-icon-btn !size-8 pointer-coarse:!size-11" type="submit" aria-label="Sign out" title="Sign out">
-					<Icon name="logout" />
-				</button>
-			</form>
+			<div class="side-foot">
+				<div class="z-seam mx-1 mb-[9px]" aria-hidden="true"></div>
+				<form class="flex items-center gap-1" method="POST" action="/auth/logout" onsubmit={submit}>
+					<a class="z-nav-row min-w-0 flex-1" href="/account" title="Account: {user.name}" aria-current={isCurrent('/account') ? 'true' : undefined}>
+						<span class="z-mono min-w-0 flex-1 truncate text-[12px] text-[var(--z-muted)]">{user.email}</span>
+					</a>
+					<button class="z-icon-btn !size-[29px] shrink-0 pointer-coarse:!size-10" type="submit" aria-label="Sign out" title="Sign out">
+						<Icon name="logout" />
+					</button>
+				</form>
+			</div>
 		{/if}
 	</aside>
 
@@ -307,7 +327,7 @@
 		<!-- The live region is always there; what it says comes and goes. -->
 		<div class="notice" role="status" popover="manual" bind:this={line} style:--lift={lift} style:top={drop || undefined} style:bottom={drop ? 'auto' : undefined}>
 			{#if notice.text}
-				<p class="z-railed" transition:fade={{ duration: 120 }}>{notice.text}</p>
+				<p transition:fade={{ duration: 120 }}>{notice.text}</p>
 			{/if}
 		</div>
 		<PlayerBar />
@@ -366,28 +386,23 @@
 		height: calc(48px + env(safe-area-inset-top));
 		margin-bottom: calc(-48px - env(safe-area-inset-top));
 		padding: env(safe-area-inset-top) 6px 0;
+		border-bottom: 1px solid transparent;
 		/* Clear, it lets taps through to the page; only Back takes them. */
 		pointer-events: none;
 		transition:
 			background-color 0.15s,
-			box-shadow 0.15s;
+			border-color 0.15s;
 	}
+	/* Once the page is under it, it is the page's own ground with a seam beneath. */
 	.top.solid {
-		background: color-mix(in srgb, var(--z-surface) 80%, transparent);
-		box-shadow: 0 1px 0 var(--z-hairline);
-		backdrop-filter: blur(16px) saturate(1.6);
-		-webkit-backdrop-filter: blur(16px) saturate(1.6);
+		border-bottom-color: var(--z-hairline);
+		background: var(--z-canvas);
 		pointer-events: auto;
 	}
+	/* Back keeps the ground under it while the page's head scrolls past. */
 	.back {
-		border-radius: 999px;
+		background: var(--z-canvas);
 		pointer-events: auto;
-	}
-	/* Over a cover, Back still has something under it. */
-	.top:not(.solid) .back {
-		background: color-mix(in srgb, var(--z-surface) 70%, transparent);
-		-webkit-backdrop-filter: blur(8px);
-		backdrop-filter: blur(8px);
 	}
 	.top .title {
 		overflow: hidden;
@@ -396,7 +411,7 @@
 		background: none;
 		color: var(--z-ink);
 		font-size: 15px;
-		font-weight: 650;
+		font-weight: 600;
 		white-space: nowrap;
 		text-overflow: ellipsis;
 		opacity: 0;
@@ -409,23 +424,24 @@
 	.backed > :global(.page) {
 		padding-top: calc(48px + env(safe-area-inset-top));
 	}
-	/* A page is on its way: a line along the top, unless it is there before anyone could look. */
+	/* A page is on its way: a short rule runs along the top, unless the page is there before anyone could look. */
 	.loading {
 		grid-area: main;
 		z-index: 3;
 		height: 2px;
-		background: linear-gradient(90deg, transparent, var(--z-accent), transparent) 0 0 / 40% 100% no-repeat;
+		background: linear-gradient(var(--z-ink), var(--z-ink)) 0 0 / 30% 100% no-repeat;
 		animation: loading 1.1s linear 150ms infinite backwards;
 		pointer-events: none;
 	}
 	@keyframes loading {
 		from {
-			background-position-x: -70%;
+			background-position-x: -45%;
 		}
 		to {
-			background-position-x: 170%;
+			background-position-x: 145%;
 		}
 	}
+	/* What is playing is what is open: the surface step, a seam above it. */
 	.dock {
 		position: relative;
 		grid-area: dock;
@@ -450,26 +466,24 @@
 		background: none;
 		pointer-events: none;
 	}
+	/* It floats: the surface, the floating edge, the floating corner. No shadow, no bar down its side. */
 	.notice p {
-		--z-rail: var(--z-accent);
-		--z-rail-inset: 9px;
 		max-width: 380px;
 		margin: 0;
-		padding: 9px 14px 9px 18px;
-		border: 1px solid var(--z-line);
-		border-radius: 10px;
+		padding: 8px 13px;
+		border: 1px solid var(--z-float-edge);
+		border-radius: 7px;
 		background: var(--z-surface);
-		color: var(--z-body);
+		color: var(--z-ink);
 		font-size: 13px;
 		font-weight: 500;
-		box-shadow: var(--z-shadow-menu);
 	}
 	.tabs {
 		display: grid;
 		grid-auto-columns: 1fr;
 		grid-auto-flow: column;
 		height: 56px;
-		border-top: 1px solid var(--z-line);
+		border-top: 1px solid var(--z-hairline);
 		background: var(--z-surface);
 	}
 	.tabs a {
@@ -479,7 +493,7 @@
 		justify-content: center;
 		gap: 3px;
 		color: var(--z-muted);
-		font-size: 11px;
+		font-size: 12px;
 		font-weight: 600;
 		text-decoration: none;
 	}
@@ -491,27 +505,27 @@
 		border-radius: 999px;
 	}
 	.tabs a[aria-current='page'] {
-		color: var(--z-accent-ink);
+		color: var(--z-ink);
 	}
 	.tabs a[aria-current='page'] .pill {
-		background: var(--z-accent-soft);
+		background: var(--z-selected);
 	}
 
 	@media (min-width: 768px) {
 		.shell {
-			grid-template-columns: calc(232px + env(safe-area-inset-left)) minmax(0, 1fr);
+			grid-template-columns: calc(var(--z-sidebar-width) + env(safe-area-inset-left)) minmax(0, 1fr);
 			grid-template-areas: 'side main' 'dock dock';
 		}
+		/* The working ground, like the page beside it: a seam between them and nothing more. */
 		.side {
 			grid-area: side;
 			display: flex;
 			flex-direction: column;
 			min-height: 0;
-			padding: 16px 12px 12px calc(12px + env(safe-area-inset-left));
-			/* A phone on its side is too short for the list and the account: scroll, don't clip. */
-			overflow-y: auto;
+			padding-left: env(safe-area-inset-left);
 			border-right: 1px solid var(--z-hairline);
-			background: var(--z-surface);
+			background: var(--z-canvas);
+			user-select: none;
 		}
 		.main {
 			padding-left: 0;
@@ -521,17 +535,23 @@
 			padding-inline: 20px;
 		}
 		.top .title {
+			font-size: 14px;
 			text-align: left;
 		}
 		/* Playlists, Favourites and Account are in the sidebar here: nothing to go back up to. */
 		.phone-back .top .back {
 			visibility: hidden;
 		}
+		/* With no Back before it, the bar's title stands where the page's own did: at the page's left edge (20 + 12 = its 32px). */
+		.top:not(:has(.back)),
+		.phone-back .top {
+			grid-template-columns: 12px minmax(0, 1fr) 44px;
+		}
 		.backed:not(.phone-back) > :global(.page) {
 			padding-top: 56px;
 		}
 		.phone-back > :global(.page) {
-			padding-top: 28px;
+			padding-top: 20px;
 		}
 		.tabs {
 			display: none;
@@ -543,7 +563,7 @@
 	}
 	@media (min-width: 1280px) {
 		.shell.paneled {
-			grid-template-columns: calc(232px + env(safe-area-inset-left)) minmax(0, 1fr) calc(320px + env(safe-area-inset-right));
+			grid-template-columns: calc(var(--z-sidebar-width) + env(safe-area-inset-left)) minmax(0, 1fr) calc(320px + env(safe-area-inset-right));
 			grid-template-areas: 'side main panel' 'dock dock dock';
 		}
 		.shell > :global(.panel) {
@@ -551,87 +571,40 @@
 			display: flex;
 		}
 	}
-	.brand {
-		display: flex;
-		align-items: center;
-		gap: 10px;
-		padding: 4px 8px 18px;
-		color: var(--z-ink);
-		font-size: 16px;
-		font-weight: 700;
-		text-decoration: none;
-	}
-	.side nav {
-		display: flex;
-		flex: 1 0 auto;
-		flex-direction: column;
-		gap: 2px;
-	}
-	.side h2 {
-		margin: 18px 10px 4px;
-	}
-	.navlink.list {
-		display: block;
-		overflow: hidden;
-		height: 30px;
-		line-height: 30px;
-		color: var(--z-muted);
-		white-space: nowrap;
-		text-overflow: ellipsis;
-	}
-	.navlink {
-		display: flex;
-		align-items: center;
-		gap: 10px;
-		height: 34px;
-		padding: 0 10px;
-		border-radius: 8px;
-		color: var(--z-strong);
-		font-weight: 500;
-		text-decoration: none;
-	}
-	.navlink:hover {
-		background: var(--z-hover);
-	}
-	.navlink[aria-current='page'] {
-		background: var(--z-accent-tint);
-		color: var(--z-accent-ink);
-		font-weight: 600;
-	}
-	.account {
-		display: flex;
+	.side-head {
 		flex-shrink: 0;
-		align-items: center;
-		gap: 8px;
-		padding: 10px 8px 0;
-		border-top: 1px solid var(--z-hairline);
+		padding: 0 12px 0 16px;
 	}
-	.who {
-		display: flex;
-		flex: 1;
-		flex-direction: column;
-		min-width: 0;
-		margin: -4px -6px;
-		padding: 4px 6px;
-		border-radius: 8px;
+	.z-wordmark {
 		text-decoration: none;
 	}
-	.who:hover,
-	.who[aria-current='page'] {
-		background: var(--z-hover);
+	/* A phone on its side is too short for the list and the account: the list scrolls, the account stays. */
+	.side-scroll {
+		flex: 1;
+		min-height: 0;
+		padding: 0 10px 12px 12px;
+		overflow-y: auto;
+		scrollbar-width: thin;
 	}
-	.name,
-	.email {
-		overflow: hidden;
-		white-space: nowrap;
-		text-overflow: ellipsis;
+	.side-foot {
+		flex-shrink: 0;
+		padding: 0 10px 13px 12px;
 	}
-	.name {
-		color: var(--z-ink);
-		font-weight: 600;
+	.rows {
+		display: flex;
+		flex-direction: column;
+		gap: 3px;
+		margin: 0;
+		padding: 0;
+		list-style: none;
 	}
-	.email {
-		color: var(--z-soft);
-		font-size: 11.5px;
+	.side .z-nav-row {
+		text-decoration: none;
+	}
+	/* Under a finger (a tablet), a row is tall enough to hit. */
+	@media (pointer: coarse) {
+		.side .z-nav-row {
+			height: 40px;
+		}
 	}
 </style>

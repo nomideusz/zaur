@@ -253,7 +253,7 @@ The source of truth is `packages/ui/src/tokens.css` (tokens, both themes, fonts)
 - Register imports them by path and commits the built `public/app.css`.
 - Every value below is read through a `--z-*` custom property, never hard-coded.
 
-**Scope of this record.** Graphite Seam was built and verified on Zaur Mail (light, dark, desktop, phone). Register only had its stylesheet rebuilt from the new tokens. Zaur Music inherits the tokens and was not opened. Rules below that name a Mail surface (the list row, the letter) are evidenced there; treat the other two apps as inheriting the tokens and primitives, not as verified.
+**Scope of this record.** Graphite Seam was built and verified on Zaur Mail first (light, dark, desktop, phone). Register (sign-up, success, admin) and Zaur Music (every page, the player bar, Now playing beside the page and as a sheet, the queue, the menus) were brought onto it and looked at rendered on 2026-12-08, in both themes at a desktop and a phone width, against local fixtures. Music's touch sizes (44px targets, taller rows under a coarse pointer) are written but were only seen with a mouse pointer. Rules below that name a Mail surface (the list row, the letter) are evidenced there; Music's own parts are under Components.
 
 ## Overview
 
@@ -329,7 +329,7 @@ Amber, pink and violet are the first webmail's label colours, kept so a mark mea
 
 ### Hierarchy
 - **Headline** (700, 26px, 1.2, -0.005em, balanced, max 26em): the open letter's subject. 22px in a panel narrower than 28rem.
-- **Title** (700, 20px on a 28px line): the letter's sender, and the title of an empty or failed panel. The wordmark is 21px/700.
+- **Title** (700, 20px on a 28px line): the letter's sender, the title of an empty or failed panel, and a page's title in Music (Home, Albums). The wordmark is 21px/700. A record's, an artist's or a playlist's own name on its page is the Headline.
 - **Reading** (400, 17px on a 25px line, body ink): the letter's text, held to `--z-measure` (30em, about 60 characters) against the left edge however wide the panel is. A message is written at the same size, line and measure (a plain-text one keeps the mono).
 - **Body** (400, 14px, 1.5): navigation rows, the search field, day headings (500), reader notes. 16px in a phone drawer.
 - **Control** (500, 13px; 600 on the filled button): buttons, menu items, fields. The letter's two actions are 15px/600.
@@ -390,7 +390,7 @@ Corners are small and there are three sizes of them:
 - **5px** for controls: buttons, fields, navigation rows, cards, the attachment box. Small parts inside them are 3px (checkbox, chip, count, keycap, segment) or 4px (menu rows, icon buttons).
 - **7px** for what floats: menus, the compose window, dialogs, toasts.
 
-A full round is kept for the unread dot and the phone tab row's current-section pill. Borders are 1px throughout. Icons are line glyphs on a 16-unit grid with a 1.35 stroke, round caps and joins, drawn in `currentColor`; a state mark on a message row (Important, Flagged) is a solid glyph in its channel's stroke; in the filter menu a label is an 8px dot of the same stroke. A person is their initials in an outline, never a coloured tile.
+A full round is kept for the unread dot, the phone tab row's current-section pill, and an artist's picture in Music. That last one is a content shape, not a control: a person's picture is round and a record's cover is square, so the shape says which is which. A cover takes the control corner (5px; 3px at a row's size) and no shadow or edge. Borders are 1px throughout. Icons are line glyphs on a 16-unit grid with a 1.35 stroke, round caps and joins, drawn in `currentColor`; a state mark on a message row (Important, Flagged) is a solid glyph in its channel's stroke; in the filter menu a label is an 8px dot of the same stroke. A person is their initials in an outline, never a coloured tile.
 
 ## Components
 
@@ -459,16 +459,30 @@ The open message, with nothing around it.
 
 ### Cards / Containers
 - **Card (`z-card`):** 5px radius, a hairline frame on the surface step, no shadow. A 44px head, a body with 16px padding under a hairline, and a foot band on canvas.
-- **Signed-out card (`z-auth-card`):** 7px radius and a line border on the surface step. Used by Mail's sign-in and Register; not re-verified in this pass.
+- **Signed-out card (`z-auth-card`):** 7px radius and a line border on the surface step, with nothing along its top edge and no shadow. Used by Mail's sign-in and Register. Its head is the mark, the wordmark and an outline Beta chip (never an amber fill: amber means something is waiting on you). Zaur's bird keeps its colours there; a deployment without the bird shows the sidebar's envelope in the ink. Mail's offline page is the same card with the tokens written in by hand.
 
 ### Notices
-- **Alert (`z-alert` with a `z-tone-<channel>`):** 5px radius, the channel's stroke as border, its fill as ground, its ink for text, 12.5px. An empty alert hides itself. Errors are discard, success is confirmed, a wait is needs.
+- **Alert (`z-alert` with a `z-tone-<channel>`):** 5px radius, the channel's stroke as border all the way round, its fill as ground, its ink for text, 12.5px, even padding. No bar down one side. An empty alert hides itself. Errors are discard, success is confirmed, a wait is needs.
 - **Note (`z-note`):** a hairline-framed line of muted 12.5px text for standing context with no channel meaning.
 
 ### Small parts
-- **Status chip (`z-chip`):** the label style in a 3px outline, for a status word such as Offline. It does not appear in a message row.
+- **Status chip (`z-chip`):** the label style in a 3px outline, for a status word such as Offline. It does not appear in a message row. With a `z-tone-<channel>` it takes the channel's stroke and ink and stays an outline (Register admin's status line).
 - **Count (`z-count`), keycap (`z-kbd`):** mono 10px/600 in a 19px, 3px-radius outline. Keycaps hide on touch devices.
 - **Avatar (`z-avatar`):** 30px, 5px radius, initials at 11px/700 in a line outline. It takes no tone.
+
+### Zaur Music
+Music is the same frame with a different middle: the left column, a page on the canvas, and what is playing on the surface step.
+- **Left column:** Mail's own: 203px on the canvas behind a hairline, the wordmark at its head (the bird in its colours, "Zaur Music"), then `z-nav-row`s with 19px glyphs. Your playlists are a second group under a seam and a caption, without glyphs. The foot is the account's address in the mono and Sign out. The row for where you are sits on the selected step; with one of your own playlists open, that row is selected and Playlists above it is only bold. A phone has the tab row instead.
+- **Page:** the Title at its head, level with the wordmark, with the page's actions at the far end (one filled: Shuffle all, Play). A group on a page has the list heading (14px/500, strong) and, at its far end, a soft word for what else it shows ("See all", "Show all 12"). A shelf of covers is turned by the arrows in its heading or a swipe and draws no scrollbar. An order (Albums) is the segmented control.
+- **Song row:** the row (`z-line`): 35px, seams inset to the words, hover a 4% ink tint. An album's rows start with the track number in the mono; elsewhere a 24px cover, the title, then artist and album in a column of their own, and the time in the mono at the far end. Narrow (under 620px of list), a covered row is two lines beside a 36 to 40px cover. The playing row is the open row: the surface step, no seam against it, the title bold. The heart and the menu dots are faint glyphs until the row is under the pointer; a favourite's heart is the flagged pink, the one hue on the page that is not a cover.
+- **Tile:** a square cover over a 13px/600 name and a 12px muted line. An artist's tile is the same with a round picture. An album tile's play button is a small filled graphite square in the cover's corner, shown on hover.
+- **Entity head (album, artist, playlist):** the cover or picture, the name as the Headline, one caption line that starts with what it is ("Album · 2015 · 9 songs · 3:14"), then the actions. No label above the name.
+- **Player bar:** the surface step under a hairline, along the bottom. The song at the left, the transport over the seek bar in the middle, volume and the queue at the right. Play is the bar's one filled control, a 5px graphite square; a toggle that is on (shuffle, repeat, the queue) is pressed, on the selected step. While a song loads the play glyph breathes. A phone's bar is the song, Play and Next, with a 2px graphite line for progress along its top.
+- **Now playing:** beside the page on a wide screen (320px on the surface step behind a hairline), a full sheet on a phone, a floating panel (float-edge, 7px) in between. It is plain: the cover is the only colour, and nothing takes a tint from it. The song's title is 16px/700 in the side panel and 20px/700 in the sheet. The queue under it is rows on the same line, two lines beside a 32px cover, under an "Up next" list heading with Clear as a text button.
+- **Menus and cards (`Sheet`):** a native dialog on the surface step with the float-edge line and 7px radius; a song's menu hangs from its dots on a wide screen and rises from the bottom on a phone, square at the bottom edge.
+- **Status line:** Music's toast: the surface step, the float-edge line, 7px, 13px/500 in the ink, above the dock. It has no tone and so no dot.
+- **Empty and failed:** a sentence where the rows would start, under the page's Title when the whole page failed. No picture and nothing centred.
+- **Lyrics:** 16px/600 lines; the one being sung in the ink, those to come muted, those gone soft and regular.
 
 ## Do's and Don'ts
 
@@ -487,11 +501,14 @@ The open message, with nothing around it.
 - **Don't** cast a shadow from anything, or add a third tonal step for emphasis.
 - **Don't** put a hue on the accent, a link, the focus ring or selection.
 - **Don't** wash a row or a panel in a channel colour, or use a channel hue as decoration.
+- **Don't** tint a panel from a picture in it (a cover's colour behind Now playing). The picture is the colour.
+- **Don't** draw a bar down one side of a notice or along the top of a card. A notice is its channel's outline; a card is its line.
 - **Don't** bold a sender or subject to mean unread; the dot says it.
 - **Don't** let a state move a field in a row.
 - **Don't** set text in `faint`, or soft text on the selected step.
 - **Don't** set captions or group headings in uppercase.
 - **Don't** round a panel's corners or frame a panel as a card.
+- **Don't** make a control a circle or a pill. A play button is a 5px square like any other filled control.
 - **Don't** put a destructive control next to the primary one.
 - **Don't** set mail content in Ioskeley Mono; a message keeps the system mono.
 - **Don't** let an app fork the tokens. A change belongs in `packages/ui` for every app at once.

@@ -118,11 +118,11 @@
 		margin: auto;
 		padding: 0;
 		overflow-y: auto;
-		border: 1px solid var(--z-line);
-		border-radius: 12px;
+		/* It floats: the surface, the floating edge and corner, no shadow. */
+		border: 1px solid var(--z-float-edge);
+		border-radius: 7px;
 		background: var(--z-surface);
 		color: var(--z-body);
-		box-shadow: var(--z-shadow-panel);
 		/* The dialog itself takes focus when it opens: no ring round the whole card. */
 		outline: none;
 	}
@@ -139,7 +139,7 @@
 		margin: 0 0 12px;
 		color: var(--z-ink);
 		font-size: 16px;
-		font-weight: 650;
+		font-weight: 700;
 	}
 	.in :global(input.z-field) {
 		height: 36px;
@@ -156,7 +156,6 @@
 			inset: var(--top, 8px) var(--right, 8px) auto auto;
 			width: 232px;
 			margin: 0;
-			box-shadow: var(--z-shadow-menu);
 		}
 		.anchored::backdrop {
 			background: none;
@@ -175,7 +174,7 @@
 			margin: 0;
 			padding-bottom: env(safe-area-inset-bottom);
 			border-width: 1px 0 0;
-			border-radius: 16px 16px 0 0;
+			border-radius: 7px 7px 0 0;
 		}
 		.anchored .in {
 			padding: 8px;

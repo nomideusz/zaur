@@ -48,7 +48,7 @@
 	.name {
 		overflow: hidden;
 		color: var(--z-ink);
-		font-size: 13.5px;
+		font-size: 13px;
 		font-weight: 600;
 		white-space: nowrap;
 		text-overflow: ellipsis;
@@ -57,7 +57,7 @@
 	.by {
 		display: flex;
 		color: var(--z-muted);
-		font-size: 12.5px;
+		font-size: 12px;
 		white-space: nowrap;
 	}
 	/* A long artist gives way; the year stays. */
@@ -78,29 +78,27 @@
 	}
 	.play {
 		position: absolute;
-		right: 8px;
-		bottom: 8px;
+		right: 6px;
+		bottom: 6px;
 		display: grid;
 		place-items: center;
-		width: 36px;
-		height: 36px;
+		width: 34px;
+		height: 32px;
 		border: 1px solid var(--z-accent-edge);
-		border-radius: 999px;
+		border-radius: 5px;
 		background: var(--z-accent);
 		color: var(--z-accent-fg);
-		box-shadow: var(--z-shadow-menu);
 		opacity: 0;
-		transform: translateY(4px);
-		transition:
-			opacity 140ms ease,
-			transform 140ms ease;
+		transition: opacity 120ms ease;
 		pointer-events: auto;
 		cursor: pointer;
 	}
 	.tile:hover .play,
 	.play:focus-visible {
 		opacity: 1;
-		transform: none;
+	}
+	.play:hover {
+		background: var(--z-accent-edge);
 	}
 	@media (hover: none) {
 		.play {

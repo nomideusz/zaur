@@ -55,9 +55,9 @@
 		<div class="lists">
 			{#each lists as list (list.id)}
 				<button class="z-menu-item" type="button" disabled={busy} onclick={() => addTo(list)}>
-					<Cover id={list.coverArt} size={96} class="w-8 shrink-0 !rounded-md" />
+					<Cover id={list.coverArt} size={96} class="w-8 shrink-0 !rounded-[3px]" />
 					<span class="truncate">{list.name}</span>
-					<span class="z-caption count">{list.songCount ?? 0}</span>
+					<span class="z-mono count">{list.songCount ?? 0}</span>
 				</button>
 			{/each}
 		</div>
@@ -81,6 +81,8 @@
 	}
 	.count {
 		margin-left: auto;
+		color: var(--z-muted);
+		font-size: 12px;
 	}
 	.note {
 		margin: 0;

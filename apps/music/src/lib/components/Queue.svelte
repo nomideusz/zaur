@@ -32,9 +32,9 @@
 </script>
 
 {#snippet row(item: Song, i: number)}
-	<li>
-		<button class="row" type="button" onclick={() => (player.jump(i), settle())}>
-			<Cover id={item.coverArt} size={96} class="w-9 shrink-0 !rounded-md" />
+	<li class="z-line">
+		<button class="z-line-main" type="button" onclick={() => (player.jump(i), settle())}>
+			<Cover id={item.coverArt} size={96} class="w-8 shrink-0 !rounded-[3px]" />
 			<span class="text">
 				<span class="title">{item.title}</span>
 				<span class="meta">{item.artist ?? ''}</span>
@@ -67,9 +67,9 @@
 		{/if}
 	{/if}
 	<div class="queue-head">
-		<h3 class="z-caption">Up next</h3>
+		<h3>Up next</h3>
 		{#if player.index < player.queue.length - 1}
-			<button class="clear" type="button" onclick={() => (player.clear(), settle())}>Clear</button>
+			<button class="z-text-btn clear" type="button" onclick={() => (player.clear(), settle())}>Clear</button>
 		{/if}
 	</div>
 	{#if player.index >= player.queue.length - 1}
@@ -83,27 +83,24 @@
 </section>
 
 <style>
+	/* A list's heading: more room above it than below, it belongs to the rows under it. */
 	.queue-head {
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
 		min-height: 28px;
+		padding-top: 8px;
 	}
 	.queue-head h3 {
 		margin: 0;
+		color: var(--z-strong);
+		font-size: 14px;
+		font-weight: 500;
+		line-height: 20px;
 	}
 	.clear {
-		padding: 4px 8px;
-		border: 0;
-		border-radius: 6px;
-		background: none;
-		color: var(--z-accent-ink);
-		font-size: 13px;
-		font-weight: 600;
+		margin-right: -8px;
 		cursor: pointer;
-	}
-	.clear:hover {
-		background: var(--z-hover);
 	}
 	.fold {
 		display: flex;
@@ -111,9 +108,12 @@
 		gap: 4px;
 		padding: 4px 8px 4px 0;
 		border: 0;
-		border-radius: 6px;
+		border-radius: 3px;
 		background: none;
 		cursor: pointer;
+	}
+	.fold:hover {
+		color: var(--z-ink);
 	}
 	@media (pointer: coarse) {
 		.clear,
@@ -123,7 +123,7 @@
 	}
 	/* Behind the listener: quieter, still there to go back to (and still readable). */
 	.queue .earlier {
-		margin: 0 0 8px;
+		margin-bottom: 8px;
 	}
 	.earlier .title {
 		color: var(--z-muted);
@@ -132,31 +132,19 @@
 	.earlier :global(.cover) {
 		opacity: 0.6;
 	}
+	/* Rows on the shared line: seams inset to the words, out to the panel's edges, two lines beside a cover. */
 	.queue ol {
-		margin: 6px 0 0;
+		margin: 7px -14px 0;
 		padding: 0;
 		list-style: none;
 	}
 	.queue li {
-		display: flex;
-		align-items: center;
-		border-radius: 10px;
+		min-height: 46px;
+		gap: 4px;
+		padding-right: 8px;
 	}
-	@media (hover: hover) {
-		.queue li:hover {
-			background: var(--z-hover);
-		}
-	}
-	.row {
-		display: flex;
-		flex: 1;
-		align-items: center;
+	.queue :global(.z-line-main) {
 		gap: 10px;
-		min-width: 0;
-		padding: 6px 8px;
-		border: 0;
-		background: none;
-		text-align: left;
 		cursor: pointer;
 	}
 	.text {
@@ -175,11 +163,18 @@
 		font-weight: 500;
 	}
 	.meta {
-		color: var(--z-soft);
-		font-size: 12.5px;
+		color: var(--z-muted);
 	}
 	.empty {
 		margin: 6px 0 0;
-		color: var(--z-soft);
+		color: var(--z-muted);
+	}
+	@media (max-width: 767px) {
+		.queue li {
+			min-height: 56px;
+		}
+		.meta {
+			font-size: 13px;
+		}
 	}
 </style>
