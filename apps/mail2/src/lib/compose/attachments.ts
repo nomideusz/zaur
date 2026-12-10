@@ -62,20 +62,50 @@ export function attachmentFromServer(part: {
 	};
 }
 
-/** Send a file's bytes to the account (via /z/upload) and get its blob back. */
-export async function uploadFile(file: File): Promise<OutgoingAttachment> {
-	const response = await fetch('/z/upload', {
-		method: 'POST',
-		headers: { 'Content-Type': file.type || 'application/octet-stream' },
-		body: file
+/** How far an upload has got: bytes that have left the browser, of how many. */
+export type UploadProgress = (sent: number, total: number) => void;
+
+/**
+ * POST a file to /z/upload by XMLHttpRequest, which is the one way a browser
+ * says how much of a request body has gone: fetch has no word for it. A
+ * request that got no answer fails in words `messageOf` knows for that.
+ */
+function sendWithProgress(file: File, type: string, onProgress: UploadProgress): Promise<{ status: number; body: string }> {
+	return new Promise((resolve, reject) => {
+		const request = new XMLHttpRequest();
+		request.open('POST', '/z/upload');
+		request.setRequestHeader('Content-Type', type);
+		request.upload.onprogress = (event) => {
+			if (event.lengthComputable) onProgress(event.loaded, event.total);
+		};
+		// The last progress event is not promised; this one is, when the body has all gone.
+		request.upload.onload = () => onProgress(file.size, file.size);
+		request.onload = () => resolve({ status: request.status, body: request.responseText });
+		request.onerror = request.onabort = request.ontimeout = () => reject(new Error('NetworkError: the upload got no answer'));
+		request.send(file);
 	});
-	const payload = (await response.json().catch(() => ({}))) as {
-		blobId?: string;
-		size?: number;
-		type?: string;
-		error?: string;
-	};
-	if (!response.ok || !payload.blobId) {
+}
+
+/**
+ * Send a file's bytes to the account (via /z/upload) and get its blob back.
+ * With `onProgress` the caller hears how much has been sent as it goes; all of
+ * it sent is not the end, the server still has to hand the file to Stalwart.
+ */
+export async function uploadFile(file: File, onProgress?: UploadProgress): Promise<OutgoingAttachment> {
+	const type = file.type || 'application/octet-stream';
+	const response = onProgress
+		? await sendWithProgress(file, type, onProgress)
+		: await fetch('/z/upload', { method: 'POST', headers: { 'Content-Type': type }, body: file }).then(async (answer) => ({
+				status: answer.status,
+				body: await answer.text()
+			}));
+	let payload: { blobId?: string; size?: number; type?: string; error?: string } = {};
+	try {
+		payload = JSON.parse(response.body);
+	} catch {
+		// Not the endpoint's JSON: a proxy's page, or nothing at all. The status says the rest.
+	}
+	if (response.status < 200 || response.status >= 300 || !payload.blobId) {
 		throw new Error(payload.error ?? `Upload failed (${response.status})`);
 	}
 	return {

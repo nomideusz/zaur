@@ -76,6 +76,8 @@
 	let newFolder = $state<string | null>(null);
 	let busy = $state(false);
 	let uploading = $state<string | null>(null);
+	/** How much of the file being uploaded has left the browser, in percent; null when nothing is on its way. */
+	let uploadPercent = $state<number | null>(null);
 	let notice = $state<string | null>(null);
 	let dragging = $state(false);
 	let previewAt = $state<number | null>(null);
@@ -201,7 +203,7 @@
 	const unshare = (principalId: string) =>
 		sharing && run(() => unshareFile({ ...sharing!, principalId }), 'Access removed', 'The access could not be removed.');
 
-	// ponytail: one upload a file, so the server's maxSizeUpload (50 MB on Stalwart) is the ceiling;
+	// ponytail: one upload a file, so the server's maxSizeUpload (512 MiB on mail.zaur.app) is the ceiling;
 	// bigger means Blob/upload chunking, which Stalwart caps at 7.5 MB a blob, or WebDAV.
 	async function upload(files: File[]) {
 		const into = folderId;
@@ -209,10 +211,19 @@
 		const max = view?.maxUpload ?? Infinity;
 		let done = 0;
 		for (const file of files) {
-			uploading = files.length > 1 ? `Uploading ${done + 1} of ${files.length}…` : `Uploading “${file.name}”…`;
+			const what = files.length > 1 ? `${done + 1} of ${files.length}` : `“${file.name}”`;
+			uploading = `Uploading ${what}…`;
+			uploadPercent = null;
 			try {
 				if (file.size > max) throw new Error(`“${file.name}” is over ${formatBytes(max)}`);
-				const blob = await uploadFile(file);
+				const blob = await uploadFile(file, (sent, total) => {
+					if (total > 0 && sent < total) {
+						uploadPercent = Math.floor((sent / total) * 100);
+					} else {
+						uploadPercent = null;
+						uploading = `Saving ${what}…`;
+					}
+				});
 				await addFile({ parentId: into, account, blobId: blob.blobId, name: file.name, type: blob.type });
 				done += 1;
 			} catch (cause) {
@@ -220,6 +231,7 @@
 			}
 		}
 		uploading = null;
+		uploadPercent = null;
 		if (done === files.length) say(done === 1 ? `Uploaded “${files[0]!.name}”` : `Uploaded ${done} files`);
 	}
 
@@ -529,6 +541,9 @@
 						{#if uploading || notice}
 							<!-- A phone gives it the width: an error cut to "is alread…" says nothing. -->
 							<span class="min-w-0 truncate text-[13px] font-normal text-[var(--z-muted)] max-md:whitespace-normal" role="status">{uploading ?? notice}</span>
+							{#if uploading && uploadPercent !== null}
+								<span class="shrink-0 text-[13px] font-normal tabular-nums text-[var(--z-muted)]" aria-hidden="true">{uploadPercent}%</span>
+							{/if}
 						{/if}
 						{#if !searching && canAdd}
 							<button type="button" class="z-head-word pointer-coarse:min-h-10" disabled={busy} onclick={() => (newFolder = '')}>
