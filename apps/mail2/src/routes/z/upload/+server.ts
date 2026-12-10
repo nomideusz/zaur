@@ -19,9 +19,9 @@ import { reportError } from '#lib/server/report';
  *
  * The body is spooled to a temporary file rather than held in memory: a file
  * in Files can be as big as Stalwart takes (`maxSizeUpload`, 50 MB by
- * default), and a file-backed Blob is read from disk as it is sent — twice,
+ * default, 512 MiB on mail.zaur.app), and a file-backed Blob is read from disk as it is sent — twice,
  * should the token need refreshing. What caps a request is the image's
- * `BODY_SIZE_LIMIT` (50M, just over Stalwart's 50 MB): raise both together.
+ * `BODY_SIZE_LIMIT` (512M, matching Stalwart's 512 MiB): raise both together.
  */
 export const POST: RequestHandler = async ({ request }) => {
 	const account = requireAccount();

@@ -287,7 +287,7 @@ Service settings:
 | --- | --- |
 | Build type | Dockerfile — path `apps/mail2/Dockerfile`, context: repo root |
 | Domain | `webmail.zaur.app`, `mail2.zaur.app` |
-| Port | 3000 (`PORT`, `HOST`, `BODY_SIZE_LIMIT=50M` are baked into the image) |
+| Port | 3000 (`PORT`, `HOST`, `BODY_SIZE_LIMIT=512M` are baked into the image) |
 | Env | `SESSION_SECRET=<same value as the webmail service>` |
 | Env | `SESSION_COOKIE_DOMAIN=.zaur.app` |
 | Env | `STALWART_OAUTH_ENABLED=true`, `STALWART_OAUTH_ISSUER_URL=https://mail.zaur.app` |
@@ -1940,10 +1940,10 @@ Keys: `m` mic, `v` camera, `h` hand, `p` people. Env: `LIVEKIT_URL`,
   `share-notify` sent.
 - **Search** is `FileNode/query` `{ text }` over every account, 50 hits each,
   debounced as you type; a hit of yours links to the folder it is in.
-- **Uploads go up to the server's `maxSizeUpload`**, read from the session (50 MB
-  on Stalwart). `/z/upload` spools the body to a temporary file and hands
+- **Uploads go up to the server's `maxSizeUpload`**, read from the session (512 MiB
+  on mail.zaur.app, 50 MB by Stalwart's default). `/z/upload` spools the body to a temporary file and hands
   Stalwart a file-backed Blob, so a big file never sits in memory — compose's
-  attachments ride the same endpoint. The image's `BODY_SIZE_LIMIT` (50M) is the
+  attachments ride the same endpoint. The image's `BODY_SIZE_LIMIT` (512M) is the
   other half of the cap: raise both together. Past that means `Blob/upload`
   chunking (Stalwart takes 7.5 MB a piece, 10 MB a request) or WebDAV; neither
   is built.

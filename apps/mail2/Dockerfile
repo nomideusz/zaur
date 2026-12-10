@@ -28,8 +28,9 @@ WORKDIR /app
 ENV NODE_ENV=production
 ENV PORT=3000
 ENV HOST=0.0.0.0
-# Attachment uploads post binaries of up to 25 MB through /api/upload.
-ENV BODY_SIZE_LIMIT=50M
+# Files uploads post binaries through /z/upload, up to Stalwart's JMAP
+# maxUploadSize (512 MiB on mail.zaur.app): raise both together.
+ENV BODY_SIZE_LIMIT=512M
 # Same layout as the webmail container on purpose: mount the SAME host
 # directory at /app/.data in both services and they read one session store —
 # that is what lets mail2 borrow webmail's login (README → Deploying).
