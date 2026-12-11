@@ -19,8 +19,8 @@
 		"@sveltejs/kit": "^2.57.0 || ^3.0.0"
 	},
 	"devDependencies": {
-		"@sveltejs/kit": "^3.0.1",
-		"typescript": "^6.0.2",
-		"@types/node": "^25.9.1"
+		"@sveltejs/kit": "^3.5.2",
+		"@types/node": "^25.9.1",
+		"typescript": "^6.0.2"
 	}
 }
