@@ -88,6 +88,18 @@ defaults). Four settings and two things outside Stalwart make that limit, and th
 A change to the Stalwart ones does nothing until `Action/ReloadSettings`. Mail itself is not
 affected: SMTP still stops at 100 MiB and an attachment at 50 MB.
 
+### Push pacing
+
+Stalwart paces the notifications it sends down an event stream: changes within
+`Jmap.eventSourceThrottle` of the last notification are held and sent together.
+The default is 1000 ms, which was the largest single delay between mail
+arriving and the webmail showing it. It is **250 ms** here since 2026-12-11
+(measured on the server: two changes 50 ms apart were announced 1003 ms apart
+before, 252 ms after). Like the limits above it lives in the settings store
+(`x:Jmap/set` on `singleton`, then a `ReloadSettings` action), not in the
+compose file. `websocketThrottle` is left at its default: the webmail uses the
+event stream.
+
 ### Incident 2026-07-11: port 587 dead
 
 Two config objects had vanished from the settings DB (cause unknown, possibly the 2026-06-30 license-lapse recovery):
