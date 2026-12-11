@@ -71,6 +71,23 @@ sudo -E /root/.cargo/bin/stalwart-cli snapshot <Object>   # dump as JSON plan (s
 
 Notes: JMAP set fields are maps (`"bind": {"[::]:587": true}`); `Action/ReloadSettings` does **not** bind newly created listeners — `docker restart mail` for that; `QueuedMessage.nextRetry` is mutable, so a stuck queue entry can be force-retried with `update`.
 
+### Upload limits
+
+Files in mail2 and WebDAV take files up to 512 MiB (2026-12-10, from Stalwart's 50 MB and 25 MiB
+defaults). Four settings and two things outside Stalwart make that limit, and they move together:
+
+| Where | Setting | Value |
+|-------|---------|-------|
+| `Jmap` | `maxUploadSize` | 512 MiB, what mail2 reads from the session and shows |
+| `Jmap` | `uploadQuota` | 1 GiB of uploads waiting to be filed, per account |
+| `FileStorage` | `maxSize` | 512 MiB |
+| `WebDav` | `maxRequestSize` | 512 MiB |
+| mail2's image | `BODY_SIZE_LIMIT` | `512M`, in `apps/mail2/Dockerfile` |
+| Traefik | `websecure` `readTimeout` | `10m` in `/etc/dokploy/traefik/traefik.yml`, from the 60 s default |
+
+A change to the Stalwart ones does nothing until `Action/ReloadSettings`. Mail itself is not
+affected: SMTP still stops at 100 MiB and an attachment at 50 MB.
+
 ### Incident 2026-07-11: port 587 dead
 
 Two config objects had vanished from the settings DB (cause unknown, possibly the 2026-06-30 license-lapse recovery):
@@ -82,8 +99,8 @@ Both were recreated with `stalwart-cli create` (listener mirrors the 465 one wit
 
 ## Version and upgrades
 
-Production runs Stalwart v1.2.1 (v1.0.2 on 2026-11-03, moved from v0.16.27; v1.0.3 on 2026-11-05;
-v1.1.0 on 2026-11-11; v1.2.0 on 2026-11-24; v1.2.1 on 2026-11-26). The compose lives in Dokploy
+Production runs Stalwart v1.2.4 (v1.0.2 on 2026-11-03, moved from v0.16.27; v1.0.3 on 2026-11-05;
+v1.1.0 on 2026-11-11; v1.2.0 on 2026-11-24; v1.2.1 on 2026-11-26; v1.2.4 on 2026-12-11). The compose lives in Dokploy
 (`mail`), on contabo at `/etc/dokploy/compose/compose-synthesize-primary-system-czuxfp/code/docker-compose.yml`.
 The container must stay named `mail` on `dokploy-network`, because mail2, register and
 the backup script all find it by that name.
@@ -158,6 +175,28 @@ entry), the container recreated with `docker compose -p <project> up -d mail`, a
 then written into Dokploy's stored copy (`compose."composeFile"` in `dokploy-postgres`) so a later
 deploy from the UI does not go back to v1.2.0. The compose as it was before is saved at
 `/root/mail-compose-v1.2.0.yml` (mode 600).
+
+v1.2.4 came straight from v1.2.1, skipping v1.2.2 and v1.2.3, the same way from the contabo shell,
+with the store copied first: `docker stop mail`, `cp -a --reflink=auto` of both volumes to
+`/root/mail-backup-pre-v1.2.4` (12 GB, instant on XFS), then the recreate, healthy in about 15 s.
+What the three releases asked for:
+
+- One start with `STALWART_UPDATE_ROLE_PERMISSIONS=true` for the new `sysBranding*` and
+  `sysMessagingGateway*` permissions (System Administrator holds them, checked with `x:Role/get`),
+  then the variable removed and a second recreate.
+- `Action/UpdateApps` for WebUI 2.2.0, and a `SpamFilterMaintenance` task with
+  `maintenanceType: updateRules` (v1.2.2 wants rules 3.0.5 or later).
+- The first start logged `Configuration migrated from version 0 to 1`.
+  `DataRetention.archiveDeletedItemsFor` came back as `archiveDeletedEmailsFor`, its value kept.
+- Nothing else applied here: no relay route holds credentials (v1.2.2 drops `authUsername` and
+  `authSecret`), there are no alerts, and no calendar template is overridden.
+- v1.2.2 added online backups (`DataRetention.backupTarget`). It is `Disabled`, the default, so
+  the scheduled `backup` task does nothing and the restic script below is still the backup.
+
+The sign-in probe passed for both redirect URIs. The compose as it was before is at
+`/root/mail-compose-v1.2.1.yml` (mode 600). Because of the configuration migration, going back
+means that compose and the copied store together, and mail received since the copy is lost.
+Remove `/root/mail-backup-pre-v1.2.4` once v1.2.4 has proved itself.
 
 The sign-in probe after an upgrade, from contabo (answers 200 with the client's name and scope
 descriptions when the sign-in would be accepted, and 200 with an `error` when not):
