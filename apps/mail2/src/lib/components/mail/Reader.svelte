@@ -47,6 +47,10 @@
 		shared?: { id: string; name: string } | null;
 		/** Your own addresses, lower-cased: the address line calls them "me". */
 		myEmails?: ReadonlySet<string>;
+		/** Replies that have come to this conversation and are not on screen yet. */
+		arrived?: { count: number; from: string | null } | null;
+		/** Asked to show them: the page reloads the thread, and may hand back the promise of it. */
+		onShowArrived?: () => unknown;
 	}
 
 	let {
@@ -66,7 +70,9 @@
 		inTrash = false,
 		onCancelSend,
 		shared = null,
-		myEmails
+		myEmails,
+		arrived = null,
+		onShowArrived
 	}: Props = $props();
 
 	let earlierExpanded = $state(false);
@@ -146,6 +152,34 @@
 	const blockedExternal = $derived(
 		!!rendered?.blockedExternal || history.some((item) => item.blockedExternal)
 	);
+
+	/**
+	 * The replies that came, said only while a letter is up: a phone's back row
+	 * outlives the message, and has nothing to say over a skeleton or an error.
+	 */
+	const notice = $derived(!error && latest && rendered && onShowArrived ? arrived : null);
+	/** From the click until the reload settles: a second click would only ask again. */
+	let showing = $state(false);
+
+	/**
+	 * The replies that came are asked for, and once they are in the newest of
+	 * them is the letter, so it is read from its start. The scroller is looked
+	 * for from the reader, since on a phone the notice stands outside it, and
+	 * before the wait: by the end of it the notice, and this button, are gone.
+	 */
+	async function showArrived(event: MouseEvent & { currentTarget: HTMLButtonElement }) {
+		const scroller = event.currentTarget.closest('.z-reader')?.querySelector('.z-letter');
+		showing = true;
+		try {
+			await onShowArrived?.();
+		} catch {
+			// A reload that failed is the page's to say (`error`); the letter stays where it was.
+			return;
+		} finally {
+			showing = false;
+		}
+		scroller?.scrollTo({ top: 0 });
+	}
 
 	/**
 	 * What the preview can open, in the order the chips show them; the rest
@@ -260,12 +294,21 @@
 		can be done with a message stands under it.
 	-->
 	{#if onBack}
-		<div class="flex h-[52px] shrink-0 items-center border-b border-[var(--z-hairline)] px-1.5 md:hidden">
+		<div class="relative flex h-[52px] shrink-0 items-center border-b border-[var(--z-hairline)] px-1.5 md:hidden">
 			<button type="button" class="z-icon-btn !size-11" onclick={onBack} aria-label="Back to the message list">
 				<svg class="size-[18px] text-[var(--z-ink)]" viewBox="0 0 16 16" fill="none" aria-hidden="true">
 					<path d="M10 3.5L5.5 8l4.5 4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
 				</svg>
 			</button>
+			<!--
+				A reply that came is said here on a phone: the row holds nothing else,
+				and over the letter the notice would cover the sender's name. It lies
+				over the row, in the middle, 56px in from each end: clear of the back
+				button on the narrowest screen, and the row is as it was without it.
+			-->
+			<div class="pointer-events-none absolute inset-x-14 inset-y-0 flex items-center justify-center" role="status">
+				{@render arrivedPill()}
+			</div>
 		</div>
 	{/if}
 
@@ -299,6 +342,18 @@
 			field labels, nothing over it.
 		-->
 		<div class="z-letter min-h-0 flex-1 overflow-x-hidden overflow-y-auto select-text overscroll-contain" {@attach settle}>
+			<!--
+				A reply that came is said here on a desk; a phone says it in its back
+				row. The row has no height and is here before the notice, so nothing
+				in the letter moves when the notice comes or goes, and a screen reader
+				hears it put in.
+			-->
+			{#if !onBack}
+				<div class="z-letter-arrived" role="status">
+					{@render arrivedPill()}
+				</div>
+			{/if}
+
 			<header class="z-letter-head">
 				<div class="flex items-start justify-between gap-4">
 					<div class="min-w-0">
@@ -524,6 +579,34 @@
 	{/if}
 </section>
 
+<!--
+	A reply that came while this was open: said, and loaded when asked for. One
+	button for the two places it can stand. In a phone's back row the ::before
+	grows the target to 40px.
+-->
+{#snippet arrivedPill()}
+	{#if notice}
+		<button
+			type="button"
+			class="z-letter-arrived-pill max-md:before:absolute max-md:before:inset-x-0 max-md:before:-inset-y-1.5 max-md:before:content-['']"
+			disabled={showing}
+			aria-busy={showing}
+			onclick={showArrived}
+		>
+			<span class="truncate">
+				{#if notice.count > 1}
+					<span class="z-mono">{notice.count}</span> new replies
+				{:else if notice.from}
+					New reply from {notice.from}
+				{:else}
+					New reply
+				{/if}
+			</span>
+			<span class="z-letter-arrived-show">Show</span>
+		</button>
+	{/if}
+{/snippet}
+
 {#snippet chips(attachments: MessageAttachment[])}
 	<div class="flex flex-wrap gap-2.5">
 		<!-- Keyed by position: the same file attached twice is one blobId on a content-addressed store. -->
@@ -590,6 +673,77 @@
 		.z-reader-state {
 			--z-measure: var(--z-measure-wide);
 			--z-letter-width: var(--z-letter-width-wide);
+		}
+	}
+
+	/*
+	 * A reply that came while the letter was open, on a desk. A row with no
+	 * height at the head of the scroller, stuck 10px under its top edge, and the
+	 * notice hangs from it: the letter is laid out as if it were not there, and
+	 * it stays in view however far the letter is scrolled. (A phone has it in
+	 * the back row, over nothing.)
+	 */
+	.z-letter-arrived {
+		position: sticky;
+		top: 10px;
+		z-index: 5;
+		display: flex;
+		flex-shrink: 0;
+		align-items: flex-start;
+		justify-content: center;
+		height: 0;
+	}
+
+	/*
+	 * One button. The name gives way before the count or "Show" does. It floats
+	 * the way a menu does: the panel's own ground, the darker edge, and the
+	 * menu's shadow, which is none while nothing in the app casts one.
+	 */
+	.z-letter-arrived-pill {
+		position: relative;
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		max-width: min(100%, 26em);
+		height: 28px;
+		padding: 0 10px;
+		border: 1px solid var(--z-float-edge);
+		border-radius: 7px;
+		background: var(--z-surface);
+		box-shadow: var(--z-shadow-menu);
+		font-size: 12.5px;
+		color: var(--z-muted);
+		white-space: nowrap;
+		/* The back row's holder lets taps through to the row; the notice takes its own. */
+		pointer-events: auto;
+		transition: background-color 120ms ease;
+	}
+
+	.z-letter-arrived-pill:hover:not(:disabled) {
+		background: color-mix(in oklab, var(--z-ink) 4%, var(--z-surface));
+	}
+
+	.z-letter-arrived-show {
+		flex-shrink: 0;
+		font-weight: 600;
+		color: var(--z-ink);
+	}
+
+	.z-letter-arrived-pill:hover:not(:disabled) .z-letter-arrived-show {
+		text-decoration: underline;
+		text-underline-offset: 0.18em;
+	}
+
+	/* It arrives as a menu does (the keyframes are the menu's, in the shared sheet): a short rise, or only a fade with motion reduced. */
+	@media (prefers-reduced-motion: no-preference) {
+		.z-letter-arrived-pill {
+			animation: z-menu-in 120ms var(--z-ease-out);
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.z-letter-arrived-pill {
+			animation: z-fade-in 80ms linear;
 		}
 	}
 
@@ -800,6 +954,11 @@
 		.z-letter-name {
 			font-size: 18px;
 			line-height: 26px;
+		}
+
+		/* A narrow pane on a desk: it hangs over the sender's name, so it takes less of the line and its own name is cut sooner. */
+		.z-letter-arrived .z-letter-arrived-pill {
+			max-width: min(100%, 17em);
 		}
 
 		.z-letter-subject {

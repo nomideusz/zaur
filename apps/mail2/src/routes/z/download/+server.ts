@@ -12,8 +12,14 @@ import { reportError } from '#lib/server/report';
  *
  * The blob is streamed rather than buffered: an attachment can be tens of
  * megabytes and there is no reason for it to sit in this process's heap.
+ *
+ * `Range` and `If-Range` go through to Stalwart and its 206 or 416 comes back
+ * as it is, so a `<video>` or `<audio>` can point straight at this URL: it
+ * starts before the file has arrived and seeks without fetching what lies
+ * between. A server that ignores `Range` answers 200 with the whole file,
+ * which a player also accepts.
  */
-export const GET: RequestHandler = async ({ url }) => {
+export const GET: RequestHandler = async ({ url, request }) => {
 	const account = requireAccount();
 
 	const blobId = url.searchParams.get('blobId');
@@ -24,11 +30,17 @@ export const GET: RequestHandler = async ({ url }) => {
 	// A mailbox shared with you keeps its blobs in its own account.
 	const shared = url.searchParams.get('account');
 
+	const asked: Record<string, string> = {};
+	for (const header of ['range', 'if-range']) {
+		const value = request.headers.get(header);
+		if (value) asked[header] = value;
+	}
+
 	let upstream: Response;
 	try {
 		const own = await createConnectedClient(account);
 		const client = shared ? own.forAccount(shared) : own;
-		upstream = client ? await client.downloadBlob(blobId, name, type) : new Response(null, { status: 404 });
+		upstream = client ? await client.downloadBlob(blobId, name, type, asked) : new Response(null, { status: 404 });
 	} catch (cause) {
 		if (cause instanceof Error && cause.message === 'Unauthorized') error(401, 'Unauthorized');
 		console.error('[api/download] Upstream download failed:', cause);
@@ -36,6 +48,12 @@ export const GET: RequestHandler = async ({ url }) => {
 		error(502, 'Download failed');
 	}
 
+	// Past the end of the file: the player needs the size in `Content-Range` to ask again.
+	if (upstream.status === 416) {
+		const range = upstream.headers.get('content-range');
+		void upstream.body?.cancel().catch(() => {});
+		return new Response(null, { status: 416, headers: range ? { 'Content-Range': range } : {} });
+	}
 	if (!upstream.ok || !upstream.body) {
 		error(upstream.status === 404 ? 404 : 502, 'Download failed');
 	}
@@ -56,8 +74,11 @@ export const GET: RequestHandler = async ({ url }) => {
 		// a page (an HTML or SVG file), it runs no script and cannot be framed.
 		'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox"
 	});
-	const length = upstream.headers.get('content-length');
-	if (length) headers.set('Content-Length', length);
+	// `Content-Length` is the length of what is sent, a part or the whole.
+	for (const header of ['content-length', 'content-range', 'accept-ranges', 'etag']) {
+		const value = upstream.headers.get(header);
+		if (value) headers.set(header, value);
+	}
 
-	return new Response(upstream.body, { headers });
+	return new Response(upstream.body, { status: upstream.status === 206 ? 206 : 200, headers });
 };

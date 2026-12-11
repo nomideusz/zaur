@@ -34,7 +34,7 @@
 	/** Keyed by blob, not the object: a list refresh hands in new objects for the same file. */
 	const key = $derived(current?.blobId ?? '');
 
-	let loaded = $state<{ key: string; text?: string; bytes?: ArrayBuffer; src?: string } | null>(null);
+	let loaded = $state<{ key: string; text?: string; bytes?: ArrayBuffer } | null>(null);
 	let failed = $state<string | null>(null);
 	let zoom = $state(1);
 
@@ -45,19 +45,17 @@
 		loaded = null;
 		failed = null;
 		zoom = 1;
-		// An image loads straight into <img>; the rest are fetched whole. Video and
-		// audio play from a blob because Safari will not play a proxied stream that
-		// cannot answer range requests.
-		if (!blob || !what || what === 'image') return;
+		// An image loads straight into <img>, and video and audio straight into
+		// their players: /z/download answers range requests, so a player starts
+		// before the file has arrived and seeks without fetching the rest. Text and
+		// PDF are still fetched whole.
+		if (!blob || (what !== 'text' && what !== 'pdf')) return;
 		let cancelled = false;
-		let objectUrl: string | null = null;
 		fetch(from)
 			.then(async (response) => {
 				if (!response.ok) throw new Error(String(response.status));
 				if (what === 'text') return { key: blob, text: await response.text() };
-				if (what === 'pdf') return { key: blob, bytes: await response.arrayBuffer() };
-				objectUrl = URL.createObjectURL(await response.blob());
-				return { key: blob, src: objectUrl };
+				return { key: blob, bytes: await response.arrayBuffer() };
 			})
 			.then((result) => {
 				if (cancelled) return;
@@ -68,7 +66,6 @@
 			});
 		return () => {
 			cancelled = true;
-			if (objectUrl) URL.revokeObjectURL(objectUrl);
 		};
 	});
 
@@ -182,19 +179,30 @@
 							onerror={() => (failed = key)}
 						/>
 					{/key}
+				{:else if kind === 'video'}
+					{#key key}
+						<!-- svelte-ignore a11y_media_has_caption -->
+						<video
+							src={url}
+							controls
+							playsinline
+							preload="metadata"
+							class="absolute inset-0 m-auto max-h-full max-w-full"
+							onerror={() => (failed = key)}
+						></video>
+					{/key}
+				{:else if kind === 'audio'}
+					{#key key}
+						<div class="flex h-full items-center justify-center p-6">
+							<audio src={url} controls preload="metadata" class="w-full max-w-[480px]" onerror={() => (failed = key)}></audio>
+						</div>
+					{/key}
 				{:else if !ready}
 					<div class="flex h-full items-center justify-center text-[12.5px] text-[var(--z-muted)]">Loading…</div>
 				{:else if kind === 'pdf' && ready.bytes}
 					{#key key}
 						<PdfPages data={ready.bytes} {zoom} onError={() => (failed = key)} />
 					{/key}
-				{:else if kind === 'video' && ready.src}
-					<!-- svelte-ignore a11y_media_has_caption -->
-					<video src={ready.src} controls playsinline class="absolute inset-0 m-auto max-h-full max-w-full"></video>
-				{:else if kind === 'audio' && ready.src}
-					<div class="flex h-full items-center justify-center p-6">
-						<audio src={ready.src} controls class="w-full max-w-[480px]"></audio>
-					</div>
 				{:else if kind === 'text' && ready.text !== undefined}
 					<pre class="z-mono absolute inset-0 overflow-auto p-5 text-[12.5px] leading-[1.6] whitespace-pre-wrap text-[var(--z-body)] select-text">{ready.text}</pre>
 				{/if}

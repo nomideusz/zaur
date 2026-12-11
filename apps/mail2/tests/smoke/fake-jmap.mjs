@@ -476,6 +476,13 @@ const log = (...args) => console.log(new Date().toISOString().slice(11, 19), ...
 let emailState = 1;
 const deliveries = []; // { state, id }
 const streams = new Set();
+/** Stalwart pushes a FileNode state for every change to an account's files. */
+let fileState = 1;
+function filesChanged(accountId) {
+	fileState += 1;
+	const change = JSON.stringify({ '@type': 'StateChange', changed: { [accountId ?? ACC]: { FileNode: `f${fileState}` } } });
+	for (const stream of streams) stream.write(`event: state\ndata: ${change}\n\n`);
+}
 // The refresh token the fake currently honours: rt-0 is what an OAuth smoke session is seeded with.
 let refreshGeneration = 0;
 
@@ -595,6 +602,7 @@ function handle([name, args, callId]) {
 				destroyed.push(id);
 				log('FileNode destroyed', id, `onDestroyRemoveChildren=${args.onDestroyRemoveChildren}`);
 			}
+			if (Object.keys(created).length || Object.keys(updated).length || destroyed.length) filesChanged(args.accountId);
 			return ok({ oldState: 'f1', newState: 'f2', created, notCreated, updated, notUpdated, destroyed, notDestroyed });
 		}
 		case 'VacationResponse/get':
@@ -1002,6 +1010,24 @@ http
 			});
 			return;
 		}
+		// A file that arrives from somewhere else (another device, WebDAV): the body
+		// is its bytes, `?name=` and `?type=` what it is. Lands in the top folder.
+		if (req.method === 'POST' && req.url.startsWith('/smoke/put-file')) {
+			const query = new URL(req.url, BASE).searchParams;
+			const chunks = [];
+			req.on('data', (chunk) => chunks.push(chunk));
+			req.on('end', () => {
+				const blobId = `blob-put-${randomUUID().slice(0, 8)}`;
+				blobs[blobId] = [query.get('type') ?? 'application/octet-stream', Buffer.concat(chunks)];
+				const node = fileNode(`fn-${randomUUID().slice(0, 6)}`, null, query.get('name') ?? 'file.bin', blobId);
+				fileNodes.push(node);
+				filesChanged(ACC);
+				log('file put', node.id, node.name, blobs[blobId][1].length, 'bytes', `→ ${streams.size} event stream(s)`);
+				res.writeHead(200, { 'Content-Type': 'application/json' });
+				res.end(JSON.stringify({ id: node.id, blobId }));
+			});
+			return;
+		}
 		if (req.method === 'POST' && req.url === '/smoke/deliver') {
 			let body = '';
 			req.on('data', (chunk) => (body += chunk));
@@ -1009,7 +1035,8 @@ http
 				const input = body ? JSON.parse(body) : {};
 				const id = `m-${randomUUID().slice(0, 8)}`;
 				emails.set(id, {
-					id, threadId: `t-${id}`, mailboxIds: { inbox: true }, keywords: {}, messageId: [`${id}@smoke.example`],
+					// `threadId` in the body lands it in a conversation that is already there: a reply.
+					id, threadId: input.threadId ?? `t-${id}`, mailboxIds: { inbox: true }, keywords: {}, messageId: [`${id}@smoke.example`],
 					from: [{ name: input.fromName ?? 'Ada Lovelace', email: input.from ?? 'ada@example.com' }],
 					to: [{ name: 'Smoke Tester', email: 'smoke@zaur.app' }],
 					subject: input.subject ?? 'Notes on the engine', receivedAt: new Date().toISOString(), hasAttachment: false,
@@ -1024,7 +1051,7 @@ http
 				for (const stream of streams) stream.write(`event: state\ndata: ${change}\n\n`);
 				log('delivered', id, `→ ${streams.size} event stream(s)`);
 				res.writeHead(200, { 'Content-Type': 'application/json' });
-				res.end(JSON.stringify({ id, threadId: `t-${id}`, state: `e${emailState}` }));
+				res.end(JSON.stringify({ id, threadId: emails.get(id).threadId, state: `e${emailState}` }));
 			});
 			return;
 		}
@@ -1055,7 +1082,26 @@ http
 				res.writeHead(404);
 				return res.end('no such blob');
 			}
-			res.writeHead(200, { 'Content-Type': blob[0] });
+			// One byte range, as Stalwart answers it from 1.2.2: 206, or 416 past the end.
+			const size = blob[1].length;
+			const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range ?? '');
+			if (range && (range[1] || range[2])) {
+				const start = range[1] ? Number(range[1]) : Math.max(0, size - Number(range[2]));
+				const end = range[1] && range[2] ? Math.min(Number(range[2]), size - 1) : size - 1;
+				if (start >= size || start > end) {
+					res.writeHead(416, { 'Content-Range': `bytes */${size}` });
+					return res.end();
+				}
+				log('range', blobId, `${start}-${end}/${size}`);
+				res.writeHead(206, {
+					'Content-Type': blob[0],
+					'Accept-Ranges': 'bytes',
+					'Content-Range': `bytes ${start}-${end}/${size}`,
+					'Content-Length': end - start + 1
+				});
+				return res.end(Buffer.from(blob[1]).subarray(start, end + 1));
+			}
+			res.writeHead(200, { 'Content-Type': blob[0], 'Accept-Ranges': 'bytes', 'Content-Length': size });
 			return res.end(blob[1]);
 		}
 		if (req.method === 'POST' && req.url.startsWith('/jmap/upload/')) {

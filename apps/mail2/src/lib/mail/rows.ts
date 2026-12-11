@@ -159,7 +159,7 @@ const TEXT_TYPES = new Set([
 	'application/json',
 	'application/xml'
 ]);
-const TEXT_EXTENSIONS = /\.(txt|csv|md|markdown|log|json|xml|ics|css)$/i;
+const TEXT_EXTENSIONS = /\.(txt|csv|md|markdown|log|json|xml|ics|css|srt|vtt)$/i;
 
 /** What an attachment can be opened as in the preview, or null to download it. */
 export function previewKind(attachment: { name: string; type: string; size: number }): PreviewKind | null {

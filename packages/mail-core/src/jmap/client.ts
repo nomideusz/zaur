@@ -583,10 +583,15 @@ export class JMAPClient {
 		}
 	}
 
-	async downloadBlob(blobId: string, name: string, type: string): Promise<Response> {
+	/**
+	 * `headers` go to the server as they are: `Range` and `If-Range`, for a
+	 * player that asks for a file a piece at a time (Stalwart answers them from
+	 * 1.2.2). The caller reads the status, 206 and 416 included.
+	 */
+	async downloadBlob(blobId: string, name: string, type: string, headers?: Record<string, string>): Promise<Response> {
 		if (this.proxyMode) {
 			const params = new URLSearchParams({ blobId, name, type });
-			return fetch(`/api/jmap/download?${params}`);
+			return fetch(`/api/jmap/download?${params}`, { headers });
 		}
 
 		if (!this.session) {
@@ -594,7 +599,7 @@ export class JMAPClient {
 		}
 
 		const url = buildDownloadUrl(this.session.downloadUrl, this.accountId, blobId, name, type);
-		return this.authenticatedFetch(url);
+		return this.authenticatedFetch(url, headers ? { headers } : undefined);
 	}
 
 	async uploadBlob(
@@ -2597,6 +2602,39 @@ export class JMAPClient {
 		return (getResult.list as JMAPEmail[]) ?? [];
 	}
 
+	/**
+	 * Who has written in a conversation, oldest first, without the letters:
+	 * what an open reader checks a push against to tell that a reply has come.
+	 * Drafts are left out — a reply being written is saved under a new id each
+	 * time, and none of those saves is a message arriving.
+	 */
+	async getThreadRoll(threadId: string): Promise<Pick<JMAPEmail, 'id' | 'from'>[]> {
+		const response = await this.request([
+			[
+				'Email/query',
+				{
+					accountId: this.accountId,
+					filter: { inThread: threadId, notKeyword: '$draft' },
+					sort: [{ property: 'receivedAt', isAscending: true }],
+					limit: 100
+				},
+				'rq0'
+			],
+			[
+				'Email/get',
+				{
+					accountId: this.accountId,
+					'#ids': { resultOf: 'rq0', name: 'Email/query', path: '/ids' },
+					properties: ['id', 'from']
+				},
+				'rg0'
+			]
+		]);
+		const getResult = response.methodResponses?.[1];
+		if (getResult?.[0] !== 'Email/get') return [];
+		return (getResult[1].list as Pick<JMAPEmail, 'id' | 'from'>[]) ?? [];
+	}
+
 	async markAsRead(emailId: string, read = true): Promise<void> {
 		await this.markManyAsRead([emailId], read);
 	}
@@ -2822,7 +2860,8 @@ export class JMAPClient {
 		const EVENT_SOURCE_TYPES = [
 			'Mailbox,Email',
 			this.hasCalendars() && 'CalendarEvent,Calendar',
-			this.hasContacts() && 'ContactCard,AddressBook'
+			this.hasContacts() && 'ContactCard,AddressBook',
+			this.hasFileNode() && 'FileNode'
 		]
 			.filter(Boolean)
 			.join(',');

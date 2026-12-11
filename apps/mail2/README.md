@@ -505,6 +505,13 @@ the blob through the server, mirroring `/z/upload`, because Stalwart's
 the RFC 5987 `filename*` form and a stripped plain one, so a name with an em
 dash in it survives.
 
+`Range` and `If-Range` go through to Stalwart (which answers them from 1.2.2)
+and its 206 or 416 comes back as it is. That is what lets the preview's
+`<video>` and `<audio>` point straight at `/z/download`: a film starts before
+it has arrived and seeks without fetching what lies between. They used to be
+fetched whole into a Blob first, which for a 400 MB file meant waiting for all
+of it, in memory.
+
 ## Shell layout
 
 The app is edge to edge, not a Mac-style window floated on a grey ground. The
@@ -1176,7 +1183,17 @@ not what was built on it. It is true now:
   the remote queries that cover it: `Email` refreshes the thread list, and the
   folder list with it, because unread counts move with mail whether or not
   Stalwart bumps `Mailbox` too. The open thread is deliberately **not**
-  refreshed — a message you are reading should not reflow under you.
+  refreshed — a message you are reading should not reflow under you. It is
+  asked who has written in it instead (`threadRoll`: ids and senders, drafts
+  left out), and a reply that is not on screen is announced by a pill over the
+  letter — "New reply from Ada", "2 new replies" — that loads it when asked
+  (in the back row on a phone, where it covers nothing). Your own messages are
+  not announced to you.
+- **Files is live too.** Stalwart pushes a `FileNode` state for every change to
+  an account's files (checked against 1.2.4), the stream asks for that type, and
+  the Files page asks again for the open folder, the folder tree and the search
+  when it comes: an upload from another device, a file put there over WebDAV or
+  a folder somebody shared with you shows up without a reload.
 - **One stream, held by the `(app)` layout**, not one per section. It stays
   open across section switches, so the inbox count (and the app badge) keeps
   moving in Calendar or Settings as it does in Mail. A section hears what
@@ -1185,7 +1202,7 @@ not what was built on it. It is true now:
 It is much smaller than webmail 1.0's `PushListener` because there is no local
 database to reconcile: 1.0 diffed `Email/changes` against RxDB, a remote `query`
 just re-runs. What was worth taking from 1.0 is its robustness, and that is all
-here — a 90s stale timer (a dead stream can stop delivering without ever firing
+here — a 45s stale timer (a dead stream can stop delivering without ever firing
 `error`), polling while the stream is down, capped backoff on a permanent close,
 a catch-up when the tab is shown again, and a reconnect on `online`.
 
@@ -1197,6 +1214,37 @@ is tested rather than trusted.
 
 The Retry buttons on the list and reader error states stay — those recover a
 failed load, which is a different thing.
+
+**Why not `query.live`.** SvelteKit's live remote query would let the server
+watch Stalwart and send the data itself, instead of the browser being told and
+asking. It was tried (December 2026, kit 3.5.2) on a list of files, both ways on
+one page, the same change timed in each:
+
+| round trip to the server | told, then asks (this app) | `query.live` |
+| --- | --- | --- |
+| 0 ms | 7 ms | 3 ms |
+| 40 ms | 68 ms | 24 ms |
+| 150 ms | 235 ms | 79 ms |
+
+It is one round trip faster, and one request fewer per change. It was not
+adopted, for what else the test showed:
+
+- **A link that goes silent without closing is never noticed.** With the open
+  connections frozen, this app's stale timer reopened the stream and caught up;
+  the live query showed the old list and `connected: true` for as long as it was
+  watched. It sends nothing while idle, so there is nothing to miss: it would
+  need its own heartbeat and watchdog, which is `LiveUpdates` again.
+- **The server side is not let go when the browser leaves.** A generator
+  waiting on Stalwart's stream is only ended at its next `yield`, so the
+  upstream connection stays until the next change unless the request's abort is
+  wired to it by hand.
+- **There is no `refresh()`.** After your own change the list waits for the
+  push to come round, where a query is asked again at once.
+- Each live query is one more stream to Stalwart per tab, beside this one, and
+  the API is experimental.
+
+The delay worth removing was elsewhere: Stalwart paces notifications
+(`eventSourceThrottle`, one second by default; see `infra/mail/README.md`).
 
 ## Search
 
@@ -1949,6 +1997,11 @@ Keys: `m` mic, `v` camera, `h` hand, `p` people. Env: `LIVEKIT_URL`,
   is built.
 - **A file's preview fills a phone's screen**, so there it is a Back layer (see
   [Back closes the layer on top](#back-closes-the-layer-on-top)).
+- **Video and audio play from the server**, by range request (see
+  `/z/download` above), so a long recording starts at once and can be seeked.
+  What plays is the browser's to decide: MP4/H.264 everywhere; Matroska
+  (`.mkv`) with H.264 in Chrome (tested), not in Safari. `.srt` and `.vtt` open
+  as text.
 
 ## Installable app (PWA)
 
@@ -2067,6 +2120,16 @@ own `PushSubscription` is not used.
   the JMAP event stream (polling without one) → `Email/changes` → new unseen
   inbox mail → one notification, or "N new messages" for a batch. Started from
   `init` in `hooks.server.ts`.
+- **The watcher picks up where it left off.** The Email state each device has
+  been told up to is in the store (`push_states`, per subscription and
+  account), not in memory. A watcher that starts — a deploy, a crash, new tokens
+  after a refused sign-in — asks `Email/changes` since that state, so mail that
+  arrived while nothing was watching is still announced (1.0, and mail2 at
+  first, started from "now" and never mentioned it). Only mail received in the
+  last 24 hours is news (`newsworthy`), so a watcher back after days does not
+  announce last week. Muting an account forgets its state: unmuted, it starts
+  from then. During a deploy two processes watch for a moment; the second one
+  to hear of a state the first has already stored says nothing.
 - Rows live in the shared SQLite store (`push_subscriptions`), not 1.0's JSON
   file: that one had no lock. A browser re-registers on every app load, and a
   row nobody refreshed in 30 days is pruned; signing out deletes the session's

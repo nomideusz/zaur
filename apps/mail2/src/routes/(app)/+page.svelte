@@ -11,7 +11,7 @@
 	import { loadTrix } from '#lib/compose/trix';
 	import { isMeetGroupId, meetingJoinPath } from '@zaur/mail-core/utils/meet';
 	import { switchAccount, whoami } from '../session.remote';
-	import { mailboxes, sharedMailboxes, threads, thread, quota, bulk, emptyFolder, filterCounts, copyAttachments,
+	import { mailboxes, sharedMailboxes, threads, thread, threadRoll, quota, bulk, emptyFolder, filterCounts, copyAttachments,
 		type BulkAction, type ListFilter, search as searchRemote
 	} from '../mail.remote';
 	import { cancelScheduled } from '../compose.remote';
@@ -477,15 +477,43 @@
 	});
 
 	/**
+	 * A reply to the conversation in the reader. The reader is not reloaded under
+	 * the eye, so a push that says mail changed only asks who has written in it;
+	 * what is not on screen yet is offered, and shown when asked for. Your own
+	 * messages are not news to you, and drafts are not in the roll at all.
+	 */
+	let rollFor = $state<string | null>(null);
+	const rollResource = $derived(
+		session && openThreadId && rollFor === openThreadId ? threadRoll({ threadId: openThreadId, account }) : undefined
+	);
+	const arrived = $derived.by(() => {
+		const shown = threadResource?.current;
+		const roll = rollResource?.current;
+		if (!shown || !roll) return null;
+		const have = new Set(shown.map((message) => message.id));
+		const fresh = roll.filter((message) => !have.has(message.id) && !myEmails.has(message.from.email.trim().toLowerCase()));
+		if (fresh.length === 0) return null;
+		const one = fresh.length === 1 ? fresh[0]! : null;
+		return { count: fresh.length, from: one ? one.from.name || one.from.email || null : null };
+	});
+
+	/**
 	 * Push (the layout's stream): Stalwart tells us what changed, we re-run the
 	 * queries that cover it. The thread in the reader is deliberately not
 	 * refreshed on every Email change — the pane you are reading should not
-	 * reflow under you — but a mailbox you are looking at should show mail as
-	 * it lands.
+	 * reflow under you; a reply to it is announced instead (`arrived`) — but a
+	 * mailbox you are looking at should show mail as it lands.
 	 */
 	$effect(() =>
 		shell.onLive(({ email, mailbox, contact }) => {
-			if (email) void listResource?.refresh();
+			if (email) {
+				void listResource?.refresh();
+				// The open conversation: asked who has written in it, not reloaded.
+				if (openThreadId) {
+					if (rollFor === openThreadId) void rollResource?.refresh();
+					else rollFor = openThreadId;
+				}
+			}
 			if (mailbox) {
 				void mailboxesResource?.refresh();
 				void sharedResource?.refresh();
@@ -1303,6 +1331,8 @@
 			onCancelSend={mailAccount ? undefined : (message) => void cancelSend(message)}
 			shared={activeShared}
 			{myEmails}
+			{arrived}
+			onShowArrived={() => threadResource?.refresh()}
 		/>
 	</main>
 

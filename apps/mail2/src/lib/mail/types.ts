@@ -3,6 +3,9 @@ import type { MailboxKind, MessageDetail } from '@zaur/mail-core';
 /** A message of an open conversation, with the folders it is filed in: an action on the conversation takes those in the open folder. */
 export type ThreadMessageDTO = MessageDetail & { mailboxIds: string[] };
 
+/** One message of a conversation as the roll has it: which, and who wrote it. */
+export type ThreadRollDTO = { id: string; from: { name: string; email: string } };
+
 export type MailboxDTO = {
 	id: string;
 	name: string;

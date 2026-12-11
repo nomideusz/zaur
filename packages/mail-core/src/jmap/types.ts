@@ -150,6 +150,7 @@ export interface StateChange {
 			CalendarEvent?: string;
 			AddressBook?: string;
 			ContactCard?: string;
+			FileNode?: string;
 			/** Any other type the server pushes (EmailSubmission, Identity, …). */
 			[type: string]: string | undefined;
 		}

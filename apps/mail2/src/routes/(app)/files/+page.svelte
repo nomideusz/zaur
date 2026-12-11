@@ -66,6 +66,17 @@
 	const results = $derived(session && searched ? searchFiles({ text: searched }) : undefined);
 	const items = $derived(searching ? (results?.current ?? []) : (view?.items ?? []));
 
+	// Push: a file uploaded from another device, put there over WebDAV, or
+	// shared with you shows up without a reload.
+	$effect(() =>
+		shell.onLive(({ file }) => {
+			if (!file) return;
+			void resource?.refresh();
+			void tree?.refresh();
+			void results?.refresh();
+		})
+	);
+
 	let editing = $state<{ id: string; account: string | null; name: string; parentId: string } | null>(null);
 	/** Every folder in the account, only fetched once something is being moved. */
 	const foldersResource = $derived(editing ? fileFolders({ account: editing.account }) : undefined);

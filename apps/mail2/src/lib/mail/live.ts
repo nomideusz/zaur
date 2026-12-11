@@ -8,21 +8,23 @@ export type ChangedTypes = {
 	contact: boolean;
 	/** CalendarEvent or Calendar — the calendar pane. */
 	calendar: boolean;
+	/** FileNode — Files: an upload from another device, or a folder somebody shared or changed. */
+	file: boolean;
 };
 
-const NOTHING: ChangedTypes = { email: false, mailbox: false, contact: false, calendar: false };
-export const EVERYTHING: ChangedTypes = { email: true, mailbox: true, contact: true, calendar: true };
+const NOTHING: ChangedTypes = { email: false, mailbox: false, contact: false, calendar: false, file: false };
+export const EVERYTHING: ChangedTypes = { email: true, mailbox: true, contact: true, calendar: true, file: true };
 
 export function anyChanged(changed: ChangedTypes): boolean {
-	return changed.email || changed.mailbox || changed.contact || changed.calendar;
+	return changed.email || changed.mailbox || changed.contact || changed.calendar || changed.file;
 }
 
 /**
  * What a `StateChange` means for this shell.
  *
  * The payload is keyed by account; this shell has one, and any account it hears
- * about is the one whose mail it is showing (shared address books and
- * calendars live in other accounts, and a change there is still a change to
+ * about is the one whose mail it is showing (shared address books, calendars
+ * and folders live in other accounts, and a change there is still a change to
  * what is on screen). An Email change moves unread counts, so the folder list
  * follows it even when Mailbox itself did not change state — Stalwart is not
  * obliged to bump both.
@@ -33,16 +35,23 @@ export function changedTypes(change: StateChange | null | undefined): ChangedTyp
 	let mailbox = false;
 	let contact = false;
 	let calendar = false;
+	let file = false;
 	for (const types of Object.values(change.changed ?? {})) {
 		if (types?.Email) email = true;
 		if (types?.Mailbox) mailbox = true;
 		if (types?.ContactCard || types?.AddressBook) contact = true;
 		if (types?.CalendarEvent || types?.Calendar) calendar = true;
+		if (types?.FileNode) file = true;
 	}
-	return { email, mailbox: mailbox || email, contact, calendar };
+	return { email, mailbox: mailbox || email, contact, calendar, file };
 }
 
-const STALE_MS = 90_000;
+/**
+ * Three of `/z/events`' 15-second keepalives missed. It was 90s; measured against
+ * a link that goes silent without closing, that was 90 seconds of showing old
+ * mail as current before anything was done about it.
+ */
+const STALE_MS = 45_000;
 const RELOADED_AT_KEY = 'zaur-live-reloaded-at';
 const RECONNECT_MS = 5_000;
 const RECONNECT_MAX_MS = 120_000;
@@ -63,7 +72,7 @@ const POLL_MS = 20_000;
  * hard-won robustness, and that is all here:
  *
  * - **A stale timer.** A dropped connection can leave an `EventSource` that
- *   never fires `error` and never delivers again. Nothing heard for 90s
+ *   never fires `error` and never delivers again. Nothing heard for 45s
  *   (pings included) means the stream is dead however healthy it claims to be.
  * - **Polling while down**, so a broken stream degrades instead of failing.
  * - **Capped backoff** on a permanent close. `EventSource` cannot see the
@@ -217,7 +226,7 @@ export class LiveUpdates {
 	}
 
 	/**
-	 * A stream quiet for 90s is dead even if it has not said so. Reopen rather
+	 * A stream quiet for 45s is dead even if it has not said so. Reopen rather
 	 * than wait for an `error` that may never arrive.
 	 */
 	#resetStaleTimer() {

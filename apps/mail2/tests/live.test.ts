@@ -9,7 +9,7 @@ const change = (changed: StateChange['changed']): StateChange => ({
 	changed
 });
 
-const none = { email: false, mailbox: false, contact: false, calendar: false };
+const none = { email: false, mailbox: false, contact: false, calendar: false, file: false };
 
 test('changedTypes: an Email change also refreshes the folder list', () => {
 	// Unread counts live on Mailbox but move when Email does, and Stalwart is
@@ -30,6 +30,7 @@ test('changedTypes: contacts and calendars are their own flags', () => {
 	assert.deepEqual(changedTypes(change({ acc: { AddressBook: 'a1' } })), { ...none, contact: true });
 	assert.deepEqual(changedTypes(change({ acc: { CalendarEvent: 'c1' } })), { ...none, calendar: true });
 	assert.deepEqual(changedTypes(change({ acc: { Calendar: 'c1' } })), { ...none, calendar: true });
+	assert.deepEqual(changedTypes(change({ acc: { FileNode: 'f1' } })), { ...none, file: true });
 });
 
 test('changedTypes: types this shell does not show are not a refresh', () => {

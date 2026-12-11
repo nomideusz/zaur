@@ -16,7 +16,7 @@ import type {
 	MailboxKind,
 	MessagePreview
 } from '@zaur/mail-core';
-import type { MailboxDTO, SharedMailboxDTO, ThreadListDTO, ThreadMessageDTO } from '#lib/mail/types';
+import type { MailboxDTO, SharedMailboxDTO, ThreadListDTO, ThreadMessageDTO, ThreadRollDTO } from '#lib/mail/types';
 import { connect, connectMail, refuse, requireAccount, requireAccountKey } from '#lib/server/account';
 import { pickPrincipal } from '#lib/share';
 import { aiSettings, categorizeInBackground } from '#lib/server/categorize';
@@ -303,6 +303,22 @@ export const thread = query(
 					: detail
 			)
 			.sort((a, b) => new Date(a.receivedAt).getTime() - new Date(b.receivedAt).getTime());
+	}
+);
+
+/**
+ * Who has written in a conversation, drafts aside: asked when a push says mail
+ * changed while that conversation is open, to tell whether a reply has come.
+ * The reader does not reload under the eye; it says so and waits to be asked.
+ */
+export const threadRoll = query(
+	schema<{ threadId: string; account?: string | null }>(),
+	async ({ threadId, account }): Promise<ThreadRollDTO[]> => {
+		const client = await connectMail(account);
+		return (await client.getThreadRoll(threadId)).map((email) => ({
+			id: email.id,
+			from: { name: email.from?.[0]?.name?.trim() ?? '', email: email.from?.[0]?.email ?? '' }
+		}));
 	}
 );
 
