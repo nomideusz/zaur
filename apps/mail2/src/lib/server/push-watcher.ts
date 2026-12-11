@@ -7,16 +7,21 @@
  *     └ AccountWatcher    one inbox: JMAP event stream (polling if the server has
  *                         none) → Email/changes → new unseen inbox mail → sendPush
  *
- * Email state is kept in memory, so mail that arrives while this process is
- * down is not announced after a restart. Two things differ from 1.0: a watcher
- * that cannot connect backs off instead of retrying every five seconds forever,
- * and an account the server refuses waits for new tokens rather than taking its
+ * Three things differ from 1.0. The Email state each device has been told up to
+ * is kept in the store, not in memory: a watcher that starts (a deploy, a crash,
+ * new tokens after a refused sign-in) asks what changed since then, so mail that
+ * arrived while nothing was watching is still announced. A watcher that cannot
+ * connect backs off instead of retrying every five seconds forever. And an
+ * account the server refuses waits for new tokens rather than taking its
  * session's subscription with it, or asking again with the ones it refused.
  */
 import {
 	accountKey,
+	clearPushEmailState,
 	getAccountPrefs,
+	getPushEmailState,
 	getStoreDb,
+	setPushEmailState,
 	deletePushSubscription,
 	listPushSubscriptions,
 	prunePushSubscriptions,
@@ -36,6 +41,22 @@ const RETRY_MIN_MS = 5_000;
 const RETRY_MAX_MS = 5 * 60_000;
 /** Browsers re-subscribe on every load; a month without one is an abandoned device. */
 const SUBSCRIPTION_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
+/** Mail older than this is not news, however late the watcher comes to it. */
+const NEWS_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * What of the mail that turned up in the inbox is worth a notification: unread,
+ * and recent. A watcher catching up after days away (a refused sign-in, a long
+ * outage) would otherwise announce last week's mail as new, and so would old
+ * mail copied into the inbox from another client.
+ */
+export function newsworthy<T extends Pick<JMAPEmail, 'keywords' | 'receivedAt'>>(emails: T[], now = Date.now()): T[] {
+	return emails.filter((email) => {
+		if (email.keywords?.$seen) return false;
+		const received = Date.parse(email.receivedAt);
+		return Number.isNaN(received) || now - received <= NEWS_MAX_AGE_MS;
+	});
+}
 
 /** The notification for new inbox mail; `showAccount` once a session holds more than one. */
 export function incomingMailMessage(
@@ -153,6 +174,8 @@ class SubscriptionWatcher {
 			if (wanted.has(key)) continue;
 			watcher.stop();
 			this.accounts.delete(key);
+			// Muted, or signed out of: watched again later, it starts from then.
+			clearPushEmailState(getStoreDb(), this.row.id, key);
 		}
 		for (const [key, account] of wanted) {
 			const existing = this.accounts.get(key);
@@ -214,7 +237,15 @@ class AccountWatcher {
 			const client = await createConnectedClient(this.account);
 			const inbox = (await client.getMailboxes()).find((mailbox) => mailbox.role === 'inbox');
 			if (!inbox) return;
-			this.emailState = (await client.fetchSyncStates()).Email;
+			const current = (await client.fetchSyncStates()).Email;
+			const told = getPushEmailState(getStoreDb(), this.row.id, this.key);
+			if (told && current && told !== current) {
+				// What arrived while nothing was watching: a deploy, a crash, a refused sign-in.
+				this.emailState = told;
+				await this.process(client, inbox.id, current);
+			} else {
+				this.remember(current);
+			}
 			if (client.getSession()?.eventSourceUrl) {
 				void this.stream(client, inbox.id);
 			} else {
@@ -297,33 +328,55 @@ class AccountWatcher {
 		}
 	}
 
+	/** The state this device has been told up to, in memory and in the store. */
+	private remember(state: string | undefined): void {
+		this.emailState = state;
+		if (state) setPushEmailState(getStoreDb(), this.row.id, this.key, state);
+	}
+
 	private async process(client: JMAPClient, inboxId: string, newState: string): Promise<void> {
 		if (!this.emailState || newState === this.emailState) {
+			this.remember(newState);
+			return;
+		}
+		// During a deploy two processes watch for a moment. If the other one has
+		// told the device up to here already, saying it again is a second buzz.
+		if (getPushEmailState(getStoreDb(), this.row.id, this.key) === newState) {
 			this.emailState = newState;
 			return;
 		}
 		const created: string[] = [];
+		let reached = this.emailState;
 		try {
-			let since = this.emailState;
 			for (;;) {
-				const changes = await client.getEmailChanges(since);
+				const changes = await client.getEmailChanges(reached);
 				created.push(...changes.created);
-				since = changes.newState;
+				reached = changes.newState;
 				if (!changes.hasMoreChanges) break;
 			}
-			this.emailState = since;
+			this.emailState = reached;
 		} catch (cause) {
+			// Too far back for the server to say what changed, or it could not be asked.
 			console.warn('[push-watcher] Email/changes failed for', this.key, cause);
-			this.emailState = newState;
+			this.remember(newState);
 			return;
 		}
-		if (created.length === 0) return;
+		try {
+			if (created.length > 0) await this.announce(client, inboxId, created);
+		} finally {
+			// Stored once the device has been told, so a process stopped mid-way says
+			// it again when it returns; stored even when telling failed, so mail that
+			// cannot be announced does not hold up everything after it.
+			this.remember(reached);
+		}
+	}
 
+	private async announce(client: JMAPClient, inboxId: string, created: string[]): Promise<void> {
 		const arrived = (await client.getEmailsByIds(created)).filter((email) => email.mailboxIds?.[inboxId]);
 		// Categorise as mail lands rather than when a list is next opened, so the
 		// chip and the label counts are right on first paint. Rules already ran.
 		categorizeInBackground(client, arrived, { ai: aiSettings(this.key) });
-		const incoming = arrived.filter((email) => !email.keywords?.$seen);
+		const incoming = newsworthy(arrived);
 		if (incoming.length === 0) return;
 
 		// With the badge turned off the count goes out as 0, which the worker reads as

@@ -72,6 +72,9 @@ export {
 	setPushSubscriptionMuted,
 	deletePushSubscription,
 	deletePushSubscriptionsForSession,
+	getPushEmailState,
+	setPushEmailState,
+	clearPushEmailState,
 	prunePushSubscriptions
 } from './store-db';
 export type { PushSubscriptionRow, RateLimitOutcome, SessionAccountRow, SessionRow } from './store-db';

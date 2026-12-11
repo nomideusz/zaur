@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { isAllowedPushEndpoint, pushSubscriptionId } from '../src/lib/server/push.ts';
-import { incomingMailMessage } from '../src/lib/server/push-watcher.ts';
+import { incomingMailMessage, newsworthy } from '../src/lib/server/push-watcher.ts';
 
 test('isAllowedPushEndpoint: real push services only, since the server POSTs to it', () => {
 	for (const endpoint of [
@@ -64,4 +64,19 @@ test('incomingMailMessage: with several accounts, says which and switches to it 
 	assert.equal(message.title, 'Work');
 	assert.equal(message.body, 'bob@example.com: (no subject)');
 	assert.equal(message.url, '/?thread=t1&account=work%40zaur.app');
+});
+
+test('newsworthy: unread and recent, so a watcher catching up does not announce old mail', () => {
+	const now = Date.parse('2026-12-11T12:00:00Z');
+	const mail: { id: string; keywords: Record<string, boolean>; receivedAt: string }[] = [
+		{ id: 'just-now', keywords: {}, receivedAt: '2026-12-11T11:59:30Z' },
+		{ id: 'during-the-deploy', keywords: {}, receivedAt: '2026-12-11T09:00:00Z' },
+		{ id: 'read-elsewhere', keywords: { $seen: true }, receivedAt: '2026-12-11T11:00:00Z' },
+		{ id: 'last-week', keywords: {}, receivedAt: '2026-12-04T10:00:00Z' },
+		{ id: 'no-date', keywords: {}, receivedAt: '' }
+	];
+	assert.deepEqual(
+		newsworthy(mail, now).map((email) => email.id),
+		['just-now', 'during-the-deploy', 'no-date']
+	);
 });

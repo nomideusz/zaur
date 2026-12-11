@@ -86,6 +86,13 @@ export function openStoreDb(dbPath: string): DatabaseSync {
 			updated_at INTEGER NOT NULL
 		);
 		CREATE INDEX IF NOT EXISTS idx_push_subscriptions_session ON push_subscriptions (session_id);
+		CREATE TABLE IF NOT EXISTS push_states (
+			subscription_id TEXT NOT NULL,
+			account_key TEXT NOT NULL,
+			email_state TEXT NOT NULL,
+			updated_at INTEGER NOT NULL,
+			PRIMARY KEY (subscription_id, account_key)
+		);
 	`);
 	return db;
 }
@@ -442,17 +449,66 @@ export function setPushSubscriptionMuted(
 
 export function deletePushSubscription(db: DatabaseSync, id: string): void {
 	db.prepare('DELETE FROM push_subscriptions WHERE id = ?').run(id);
+	dropOrphanPushStates(db);
 }
 
 export function deletePushSubscriptionsForSession(db: DatabaseSync, sessionId: string): void {
 	db.prepare('DELETE FROM push_subscriptions WHERE session_id = ?').run(sessionId);
+	dropOrphanPushStates(db);
 }
 
 /** Browsers re-subscribe on every load; a row nobody has refreshed in `maxAgeMs` is abandoned. */
 export function prunePushSubscriptions(db: DatabaseSync, now: number, maxAgeMs: number): number {
-	return Number(
+	const pruned = Number(
 		db.prepare('DELETE FROM push_subscriptions WHERE updated_at < ?').run(now - maxAgeMs).changes
 	);
+	dropOrphanPushStates(db);
+	return pruned;
+}
+
+/* ── Push: how far each device has been told ───────────────────────────────── */
+
+/**
+ * The JMAP Email state up to which a device has been told about an account's
+ * mail. Kept here rather than in the watcher's memory so that a restart tells
+ * of what arrived while nothing was watching, instead of starting from "now".
+ */
+export function getPushEmailState(
+	db: DatabaseSync,
+	subscriptionId: string,
+	accountKey: string
+): string | null {
+	const row = db
+		.prepare('SELECT email_state FROM push_states WHERE subscription_id = ? AND account_key = ?')
+		.get(subscriptionId, accountKey) as { email_state: string } | undefined;
+	return row?.email_state ?? null;
+}
+
+export function setPushEmailState(
+	db: DatabaseSync,
+	subscriptionId: string,
+	accountKey: string,
+	emailState: string,
+	now = Date.now()
+): void {
+	db.prepare(
+		`INSERT INTO push_states (subscription_id, account_key, email_state, updated_at)
+		 VALUES (?, ?, ?, ?)
+		 ON CONFLICT(subscription_id, account_key) DO UPDATE SET
+		   email_state = excluded.email_state, updated_at = excluded.updated_at`
+	).run(subscriptionId, accountKey, emailState, now);
+}
+
+/** An account the device mutes or signs out of: unmuted later, it starts from then, not from here. */
+export function clearPushEmailState(db: DatabaseSync, subscriptionId: string, accountKey: string): void {
+	db.prepare('DELETE FROM push_states WHERE subscription_id = ? AND account_key = ?').run(
+		subscriptionId,
+		accountKey
+	);
+}
+
+function dropOrphanPushStates(db: DatabaseSync): void {
+	db.exec('DELETE FROM push_states WHERE subscription_id NOT IN (SELECT id FROM push_subscriptions)');
 }
 
 export function putStepUpProof(

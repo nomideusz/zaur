@@ -14,6 +14,9 @@ import {
 	deletePushSubscription,
 	deletePushSubscriptionsForSession,
 	prunePushSubscriptions,
+	getPushEmailState,
+	setPushEmailState,
+	clearPushEmailState,
 	deleteSessionRow,
 	getSessionRow,
 	hasSessionRow,
@@ -291,5 +294,60 @@ describe('push_subscriptions table', () => {
 		putPushSubscription(db, { id: 'p1', sessionId: 's1', subscription: '{}' });
 		db.prepare("UPDATE push_subscriptions SET muted_accounts = 'not json' WHERE id = 'p1'").run();
 		assert.deepEqual(getPushSubscription(db, 'p1')?.mutedAccounts, []);
+	});
+});
+
+describe('push_states table', () => {
+	it('keeps how far each device has been told, per account', () => {
+		const db = freshDb();
+		putPushSubscription(db, { id: 'p1', sessionId: 's1', subscription: '{}' });
+		putPushSubscription(db, { id: 'p2', sessionId: 's1', subscription: '{}' });
+		assert.equal(getPushEmailState(db, 'p1', 'a@zaur.app'), null);
+
+		setPushEmailState(db, 'p1', 'a@zaur.app', 'e1');
+		setPushEmailState(db, 'p1', 'b@zaur.app', 'e7');
+		setPushEmailState(db, 'p2', 'a@zaur.app', 'e1');
+		setPushEmailState(db, 'p1', 'a@zaur.app', 'e2');
+
+		assert.equal(getPushEmailState(db, 'p1', 'a@zaur.app'), 'e2');
+		assert.equal(getPushEmailState(db, 'p1', 'b@zaur.app'), 'e7');
+		assert.equal(getPushEmailState(db, 'p2', 'a@zaur.app'), 'e1');
+	});
+
+	it('survives the process: a store opened again still has it', () => {
+		const file = path.join(mkdtempSync(path.join(tmpdir(), 'store-db-push-')), 'store.sqlite');
+		const first = openStoreDb(file);
+		putPushSubscription(first, { id: 'p1', sessionId: 's1', subscription: '{}' });
+		setPushEmailState(first, 'p1', 'a@zaur.app', 'e5');
+		first.close();
+		assert.equal(getPushEmailState(openStoreDb(file), 'p1', 'a@zaur.app'), 'e5');
+	});
+
+	it('a muted account forgets where it was; the others do not', () => {
+		const db = freshDb();
+		putPushSubscription(db, { id: 'p1', sessionId: 's1', subscription: '{}' });
+		setPushEmailState(db, 'p1', 'a@zaur.app', 'e1');
+		setPushEmailState(db, 'p1', 'b@zaur.app', 'e1');
+		clearPushEmailState(db, 'p1', 'a@zaur.app');
+		assert.equal(getPushEmailState(db, 'p1', 'a@zaur.app'), null);
+		assert.equal(getPushEmailState(db, 'p1', 'b@zaur.app'), 'e1');
+	});
+
+	it('goes with its subscription, however that goes', () => {
+		const db = freshDb();
+		putPushSubscription(db, { id: 'gone', sessionId: 's1', subscription: '{}' }, 40 * DAY);
+		putPushSubscription(db, { id: 'signed-out', sessionId: 's2', subscription: '{}' }, 40 * DAY);
+		putPushSubscription(db, { id: 'stale', sessionId: 's3', subscription: '{}' }, 1 * DAY);
+		putPushSubscription(db, { id: 'kept', sessionId: 's4', subscription: '{}' }, 40 * DAY);
+		for (const id of ['gone', 'signed-out', 'stale', 'kept']) setPushEmailState(db, id, 'a@zaur.app', 'e1');
+
+		deletePushSubscription(db, 'gone');
+		deletePushSubscriptionsForSession(db, 's2');
+		prunePushSubscriptions(db, 41 * DAY, 30 * DAY);
+
+		assert.equal(getPushEmailState(db, 'gone', 'a@zaur.app'), null);
+		assert.equal(getPushEmailState(db, 'signed-out', 'a@zaur.app'), null);
+		assert.equal(getPushEmailState(db, 'stale', 'a@zaur.app'), null);
+		assert.equal(getPushEmailState(db, 'kept', 'a@zaur.app'), 'e1');
 	});
 });
