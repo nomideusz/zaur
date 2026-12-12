@@ -254,18 +254,25 @@
 	const wide = new MediaQuery('(min-width: 901px)');
 	// Highlight one existing case-study fact in each language.
 	const highlight: Record<string, number> = {
-		szkolyjogi: 2, zaur: 0, jobs: 1, kino: 1, kompi: 1, festivals: 1
+		jobs: 1, kino: 1, kompi: 1, festivals: 1
 	};
 	let selected = $state(products[0].id);
 	let folded = $state(false);
+	// A click or keyboard selection owns the panel until the next deliberate
+	// choice. Crossing another row en route to a link must not replace it.
+	let pinned = false;
 	let hoverTimer: ReturnType<typeof setTimeout>;
+	function choose(id: string) {
+		pinned = true;
+		preview(id);
+	}
 	function preview(id: string) {
 		clearTimeout(hoverTimer);
 		selected = id;
 		folded = false;
 	}
 	function point(event: PointerEvent, id: string) {
-		if (!wide.current || event.pointerType !== 'mouse' || document.activeElement?.closest('.preview')) return;
+		if (pinned || !wide.current || event.pointerType !== 'mouse' || document.activeElement?.closest('.preview')) return;
 		// Pass over intervening rows on the way to the preview without flashing them.
 		clearTimeout(hoverTimer);
 		hoverTimer = setTimeout(() => preview(id), 130);
@@ -278,7 +285,7 @@
 	}
 	async function selectProduct(id: string, button: HTMLButtonElement) {
 		if (wide.current) {
-			preview(id);
+			choose(id);
 			return;
 		}
 		if (selected === id) folded = !folded;
@@ -290,7 +297,26 @@
 				button.scrollIntoView({ block: 'start' });
 		}
 	}
-	onMount(() => () => clearTimeout(hoverTimer));
+	let currentSection = $state('');
+	onMount(() => {
+		const sections = document.querySelectorAll<HTMLElement>('#work, #packages, #clients');
+		const bar = document.querySelector<HTMLElement>('.bar')!;
+		function trackSection() {
+			const edge = bar.offsetHeight + 2;
+			currentSection = Array.from(sections).find((section) => {
+				const { top, bottom } = section.getBoundingClientRect();
+				return top <= edge && bottom > edge;
+			})?.id ?? '';
+		}
+		trackSection();
+		window.addEventListener('scroll', trackSection, { passive: true });
+		window.addEventListener('resize', trackSection);
+		return () => {
+			clearTimeout(hoverTimer);
+			window.removeEventListener('scroll', trackSection);
+			window.removeEventListener('resize', trackSection);
+		};
+	});
 
 	const wip = work.filter((w) => w.wip);
 	const flagships = products.filter((w) => w.built);
@@ -499,9 +525,9 @@
 {/snippet}
 
 <!-- The facts behind a product or a site, shut until asked for. -->
-{#snippet how(specs: [string, string][], uses: string[])}
+{#snippet how(specs: [string, string][], uses: string[], id?: string)}
 	<details class="how">
-		<summary>{t('work.details')}{@render toggle()}</summary>
+		<summary id={id}>{t('work.details')}{@render toggle()}</summary>
 		<dl class="facts">
 			{#each specs as [k, v], i (i)}<div><dt>{k}</dt><dd>{v}</dd></div>{/each}
 			{#if uses.length}<div><dt>{t('nav.packages')}</dt><dd><a href="#packages">{uses.length} / {pkgs.length}</a></dd></div>{/if}
@@ -520,7 +546,7 @@
 			<h3><a href={c.href}>{c.name}</a></h3>
 			<p>{c.desc}</p>
 		</div>
-		{@render how(c.specs, c.uses ?? [])}
+		{@render how(c.specs, c.uses ?? [], `details-${c.id}`)}
 	</li>
 {/snippet}
 
@@ -538,7 +564,7 @@
 				<h4>{t('daily.caption')}</h4>
 				{@render search(w.id)}
 			{/if}
-			<h4>{t('work.built')}</h4>
+			<h4 id="built-{w.id}">{t('work.built')} · {w.name}</h4>
 			<ul class="built">
 				{#each w.built ?? [] as b, i (i)}<li>{b}</li>{/each}
 			</ul>
@@ -624,9 +650,9 @@
 <header class="bar">
 	<a class="mark" href="#top">Bartosz Dymet</a>
 	<nav class="tabs" aria-label={t('nav.sections')}>
-		<a href="#work">{t('nav.work')}</a>
-		<a href="#packages">{t('nav.packages')}</a>
-		<a href="#clients">{t('nav.clients')}</a>
+		<a href="#work" aria-current={currentSection === 'work' ? 'location' : undefined}>{t('nav.work')}</a>
+		<a href="#packages" aria-current={currentSection === 'packages' ? 'location' : undefined}>{t('nav.packages')}</a>
+		<a href="#clients" aria-current={currentSection === 'clients' ? 'location' : undefined}>{t('nav.clients')}</a>
 	</nav>
 	<a class="mail" href="mailto:bartek@zaur.app">bartek@zaur.app</a>
 	<!-- i18n.t, not t: it stays readable while the page shows its keys. -->
@@ -670,7 +696,7 @@
 					onkeydown={(event) => stepProduct(event, index)}
 					onpointerenter={(event) => point(event, w.id)}
 					onpointerleave={() => clearTimeout(hoverTimer)}
-					onfocus={() => wide.current && preview(w.id)}
+					onfocus={() => wide.current && choose(w.id)}
 					onclick={(event) => selectProduct(w.id, event.currentTarget)}
 				>
 					<span class="name">{w.name}</span>
@@ -686,12 +712,16 @@
 					<div class="caption">
 						<strong>{w.name}</strong>
 						<p>{w.what}</p>
-						{#if fact}<p class="evidence"><b>{fact[0]}</b> {fact[1]}</p>{/if}
+						{#if w.id === 'szkolyjogi' || w.id === 'zaur'}
+							<p class="evidence">{t(`work.${w.id}.decision`)}</p>
+						{:else if fact}
+							<p class="evidence"><b>{fact[0]}</b> {fact[1]}</p>
+						{/if}
 						<div class="actions">
 							<a href={destination}>{demo?.name ?? host(destination)}
 								<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20 20 4M5 4h15v15" /></svg>
 							</a>
-							<a href="#{w.id}">{t(w.built ? 'work.built' : 'work.details')}
+							<a href="#{w.built ? 'built' : 'details'}-{w.id}">{t(w.built ? 'work.built' : 'work.details')}
 								<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v19m-8-8 8 8 8-8" /></svg>
 							</a>
 							{#if w.source}<a href={w.source}>GitHub</a>{/if}
@@ -907,6 +937,12 @@
 	}
 	.tabs a {
 		border-left: var(--rule) solid var(--bar-rule);
+	}
+	.tabs a[aria-current='location'] {
+		text-decoration: underline;
+		text-decoration-color: var(--orange);
+		text-decoration-thickness: var(--rule);
+		text-underline-offset: 0.3em;
 	}
 	.tabs a:last-child {
 		border-right: var(--rule) solid var(--bar-rule);
@@ -1449,6 +1485,7 @@
 		font-size: max(2rem, 3.6vw);
 		letter-spacing: -0.035em;
 	}
+	.case h4, .how summary { scroll-margin-top: 1rem; }
 	.case h4 {
 		/* block only: on a phone the case body's children keep their 1rem gutter */
 		margin-block: 1.25rem 0.4rem;

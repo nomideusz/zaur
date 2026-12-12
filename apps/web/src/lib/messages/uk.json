@@ -24,6 +24,7 @@
 	"work.source": "Код на GitHub",
 
 	"work.zaur.kind": "Поштовий пакет",
+	"work.zaur.decision": "Я обслуговую поштовий сервер і зберігаю резервні копії на іншій машині.",
 	"work.zaur.what": "Пошта, календар, відеодзвінки й музика в одному приватному обліковому записі, на моїх серверах.",
 	"work.zaur.parts.0.k": "Пошта",
 	"work.zaur.parts.0.v": "mail.zaur.app",
@@ -50,6 +51,7 @@
 	"demo.mail-demo.note": "Справжній клієнт на прикладі скриньки. Нічого не надсилається; скидання кожні 30 хвилин.",
 
 	"work.szkolyjogi.kind": "Каталог і запис",
+	"work.szkolyjogi.decision": "Я захистив зміни, внесені школами, від перезапису під час автоматичного імпорту.",
 	"work.szkolyjogi.what": "Школи йоги й пілатесу в Польщі: розклади, ціни абонементів, відгуки, запис.",
 	"work.szkolyjogi.built.0": "Публічний каталог польською, англійською й українською.",
 	"work.szkolyjogi.built.1": "Панель для шкіл: абонементи, регулярні заняття, правила повернень, розподіл ПДВ, ролі персоналу.",
@@ -59,7 +61,7 @@
 	"work.szkolyjogi.proof.0.v": "83 файли тестів (Vitest)",
 	"work.szkolyjogi.proof.1.k": "Моделі",
 	"work.szkolyjogi.proof.1.v": "Перевірені заздалегідь; одну відкинули за 15 вигаданих занять на порожній сторінці",
-	"work.szkolyjogi.proof.2.k": "Швидкість",
+	"work.szkolyjogi.proof.2.k": "Стабільність макета",
 	"work.szkolyjogi.proof.2.v": "CLS головної 0,11 → 0,00 завдяки резервним шрифтам з підігнаними метриками",
 	"work.szkolyjogi.proof.3.k": "Стек",
 	"work.szkolyjogi.proof.3.v": "SvelteKit, Svelte 5, Drizzle, Postgres, Better Auth",

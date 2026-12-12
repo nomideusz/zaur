@@ -24,6 +24,7 @@
 	"work.source": "Kod na GitHubie",
 
 	"work.zaur.kind": "Pakiet pocztowy",
+	"work.zaur.decision": "Utrzymuję serwer poczty i zapisuję kopie zapasowe na drugiej maszynie.",
 	"work.zaur.what": "Poczta, kalendarz, rozmowy wideo i muzyka na jednym prywatnym koncie, na moich serwerach.",
 	"work.zaur.parts.0.k": "Poczta",
 	"work.zaur.parts.0.v": "mail.zaur.app",
@@ -50,6 +51,7 @@
 	"demo.mail-demo.note": "Prawdziwy klient na przykładowej skrzynce. Nic nie jest wysyłane; reset co 30 minut.",
 
 	"work.szkolyjogi.kind": "Katalog i zapisy",
+	"work.szkolyjogi.decision": "Zabezpieczyłem zmiany wprowadzone przez szkoły przed nadpisaniem przez automatyczny import.",
 	"work.szkolyjogi.what": "Szkoły jogi i pilatesu w Polsce: grafiki, ceny karnetów, opinie, zapisy.",
 	"work.szkolyjogi.built.0": "Publiczny katalog po polsku, angielsku i ukraińsku.",
 	"work.szkolyjogi.built.1": "Panel dla szkół: karnety, zajęcia cykliczne, zasady zwrotów, podział VAT, role pracowników.",
@@ -59,7 +61,7 @@
 	"work.szkolyjogi.proof.0.v": "83 pliki testów (Vitest)",
 	"work.szkolyjogi.proof.1.k": "Modele",
 	"work.szkolyjogi.proof.1.v": "Sprawdzone przed użyciem; jeden odpadł, bo wymyślił 15 zajęć na pustej stronie",
-	"work.szkolyjogi.proof.2.k": "Szybkość",
+	"work.szkolyjogi.proof.2.k": "Stabilność układu",
 	"work.szkolyjogi.proof.2.v": "CLS strony głównej 0,11 → 0,00 dzięki fontom zastępczym o dopasowanych metrykach",
 	"work.szkolyjogi.proof.3.k": "Stos",
 	"work.szkolyjogi.proof.3.v": "SvelteKit, Svelte 5, Drizzle, Postgres, Better Auth",

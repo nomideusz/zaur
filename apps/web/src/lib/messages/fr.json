@@ -24,6 +24,7 @@
 	"work.source": "Code sur GitHub",
 
 	"work.zaur.kind": "Suite de messagerie",
+	"work.zaur.decision": "Je gère le serveur de messagerie et le sauvegarde sur une seconde machine.",
 	"work.zaur.what": "Messagerie, agenda, appels vidéo et musique sur un seul compte privé, sur mes serveurs.",
 	"work.zaur.parts.0.k": "Mail",
 	"work.zaur.parts.0.v": "mail.zaur.app",
@@ -50,6 +51,7 @@
 	"demo.mail-demo.note": "Le vrai client sur une boîte d’exemple. Rien n’est envoyé ; réinitialisé toutes les 30 minutes.",
 
 	"work.szkolyjogi.kind": "Annuaire et réservation",
+	"work.szkolyjogi.decision": "J’ai conçu les imports automatiques pour préserver les modifications des écoles.",
 	"work.szkolyjogi.what": "Écoles de yoga et de pilates en Pologne : plannings, prix des abonnements, avis, réservation.",
 	"work.szkolyjogi.built.0": "Annuaire public en polonais, anglais et ukrainien.",
 	"work.szkolyjogi.built.1": "Application de gestion pour les écoles : abonnements, cours récurrents, règles de remboursement, ventilation de la TVA, rôles du personnel.",
@@ -59,7 +61,7 @@
 	"work.szkolyjogi.proof.0.v": "83 fichiers de tests (Vitest)",
 	"work.szkolyjogi.proof.1.k": "Modèles",
 	"work.szkolyjogi.proof.1.v": "Comparés avant usage ; l’un écarté pour avoir inventé 15 cours sur une page vide",
-	"work.szkolyjogi.proof.2.k": "Vitesse",
+	"work.szkolyjogi.proof.2.k": "Stabilité visuelle",
 	"work.szkolyjogi.proof.2.v": "CLS de l’accueil 0,11 → 0,00 grâce à des polices de secours aux métriques ajustées",
 	"work.szkolyjogi.proof.3.k": "Stack",
 	"work.szkolyjogi.proof.3.v": "SvelteKit, Svelte 5, Drizzle, Postgres, Better Auth",

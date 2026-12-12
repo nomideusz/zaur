@@ -24,6 +24,7 @@
 	"work.source": "Quellcode auf GitHub",
 
 	"work.zaur.kind": "Mail-Suite",
+	"work.zaur.decision": "Ich betreibe den Mailserver und sichere ihn auf einem zweiten Rechner.",
 	"work.zaur.what": "Mail, Kalender, Videoanrufe und Musik mit einem privaten Konto, auf Servern, die ich betreibe.",
 	"work.zaur.parts.0.k": "Mail",
 	"work.zaur.parts.0.v": "mail.zaur.app",
@@ -50,6 +51,7 @@
 	"demo.mail-demo.note": "Der echte Client mit einem Beispielpostfach. Nichts wird gesendet; Reset alle 30 Minuten.",
 
 	"work.szkolyjogi.kind": "Verzeichnis und Buchung",
+	"work.szkolyjogi.decision": "Ich habe den Import so gebaut, dass er Änderungen der Schulen nicht überschreibt.",
 	"work.szkolyjogi.what": "Yoga- und Pilatesschulen in Polen: Stundenpläne, Kartenpreise, Bewertungen, Buchung.",
 	"work.szkolyjogi.built.0": "Öffentliches Verzeichnis auf Polnisch, Englisch und Ukrainisch.",
 	"work.szkolyjogi.built.1": "Verwaltungs-App für Schulen: Karten, wiederkehrende Kurse, Erstattungsregeln, MwSt.-Aufteilung, Rollen.",
@@ -59,7 +61,7 @@
 	"work.szkolyjogi.proof.0.v": "83 Testdateien (Vitest)",
 	"work.szkolyjogi.proof.1.k": "Modelle",
 	"work.szkolyjogi.proof.1.v": "Vorher verglichen; eines flog raus, weil es auf einer leeren Seite 15 Kurse erfand",
-	"work.szkolyjogi.proof.2.k": "Tempo",
+	"work.szkolyjogi.proof.2.k": "Layoutstabilität",
 	"work.szkolyjogi.proof.2.v": "CLS der Startseite 0,11 → 0,00 durch metrisch angepasste Ersatzschriften",
 	"work.szkolyjogi.proof.3.k": "Stack",
 	"work.szkolyjogi.proof.3.v": "SvelteKit, Svelte 5, Drizzle, Postgres, Better Auth",

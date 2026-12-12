@@ -24,6 +24,7 @@
 	"work.source": "Source on GitHub",
 
 	"work.zaur.kind": "Mail suite",
+	"work.zaur.decision": "I run the mail server and back it up to a second machine.",
 	"work.zaur.what": "Mail, calendar, video calls and music on one private account, on servers I run.",
 	"work.zaur.parts.0.k": "Mail",
 	"work.zaur.parts.0.v": "mail.zaur.app",
@@ -50,6 +51,7 @@
 	"demo.mail-demo.note": "The real client on a sample mailbox. Nothing is sent; it resets every 30 minutes.",
 
 	"work.szkolyjogi.kind": "Directory and booking",
+	"work.szkolyjogi.decision": "I built a safeguard so automated imports can’t overwrite a school’s edits.",
 	"work.szkolyjogi.what": "Yoga and pilates schools in Poland: schedules, pass prices, reviews, booking.",
 	"work.szkolyjogi.built.0": "Public directory in Polish, English and Ukrainian.",
 	"work.szkolyjogi.built.1": "Panel app for schools: passes, recurring classes, refund rules, VAT split, staff roles.",
@@ -59,7 +61,7 @@
 	"work.szkolyjogi.proof.0.v": "83 test files (Vitest)",
 	"work.szkolyjogi.proof.1.k": "Models",
 	"work.szkolyjogi.proof.1.v": "Benchmarked first; one dropped for inventing 15 classes on an empty page",
-	"work.szkolyjogi.proof.2.k": "Speed",
+	"work.szkolyjogi.proof.2.k": "Layout stability",
 	"work.szkolyjogi.proof.2.v": "Home-page CLS 0.11 → 0.00 with metric-matched font fallbacks",
 	"work.szkolyjogi.proof.3.k": "Stack",
 	"work.szkolyjogi.proof.3.v": "SvelteKit, Svelte 5, Drizzle, Postgres, Better Auth",
