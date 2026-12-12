@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
+	import { MediaQuery } from 'svelte/reactivity';
 	import { keys } from '#lib/keys.svelte';
 	import { alternates, intlLocale, localizeHref, LocaleSwitcher } from '@nomideusz/svelte-i18n';
 	import { platesFor, phoneFor } from '#lib/plates';
@@ -25,6 +26,7 @@
 	let { data } = $props();
 	// svelte-ignore state_referenced_locally (prerendered: data never changes)
 	const templateCount = data.templates.reduce((n, g) => n + g.items.length, 0);
+	// svelte-ignore state_referenced_locally (prerendered: data never changes)
 	const tplItems = data.templates.flatMap((g) => g.items);
 	const tplDeploys = tplItems.reduce((n, tp) => n + tp.deploys, 0);
 	const tplRunning = tplItems.reduce((n, tp) => n + tp.running, 0);
@@ -247,6 +249,49 @@
 		return { ...p, id, demo: p.demo ?? home, docs: home && `${home}/docs`, desc: t(`pkg.${id}`) };
 	});
 	const products = work.filter((w) => !w.wip);
+	// One preview, in reading order beside its trigger. On narrow screens the
+	// same panel expands under the selected row instead of occupying column two.
+	const wide = new MediaQuery('(min-width: 901px)');
+	// Highlight one existing case-study fact in each language.
+	const highlight: Record<string, number> = {
+		szkolyjogi: 2, zaur: 0, jobs: 1, kino: 1, kompi: 1, festivals: 1
+	};
+	let selected = $state(products[0].id);
+	let folded = $state(false);
+	let hoverTimer: ReturnType<typeof setTimeout>;
+	function preview(id: string) {
+		clearTimeout(hoverTimer);
+		selected = id;
+		folded = false;
+	}
+	function point(event: PointerEvent, id: string) {
+		if (!wide.current || event.pointerType !== 'mouse' || document.activeElement?.closest('.preview')) return;
+		// Pass over intervening rows on the way to the preview without flashing them.
+		clearTimeout(hoverTimer);
+		hoverTimer = setTimeout(() => preview(id), 130);
+	}
+	function stepProduct(event: KeyboardEvent, index: number) {
+		if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+		event.preventDefault();
+		const rows = (event.currentTarget as HTMLElement).parentElement!.querySelectorAll('button');
+		rows[(index + (event.key === 'ArrowDown' ? 1 : -1) + rows.length) % rows.length].focus();
+	}
+	async function selectProduct(id: string, button: HTMLButtonElement) {
+		if (wide.current) {
+			preview(id);
+			return;
+		}
+		if (selected === id) folded = !folded;
+		else preview(id);
+		await tick();
+		if (!folded) {
+			const panel = document.getElementById('preview-' + id);
+			if (button.getBoundingClientRect().top < parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || (panel && panel.getBoundingClientRect().bottom > innerHeight))
+				button.scrollIntoView({ block: 'start' });
+		}
+	}
+	onMount(() => () => clearTimeout(hoverTimer));
+
 	const wip = work.filter((w) => w.wip);
 	const flagships = products.filter((w) => w.built);
 	// Group names come from templates.ts in English; the key is their slug.
@@ -597,21 +642,6 @@
 
 <main id="main">
 	<div class="poster" style:--rows={products.length}>
-		<nav class="programme" aria-label={t('nav.products')}>
-			<ul>
-				{#each products as w (w.id)}
-					<li>
-						<a class="row" href="#{w.id}">
-							<span class="name">{w.name}</span>
-							<span class="ver">{w.kind}</span>
-						</a>
-						<!-- The row reads about the product; this opens it. -->
-						<a class="out" href={w.href} aria-label={t('work.open', { host: host(w.href) })}>{host(w.href)} ↗</a>
-					</li>
-				{/each}
-			</ul>
-		</nav>
-
 		<div class="intro">
 			<section class="who" aria-labelledby="who">
 				<h1 id="who">Bartosz Dymet</h1>
@@ -627,9 +657,51 @@
 				<a href={linkedin}>LinkedIn</a>
 				<span class="intro-lang"><LocaleSwitcher {i18n} {routing} labels={short} label={t('nav.language')} /></span>
 			</p>
-			<Sky href="https://radiobartek.com" />
 		</div>
+		<nav class="programme" aria-label={t('nav.products')}>
+			{#each products as w, index (w.id)}
+				{@const active = selected === w.id && (wide.current || !folded)}
+				{@const demo = w.demos?.[0]}
+				{@const fact = w.proof?.[highlight[w.id]]}
+				{@const capture = shot(demo?.id ?? w.id)}
+				{@const destination = demo?.href ?? w.href}
+				<button
+					class="row" type="button" aria-expanded={active} aria-controls="preview-{w.id}"
+					onkeydown={(event) => stepProduct(event, index)}
+					onpointerenter={(event) => point(event, w.id)}
+					onpointerleave={() => clearTimeout(hoverTimer)}
+					onfocus={() => wide.current && preview(w.id)}
+					onclick={(event) => selectProduct(w.id, event.currentTarget)}
+				>
+					<span class="name">{w.name}</span>
+					<span class="ver">{w.kind}</span>
+					<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h19m-8-8 8 8-8 8" /></svg>
+				</button>
+				<div id="preview-{w.id}" class="preview" class:active inert={!active}>
+					<a class="screen" href={destination} tabindex="-1" aria-hidden="true">
+						{#if active && capture}
+							<img src={capture} alt="" width="1200" height="750" />
+						{/if}
+					</a>
+					<div class="caption">
+						<strong>{w.name}</strong>
+						<p>{w.what}</p>
+						{#if fact}<p class="evidence"><b>{fact[0]}</b> {fact[1]}</p>{/if}
+						<div class="actions">
+							<a href={destination}>{demo?.name ?? host(destination)}
+								<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20 20 4M5 4h15v15" /></svg>
+							</a>
+							<a href="#{w.id}">{t(w.built ? 'work.built' : 'work.details')}
+								<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v19m-8-8 8 8 8-8" /></svg>
+							</a>
+							{#if w.source}<a href={w.source}>GitHub</a>{/if}
+						</div>
+					</div>
+				</div>
+			{/each}
+		</nav>
 	</div>
+	<Sky href="https://radiobartek.com" />
 
 	<section class="work" id="work" aria-labelledby="work-h">
 		<div class="strip"><h2 id="work-h">{t('work.heading')} <span class="n">· {products.length}</span></h2></div>
@@ -940,104 +1012,135 @@
 		translate: none;
 	}
 
-	/* The rows share the screen under the bar, so the sheet fills the first view
-	   whatever its shape. --u is 1vw until a row is shorter than the comp's 7.5vw,
-	   or the column (the intro, the sky's board and its smallest window: under
-	   52u, French wrapping most) taller than the screen under the bar, as in a
-	   window wider than 16:10; then the names and the column shrink with it to
-	   fit. Rows are at least --row and grow to fill the
-	   column, so a tall window gets taller bands (names stay on their rules) and
-	   a short one, where the intro sets the height, gets no orange gap under the
-	   last row. */
+	/* The preview panels share a grid cell. Even the longest translated
+	   description reserves its space, so browsing never moves a target. */
 	.poster {
-		--bar: 3.66vw;
-		--row: max(5vw, (100svh - var(--bar) - var(--rule-heavy)) / var(--rows));
-		--u: min(1vw, var(--row) / 7.5, (100svh - var(--bar) - var(--rule-heavy)) / 52);
 		display: grid;
-		grid-template-columns: 63.42vw 1fr;
+		grid-template-columns: 48% minmax(0, 1fr);
+		grid-template-rows: auto repeat(var(--rows), minmax(3.9rem, 1fr));
+		min-height: min(58vw, calc(100svh - 3.66vw));
+		background: var(--orange);
 		border-bottom: var(--rule-heavy) solid var(--ink);
 	}
-
-	/* The programme: product names as the poster. */
-	.programme {
-		display: flex;
-		background: var(--orange);
-		border-right: var(--rule-heavy) solid var(--ink);
-	}
-	.programme ul {
-		flex: 1;
-		display: flex;
-		flex-direction: column;
-	}
-	.programme li {
-		position: relative;
-		flex: 1 0 var(--row);
-		display: flex;
-	}
-	.programme li + li .row {
-		border-top: var(--rule) solid var(--orange-rule);
-	}
+	.programme { display: contents; }
 	.row {
-		flex: 1;
-		display: flex;
-		align-items: flex-end;
-		justify-content: space-between;
-		padding: 0 1.64vw 0.35vw 1.39vw;
-		text-decoration: none;
+		grid-column: 1;
+		display: grid;
+		grid-template-columns: auto 1fr auto;
+		align-items: center;
+		gap: 1vw;
+		padding: 0.5rem 1.5vw;
+		background: transparent;
+		color: var(--ink);
+		border: 0;
+		border-top: var(--rule) solid var(--ink);
+		text-align: left;
+		cursor: pointer;
 	}
 	.name {
 		font-weight: 700;
-		font-size: calc(4.87 * var(--u));
+		font-size: min(3.5vw, 5rem);
 		line-height: 1;
-		letter-spacing: -0.03em;		/* Descenders cross the rule below, as on the poster. */
-		translate: 0 0.1em;
+		letter-spacing: -0.035em;
 	}
 	.ver {
-		padding-bottom: 1.05vw;
-		font-size: 1.53vw;
+		text-align: right;
+		font-size: max(0.875rem, 1.16vw);
+		line-height: 1.15;
 	}
-	.programme li:hover .row,
-	.programme li:focus-within .row {
-		background: var(--orange-lit);
-		box-shadow: inset 0 calc(-1 * var(--rule)) var(--paper);
+	.programme svg {
+		width: 1em;
+		height: 1em;
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 2;
 	}
-	/* The address stands over the kind, like a venue under its billing. It lies on
-	   top of the row's link rather than inside it: a link can't hold a link. */
-	.out {
-		position: absolute;
-		right: 1.64vw;
-		bottom: calc(1.4vw + 1.53vw * 1.45);
-		padding: 0 0.3em;
-		margin-right: -0.3em;
-		font-weight: 700;
-		font-size: 1.53vw;
-		line-height: 1.25;
-		white-space: nowrap;
-	}
-	.out:hover {
+	.row svg { font-size: max(1.25rem, 2vw); }
+	.row[aria-expanded='true'] {
 		background: var(--ink);
 		color: var(--paper);
 	}
-	.programme li:hover :is(.name, .ver, .out:not(:hover)),
-	.programme li:focus-within :is(.name, .ver, .out:not(:hover)) {
-		color: var(--paper);
-	}
-	/* Focus is drawn inside the row, so it reads apart from the light. */
-	.row:focus-visible,
-	.out:focus-visible {
-		outline-color: var(--paper);
+	.row[aria-expanded='true'] svg { color: var(--orange); }
+	.row:focus-visible {
+		outline: 3px solid currentColor;
 		outline-offset: -6px;
 	}
-	.out:focus-visible {
-		outline-offset: 0;
+	.preview {
+		grid-area: 1 / 2 / -1 / 3;
+		display: grid;
+		grid-template-rows: min(32.2vw, 52svh) 1fr;
+		background: var(--ink);
+		color: var(--paper);
+		border-left: var(--rule-heavy) solid var(--ink);
+		visibility: hidden;
 	}
-
-	/* The intro: who, in the column beside the products; the sky takes the rest. */
-	.intro {
+	.preview.active { visibility: visible; }
+	.screen {
+		position: relative;
+		min-height: 0;
+		background: var(--ground);
+		overflow: hidden;
+	}
+	.screen img {
+		position: absolute;
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+		object-position: top left;
+	}
+	.caption {
 		display: flex;
 		flex-direction: column;
-		background: var(--lilac);
+		padding: 1.3vw 2vw;
 	}
+	.caption strong {
+		font-size: min(3vw, 4rem);
+		line-height: 1.05;
+		letter-spacing: -0.03em;
+	}
+	.caption p {
+		margin-top: 0.6rem;
+		font-size: max(1rem, 1.37vw);
+		line-height: 1.3;
+		max-width: 52ch;
+	}
+	.caption .evidence {
+		font-size: max(0.9375rem, 1.15vw);
+		max-width: 62ch;
+	}
+	.evidence b { color: var(--lilac); margin-right: 0.4em; }
+	.actions {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0 1.5em;
+		margin-top: auto;
+		padding-top: 1em;
+		font-size: max(0.9375rem, 1.18vw);
+		font-weight: 700;
+	}
+	.actions a {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.3em;
+		min-height: 2.75rem;
+	}
+	.actions a:first-child {
+		padding: 0.5em 0.85em;
+		background: var(--orange);
+		color: var(--ink);
+		text-decoration: none;
+	}
+	.actions a:first-child:hover { background: var(--paper); }
+	.actions a:focus-visible { outline-color: var(--lilac); }
+	@media (prefers-reduced-motion: no-preference) {
+		.screen img { animation: print 240ms cubic-bezier(0.16, 1, 0.3, 1); }
+		@keyframes print {
+			from { clip-path: inset(0 0 10%); opacity: 0.68; }
+			to { clip-path: inset(0); opacity: 1; }
+		}
+	}
+	.intro { background: var(--lilac); }
 	/* Name across the top; the portrait sits beside role and pitch. */
 	.who {
 		display: grid;
@@ -1067,7 +1170,7 @@
 		font-size: max(14px, calc(1.3 * var(--u)));
 	}
 	.pitch {
-		max-width: 32ch;
+		max-width: 44ch;
 		margin-top: calc(1.5 * var(--u));
 		font-size: max(1rem, calc(1.35 * var(--u)));
 		line-height: 1.35;
@@ -1778,69 +1881,48 @@
 		.tabs a:last-child {
 			border-right: 0;
 		}
-		.poster {
-			--bar: 2.75rem;
-			--u: 1vw;
-			grid-template-columns: minmax(0, 1fr);
-			grid-template-rows: auto auto auto 1fr;
-			min-height: calc(100svh - var(--bar));
-		}
-		.programme {
-			border-right: 0;
-			border-block: var(--rule-heavy) solid var(--ink);
-		}
-		.programme li {
-			flex-basis: 13vw;
-		}
+		.poster { display: block; min-height: 0; }
+		.who { padding: 1.25rem 1rem 0; }
+		.intro .links { margin: 0; padding: 0.6rem 1rem 1rem; }
 		.row {
-			padding: 0 1rem 0.2rem;
+			width: 100%;
+			min-height: 3.75rem;
+			padding: 0.75rem 1rem;
+			gap: 0.7rem;
 		}
-		.name {
-			font-size: 8.4vw;
-		}
-		.ver {
-			padding-bottom: 0.6rem;
-			font-size: 0.8125rem;
-		}
-		.out {
-			right: 1rem;
-			bottom: calc(0.2rem + 0.6rem + 1.45 * 0.8125rem);
-			font-size: 0.8125rem;
-		}
-		/* Who I am, then the products, then the sky to play with: the intro's parts
-		   take their places in the stack around the programme. */
-		.intro {
-			display: contents;
-		}
-		.who,
-		.intro .links {
-			background: var(--lilac);
-		}
-		.who {
-			order: -2;
-			padding: 1.5rem 1rem 0;
-		}
-		.intro .links {
-			order: -1;
-			margin: 0;
-			padding: 1rem 1rem 1.25rem;
-		}
+		.name { font-size: clamp(1.65rem, 6.6vw, 3rem); }
+		.ver { font-size: 0.875rem; }
+		.row svg { rotate: 90deg; }
+		.row[aria-expanded='true'] svg { rotate: -90deg; }
+		.preview { display: block; border: 0; }
+		.preview:not(.active) { display: none; }
+		.screen { display: block; aspect-ratio: 8 / 5; width: 100%; }
+		.caption { padding: 1rem; }
+		.caption strong { display: none; }
+		.caption p { margin: 0; }
+		.caption .evidence { margin-top: 0.6rem; }
+		.actions { padding-top: 0.75rem; gap: 0.25rem 1rem; }
 		.intro h1 {
-			font-size: 2.5rem;
+			font-size: clamp(1.95rem, 8.5vw, 2.5rem);
+			grid-column: 1;
+			align-self: end;
 		}
 		.me {
-			width: 6.5rem;
-			margin-top: 0.5rem;
+			grid-row: 1 / span 2;
+			width: clamp(4rem, 18vw, 5.5rem);
+			margin-top: 0;
 		}
 		.role {
 			margin-top: 0.5rem;
 		}
 		.pitch {
 			max-width: 52ch;
-			margin-top: 1rem;
+			grid-column: 1 / -1;
+			margin-top: 0.75rem;
 		}
 		.links {
-			gap: 0.4rem 1.5rem;
+			gap: 0.4rem clamp(0.5rem, 3vw, 1.5rem);
+			align-items: center;
 		}
 		.links .phone {
 			display: inline;
@@ -1970,41 +2052,6 @@
 		}
 	}
 
-	/* Phones: a long name ("Friendly Festivals") would meet its kind, so the kind
-	   steps up to the row's top right and the name takes the full width under it,
-	   still sitting on the rule. */
-	@media (max-width: 600px) {
-		.programme li {
-			flex-basis: max(4.25rem, 18vw);
-		}
-		.row {
-			display: grid;
-			grid-template-columns: minmax(0, 1fr);
-			grid-template-rows: 1fr auto;
-			padding: 0.45rem 1rem 0.2rem;
-		}
-		.ver {
-			grid-row: 1;
-			justify-self: end;
-			align-self: start;
-			padding: 0;
-			line-height: 1.2;
-		}
-		/* On the kind's line, at its far end, with the name free underneath. */
-		.out {
-			top: 0.45rem;
-			right: auto;
-			bottom: auto;
-			left: 1rem;
-			margin: 0 0 0 -0.3em;
-			line-height: 1.2;
-		}
-		.name {
-			grid-row: 2;
-			white-space: nowrap;
-		}
-	}
-
 	/* Tablets: the stack keeps its order, but a 7.5rem capture floated in a
 	   768-wide row wastes the screen. The capture takes a column of its own, the
 	   text and facts run beside it. */
@@ -2055,12 +2102,6 @@
 		}
 		.how > summary {
 			min-height: 2.75rem;
-		}
-		/* The address is one line among the row's text, so its target grows without
-		   its type: downward over the name would steal the row's own tap. */
-		.programme .out {
-			padding-block: 0.5rem;
-			margin-block: -0.5rem;
 		}
 	}
 </style>

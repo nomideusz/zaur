@@ -3,8 +3,8 @@
 	import { t } from '#lib/i18n';
 	import type { WorldHandle } from '@nomideusz/zaur-world';
 
-	// The first thing on the page to play with: tonight's real sky over Kraków in
-	// the poster's column, a slider through its 24 hours, its weather looks, and
+	// Tonight's real sky over Kraków below
+	// the programme, a slider through its 24 hours, its weather looks, and
 	// Radio Bartek under it. The DJ talks about Kraków's weather, so it stays there.
 	let { href }: { href: string } = $props();
 
@@ -108,7 +108,7 @@
 		let clock: ReturnType<typeof setInterval> | undefined;
 		let gone = false;
 		hour = new Date().getHours() + new Date().getMinutes() / 60;
-		// The sky (and its ~25 kB) loads after the page has painted, and stops, with
+		// The sky loads after the page has painted, and stops, with
 		// the now-playing line, when the band leaves the screen.
 		const io = new IntersectionObserver(
 			async ([e]) => {
@@ -194,13 +194,10 @@
 </section>
 
 <style>
-	/* The rest of the poster's column: the window takes what the board leaves. */
+	/* A landscape across the sheet, with its controls beside it. */
 	.world {
-		flex: 1;
-		display: flex;
-		flex-direction: column;
-		min-height: 0;
-		border-top: var(--rule) solid var(--ink);
+		display: grid;
+		grid-template-columns: 58% minmax(0, 1fr);
 		background: var(--ink);
 		color: var(--paper);
 	}
@@ -208,8 +205,7 @@
 	   loads the column's lilac stands in it, so nothing flashes dark. */
 	.window {
 		position: relative;
-		flex: 1;
-		min-height: calc(9 * var(--u));
+		min-height: 21vw;
 		background: var(--lilac);
 	}
 	canvas {
@@ -221,6 +217,7 @@
 	}
 	.board {
 		display: grid;
+		align-content: center;
 		gap: calc(0.6 * var(--u));
 		padding: calc(0.9 * var(--u)) calc(1.6 * var(--u)) calc(1.1 * var(--u));
 		font-size: max(13px, calc(0.95 * var(--u)));
@@ -359,10 +356,9 @@
 	}
 	@media (max-width: 900px) {
 		.world {
-			border-top: 0;
+			display: block;
 		}
 		.window {
-			flex: none;
 			height: max(13rem, 30svh);
 		}
 		.board {

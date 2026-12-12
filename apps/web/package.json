@@ -37,7 +37,7 @@
 		"@nomideusz/svelte-qr": "^1.0.0",
 		"@nomideusz/svelte-scheduler": "^0.4.3",
 		"@nomideusz/svelte-search": "^1.0.0",
-		"@nomideusz/zaur-world": "^1.8.0"
+		"@nomideusz/zaur-world": "^2.1.0"
 	},
 	"imports": {
 		"#lib/*": "./src/lib/*"
