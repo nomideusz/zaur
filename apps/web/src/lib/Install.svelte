@@ -1,32 +1,45 @@
 <script lang="ts">
 	// An install line and the button that copies it. The line stays selectable where
 	// the clipboard is refused.
+	import { onDestroy } from 'svelte';
 	import { t } from '#lib/i18n';
 
 	let { cmd }: { cmd: string } = $props();
-	let copied = $state(false);
+	let code: HTMLElement;
+	let state = $state<'copy' | 'copied' | 'manual'>('copy');
 	let timer: ReturnType<typeof setTimeout>;
-	const copy = () =>
-		navigator.clipboard
-			.writeText(cmd)
-			.then(() => {
-				copied = true;
-				clearTimeout(timer);
-				timer = setTimeout(() => (copied = false), 2000);
-			})
-			.catch(() => {});
+	onDestroy(() => clearTimeout(timer));
+
+	async function copy() {
+		clearTimeout(timer);
+		try {
+			await navigator.clipboard.writeText(cmd);
+			state = 'copied';
+		} catch {
+			// In insecure contexts and denied clipboard permissions, leave the
+			// full command selected for the browser's native copy action.
+			window.getSelection()?.selectAllChildren(code);
+			state = 'manual';
+		}
+		timer = setTimeout(() => (state = 'copy'), state === 'manual' ? 6000 : 2000);
+	}
 </script>
 
 <span class="p-install">
-	<code>{cmd}</code>
-	<button type="button" onclick={copy}><span aria-live="polite">{t(copied ? 'packages.copied' : 'packages.copy')}</span></button>
+	<code bind:this={code}>{cmd}</code>
+	<button type="button" onclick={copy}>
+		<span class="size" aria-hidden="true">{t('packages.copied')}</span>
+		<span aria-live="polite">{t(state === 'copied' ? 'packages.copied' : 'packages.copy')}</span>
+	</button>
+	{#if state === 'manual'}<span class="manual" role="status">{t('packages.manualCopy')}</span>{/if}
 </span>
 
 <style>
 	/* The command and its copy button in one outline, split by a rule. Currentcolor,
 	   as it also stands on the sky's ink board. */
 	.p-install {
-		display: inline-flex;
+		display: inline-grid;
+		grid-template-columns: minmax(0, 1fr) auto;
 		max-width: 100%;
 		min-height: 1.75rem;
 		border: var(--rule) solid currentColor;
@@ -35,7 +48,6 @@
 	}
 	/* The command takes any spare width, so Copy always closes the outline. */
 	code {
-		flex: 1;
 		align-self: center;
 		padding: 0.1rem 0.45rem;
 		font: inherit;
@@ -43,7 +55,8 @@
 		overflow-wrap: anywhere;
 	}
 	button {
-		flex: none;
+		display: grid;
+		place-items: center;
 		padding: 0 0.6rem;
 		border: 0;
 		border-left: var(--rule) solid currentColor;
@@ -52,6 +65,13 @@
 		font: inherit;
 		font-weight: 700;
 		cursor: pointer;
+	}
+	button span { grid-area: 1 / 1; }
+	.size { visibility: hidden; }
+	.manual {
+		grid-column: 1 / -1;
+		padding: 0.35rem 0.45rem;
+		border-top: var(--rule) solid currentColor;
 	}
 	button:hover {
 		background: var(--chip);

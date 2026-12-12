@@ -203,6 +203,7 @@
 	"packages.calendar.feed": "Kalenderadresse (webcal:// oder https://)",
 	"packages.calendar.failed": "Unter dieser Adresse ist kein Kalender.",
 	"packages.copy": "Kopieren",
+	"packages.manualCopy": "Kopieren blockiert. Kopiere den markierten Befehl manuell.",
 	"packages.copied": "Kopiert",
 	"packages.i18n.keys": "Schlüssel dieser Seite zeigen",
 	"packages.i18n.text": "Text zeigen",

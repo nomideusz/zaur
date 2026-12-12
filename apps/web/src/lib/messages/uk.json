@@ -203,6 +203,7 @@
 	"packages.calendar.feed": "Адреса календаря (webcal:// або https://)",
 	"packages.calendar.failed": "За цією адресою немає календаря.",
 	"packages.copy": "Копіювати",
+	"packages.manualCopy": "Копіювання заблоковано. Скопіюйте виділену команду вручну.",
 	"packages.copied": "Скопійовано",
 	"packages.i18n.keys": "Показати ключі цієї сторінки",
 	"packages.i18n.text": "Показати текст",

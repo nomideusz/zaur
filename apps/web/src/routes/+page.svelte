@@ -258,8 +258,8 @@
 	};
 	let selected = $state(products[0].id);
 	let folded = $state(false);
-	// A click or keyboard selection owns the panel until the next deliberate
-	// choice. Crossing another row en route to a link must not replace it.
+	// Keep a deliberate selection stable across the rows en route to its links.
+	// Once the pointer reaches the panel, it can browse the index again.
 	let pinned = false;
 	let hoverTimer: ReturnType<typeof setTimeout>;
 	function choose(id: string) {
@@ -272,10 +272,16 @@
 		folded = false;
 	}
 	function point(event: PointerEvent, id: string) {
-		if (pinned || !wide.current || event.pointerType !== 'mouse' || document.activeElement?.closest('.preview')) return;
+		if (pinned || !wide.current || event.pointerType !== 'mouse' || selected === id) return;
+		if (document.activeElement?.closest('.preview')) return;
 		// Pass over intervening rows on the way to the preview without flashing them.
 		clearTimeout(hoverTimer);
 		hoverTimer = setTimeout(() => preview(id), 130);
+	}
+	function leaveRow(event: PointerEvent) {
+		clearTimeout(hoverTimer);
+		const next = event.relatedTarget;
+		if (!(next instanceof Element && next.closest('.programme .row'))) pinned = false;
 	}
 	function stepProduct(event: KeyboardEvent, index: number) {
 		if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
@@ -672,7 +678,7 @@
 			<section class="who" aria-labelledby="who">
 				<h1 id="who">Bartosz Dymet</h1>
 				<img class="me" src={me} alt={t('intro.portrait')} width="480" height="480" />
-				<p class="role">{t('intro.role')}</p>
+				<p class="role">{t('intro.role').replaceAll(' · ', '\u00a0· ')}</p>
 				<p class="pitch">
 					{t('intro.pitch', { products: num(products.length), packages: num(pkgs.length) })}
 				</p>
@@ -694,8 +700,8 @@
 				<button
 					class="row" type="button" aria-expanded={active} aria-controls="preview-{w.id}"
 					onkeydown={(event) => stepProduct(event, index)}
-					onpointerenter={(event) => point(event, w.id)}
-					onpointerleave={() => clearTimeout(hoverTimer)}
+					onpointermove={(event) => point(event, w.id)}
+					onpointerleave={leaveRow}
 					onfocus={() => wide.current && choose(w.id)}
 					onclick={(event) => selectProduct(w.id, event.currentTarget)}
 				>
@@ -916,7 +922,7 @@
 	}
 	.mark {
 		align-self: center;
-		padding-left: 1.31vw;
+		padding-left: 1.5vw;
 		font-weight: 800;
 		font-size: 2.24vw;
 		letter-spacing: -0.01em;
@@ -1014,6 +1020,7 @@
 	.intro-lang {
 		display: none;
 		--asini-font-sans: inherit;
+		margin-inline-start: auto;
 		--asini-surface: var(--lilac);
 		--asini-text: var(--ink);
 		--asini-border: var(--ink);
@@ -1092,6 +1099,11 @@
 		stroke-width: 2;
 	}
 	.row svg { font-size: max(1.25rem, 2vw); }
+	@media (hover: hover) {
+		.row:hover:not([aria-expanded='true']) { background: var(--orange-lit); }
+		.actions a:not(:first-child):hover { color: var(--lilac); }
+		.intro .links a:hover { text-decoration-thickness: 3px; }
+	}
 	.row[aria-expanded='true'] {
 		background: var(--ink);
 		color: var(--paper);
@@ -1104,7 +1116,7 @@
 	.preview {
 		grid-area: 1 / 2 / -1 / 3;
 		display: grid;
-		grid-template-rows: min(32.2vw, 52svh) 1fr;
+		grid-template-rows: min(32.2vw, 54svh) 1fr;
 		background: var(--ink);
 		color: var(--paper);
 		border-left: var(--rule-heavy) solid var(--ink);
@@ -1127,7 +1139,7 @@
 	.caption {
 		display: flex;
 		flex-direction: column;
-		padding: 1.3vw 2vw;
+		padding: clamp(1rem, 1.5vw, 2rem) 1.75vw;
 	}
 	.caption strong {
 		font-size: min(3vw, 4rem);
@@ -1141,8 +1153,9 @@
 		max-width: 52ch;
 	}
 	.caption .evidence {
-		font-size: max(0.9375rem, 1.15vw);
-		max-width: 62ch;
+		font-size: max(0.9375rem, 1.2vw);
+		color: color-mix(in srgb, var(--paper) 60%, var(--lilac));
+		max-width: 56ch;
 	}
 	.evidence b { color: var(--lilac); margin-right: 0.4em; }
 	.actions {
@@ -1201,6 +1214,7 @@
 		letter-spacing: -0.035em;
 	}
 	.role {
+		text-wrap: balance;
 		margin-top: calc(0.8 * var(--u));
 		font-weight: 700;
 		font-size: max(14px, calc(1.3 * var(--u)));
@@ -1216,7 +1230,7 @@
 		flex-wrap: wrap;
 		gap: calc(0.4 * var(--u)) calc(1.6 * var(--u));
 		margin-top: calc(1.3 * var(--u));
-		font-size: max(13px, calc(1.05 * var(--u)));
+		font-size: max(0.9375rem, calc(1.1 * var(--u)));
 	}
 	.links .phone {
 		display: none;
@@ -1266,10 +1280,10 @@
 			margin-top: 0;
 		}
 		.who {
-			padding: calc(2 * var(--u)) calc(1.6 * var(--u)) 0;
+			padding: 1.5vw 1.5vw 0;
 		}
 		.intro .links {
-			padding: 0 calc(1.6 * var(--u)) calc(1.3 * var(--u));
+			padding: 0 1.5vw 1.3vw;
 		}
 	}
 
@@ -1920,7 +1934,15 @@
 		}
 		.poster { display: block; min-height: 0; }
 		.who { padding: 1.25rem 1rem 0; }
-		.intro .links { margin: 0; padding: 0.6rem 1rem 1rem; }
+		.intro .links {
+			margin: 0;
+			padding: 0.65rem 1rem 0.875rem;
+			font-size: clamp(0.8125rem, 3.8vw, 0.9375rem);
+		}
+		.intro-lang :global(select) {
+			min-height: 2.75rem;
+			font-weight: 700;
+		}
 		.row {
 			width: 100%;
 			min-height: 3.75rem;
@@ -1928,7 +1950,11 @@
 			gap: 0.7rem;
 		}
 		.name { font-size: clamp(1.65rem, 6.6vw, 3rem); }
-		.ver { font-size: 0.875rem; }
+		.ver {
+			font-size: 0.875rem;
+			hyphens: auto;
+			overflow-wrap: anywhere;
+		}
 		.row svg { rotate: 90deg; }
 		.row[aria-expanded='true'] svg { rotate: -90deg; }
 		.preview { display: block; border: 0; }
@@ -2089,6 +2115,16 @@
 		}
 	}
 
+	/* Keep the title and category together on narrow phones. */
+	@media (max-width: 420px) {
+		.row {
+			grid-template-columns: minmax(0, 1fr) auto;
+			gap: 0.2rem 0.75rem;
+			padding-block: 0.6rem;
+		}
+		.ver { grid-column: 1; text-align: left; }
+		.row svg { grid-area: 1 / 2 / 3 / 3; }
+	}
 	/* Tablets: the stack keeps its order, but a 7.5rem capture floated in a
 	   768-wide row wastes the screen. The capture takes a column of its own, the
 	   text and facts run beside it. */

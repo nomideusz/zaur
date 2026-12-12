@@ -203,6 +203,7 @@
 	"packages.calendar.feed": "Calendar address (webcal:// or https://)",
 	"packages.calendar.failed": "That address didn't give a calendar.",
 	"packages.copy": "Copy",
+	"packages.manualCopy": "Copy blocked. Copy the selected command manually.",
 	"packages.copied": "Copied",
 	"packages.i18n.keys": "Show this page's keys",
 	"packages.i18n.text": "Show the text",
