@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
-	import { MediaQuery } from 'svelte/reactivity';
 	import { keys } from '#lib/keys.svelte';
 	import { alternates, intlLocale, localizeHref, LocaleSwitcher } from '@nomideusz/svelte-i18n';
 	import { platesFor, phoneFor } from '#lib/plates';
@@ -91,6 +90,8 @@
 		also?: string;
 		/** Live windows shown instead of a capture, when the product itself sits behind a sign-in. */
 		demos?: { id: string; href: string; name: string; label?: string; note: string }[];
+		/** Back-office screens with their names and captions: a product that has them leads the poster. */
+		panels?: { src: string; name: string; note: string }[];
 		/** Not launched yet: shown folded under Work in progress, not among the products. */
 		wip?: boolean;
 	};
@@ -102,6 +103,8 @@
 			href: 'https://szkolyjogi.pl',
 			uses: ['zaur-world', 'svelte-calendar', 'svelte-search', 'svelte-i18n', 'svelte-geometrize', 'svelte-qr', 'svelte-media', 'svelte-scheduler', 'svelte-payments', 'svelte-notify']
 		},
+		// Client work, but a whole product: the one site of a client's shown with its admin.
+		{ id: 'fixtar', name: 'FixTar', href: 'https://fixtar.pl', uses: ['svelte-search'] },
 		{
 			id: 'zaur',
 			name: 'Zaur',
@@ -125,6 +128,9 @@
 		{ id: 'kompi', name: 'Kompi', href: 'https://kompi.pl', uses: [] },
 		{ id: 'festivals', name: 'Friendly Festivals', href: 'https://festivals.zaur.app', uses: ['zaur-world', 'svelte-search', 'svelte-i18n', 'svelte-media', 'svelte-notify'] }
 	];
+	// Panels are captures of local copies filled with invented people, schools and
+	// orders: never a production screen.
+	const panelShots = import.meta.glob('../lib/panels/*.webp', { eager: true, import: 'default' }) as Record<string, string>;
 	// svelte-ignore state_referenced_locally (prerendered: data never changes)
 	const detected = data.uses;
 	// A product without built.* messages is a smaller one: it renders as a row.
@@ -132,6 +138,7 @@
 		const built = list(`work.${f.id}.built`);
 		const parts = pairs(`work.${f.id}.parts`);
 		const uses = detected[f.id] ?? f.uses;
+		const panels = pairs(`work.${f.id}.panels`).map(([name, note], i) => ({ src: panelShots[`../lib/panels/${f.id}-${i + 1}.webp`], name, note }));
 		return {
 			...f,
 			uses,
@@ -140,6 +147,7 @@
 			built: built.length ? built : undefined,
 			proof: pairs(`work.${f.id}.proof`),
 			parts: parts.length ? parts : undefined,
+			panels: panels.length ? panels : undefined,
 			demos: f.demos?.map((d) => ({ ...d, name: t(`demo.${d.id}.name`), note: t(`demo.${d.id}.note`) }))
 		};
 	});
@@ -218,7 +226,6 @@
 		live?: boolean;
 	};
 	const siteFacts: Pick<Site, 'id' | 'name' | 'href' | 'basket' | 'uses' | 'live'>[] = [
-		{ id: 'fixtar', name: 'fixtar.pl', href: 'https://fixtar.pl', basket: 'client', uses: ['svelte-search'] },
 		{ id: 'pikastro', name: 'pikastro.eu', href: 'https://pikastro.eu', basket: 'client' },
 		{ id: 'wibroakustyka', name: 'wibroakustyka.ai', href: 'https://wibroakustyka.ai', basket: 'client' },
 		{ id: 'tutitutu', name: 'tutitutu.pl', href: 'https://tutitutu.pl', basket: 'client' },
@@ -249,60 +256,6 @@
 		return { ...p, id, demo: p.demo ?? home, docs: home && `${home}/docs`, desc: t(`pkg.${id}`) };
 	});
 	const products = work.filter((w) => !w.wip);
-	// One preview, in reading order beside its trigger. On narrow screens the
-	// same panel expands under the selected row instead of occupying column two.
-	const wide = new MediaQuery('(min-width: 901px)');
-	// Highlight one existing case-study fact in each language.
-	const highlight: Record<string, number> = {
-		jobs: 1, kino: 1, kompi: 1, festivals: 1
-	};
-	let selected = $state(products[0].id);
-	let folded = $state(false);
-	// Keep a deliberate selection stable across the rows en route to its links.
-	// Once the pointer reaches the panel, it can browse the index again.
-	let pinned = false;
-	let hoverTimer: ReturnType<typeof setTimeout>;
-	function choose(id: string) {
-		pinned = true;
-		preview(id);
-	}
-	function preview(id: string) {
-		clearTimeout(hoverTimer);
-		selected = id;
-		folded = false;
-	}
-	function point(event: PointerEvent, id: string) {
-		if (pinned || !wide.current || event.pointerType !== 'mouse' || selected === id) return;
-		if (document.activeElement?.closest('.preview')) return;
-		// Pass over intervening rows on the way to the preview without flashing them.
-		clearTimeout(hoverTimer);
-		hoverTimer = setTimeout(() => preview(id), 130);
-	}
-	function leaveRow(event: PointerEvent) {
-		clearTimeout(hoverTimer);
-		const next = event.relatedTarget;
-		if (!(next instanceof Element && next.closest('.programme .row'))) pinned = false;
-	}
-	function stepProduct(event: KeyboardEvent, index: number) {
-		if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
-		event.preventDefault();
-		const rows = (event.currentTarget as HTMLElement).parentElement!.querySelectorAll('button');
-		rows[(index + (event.key === 'ArrowDown' ? 1 : -1) + rows.length) % rows.length].focus();
-	}
-	async function selectProduct(id: string, button: HTMLButtonElement) {
-		if (wide.current) {
-			choose(id);
-			return;
-		}
-		if (selected === id) folded = !folded;
-		else preview(id);
-		await tick();
-		if (!folded) {
-			const panel = document.getElementById('preview-' + id);
-			if (button.getBoundingClientRect().top < parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || (panel && panel.getBoundingClientRect().bottom > innerHeight))
-				button.scrollIntoView({ block: 'start' });
-		}
-	}
 	let currentSection = $state('');
 	onMount(() => {
 		const sections = document.querySelectorAll<HTMLElement>('#work, #packages, #clients');
@@ -318,13 +271,13 @@
 		window.addEventListener('scroll', trackSection, { passive: true });
 		window.addEventListener('resize', trackSection);
 		return () => {
-			clearTimeout(hoverTimer);
 			window.removeEventListener('scroll', trackSection);
 			window.removeEventListener('resize', trackSection);
 		};
 	});
 
 	const wip = work.filter((w) => w.wip);
+	const leads = products.filter((w) => w.panels);
 	const flagships = products.filter((w) => w.built);
 	// Group names come from templates.ts in English; the key is their slug.
 	const kindSlug = (kind: string) => kind.toLowerCase().replace(/[^a-z]+/g, '-');
@@ -523,7 +476,7 @@
 	{@const placeholder = shapesOf(src)}
 	{#if placeholder}
 		{#key shapes.on}
-			<GeometrizedImage {placeholder} src={shapes.on ? undefined : src} alt="" loading="lazy" revealMs={900} objectPosition={top ? 'top' : 'center'} />
+			<GeometrizedImage {placeholder} src={shapes.on ? undefined : src} alt="" loading="lazy" revealMs={900} objectPosition={top ? 'left top' : 'center'} />
 		{/key}
 	{:else}
 		<img {src} alt="" width="1200" height="750" loading="lazy" decoding="async" />
@@ -534,11 +487,15 @@
 {#snippet how(specs: [string, string][], uses: string[], id?: string)}
 	<details class="how">
 		<summary id={id}>{t('work.details')}{@render toggle()}</summary>
-		<dl class="facts">
-			{#each specs as [k, v], i (i)}<div><dt>{k}</dt><dd>{v}</dd></div>{/each}
-			{#if uses.length}<div><dt>{t('nav.packages')}</dt><dd><a href="#packages">{uses.length} / {pkgs.length}</a></dd></div>{/if}
-		</dl>
+		{@render factList(specs, uses)}
 	</details>
+{/snippet}
+
+{#snippet factList(specs: [string, string][], uses: string[])}
+	<dl class="facts">
+		{#each specs as [k, v], i (i)}<div><dt>{k}</dt><dd>{v}</dd></div>{/each}
+		{#if uses.length}<div><dt>{t('nav.packages')}</dt><dd><a href="#packages">{uses.length} / {pkgs.length}</a></dd></div>{/if}
+	</dl>
 {/snippet}
 
 {#snippet card(c: Card)}
@@ -559,50 +516,67 @@
 {#snippet study(w: Work)}
 	{@const title = w.site ?? host(w.href)}
 	{@const demos = w.demos?.filter((d) => isLive(d.href)) ?? []}
-	<article class="case" id={w.id}>
-		<!-- The words come first in the markup, so a reader that skims (an agent, a screen reader)
-		     meets the facts before the live windows; .media takes the left column back by order. -->
-		<div class="case-body">
-			<h3><a href={w.href}>{title}</a></h3>
-			{#if host(w.href) !== title}<p class="meta">{host(w.href)}</p>{/if}
-			<p class="what">{w.what}</p>
-			{#if searching(w.id)}
-				<h4>{t('daily.caption')}</h4>
-				{@render search(w.id)}
-			{/if}
-			<h4 id="built-{w.id}">{t('work.built')} · {w.name}</h4>
-			<ul class="built">
-				{#each w.built ?? [] as b, i (i)}<li>{b}</li>{/each}
-			</ul>
-			<p class="go">
-				<a href={w.href}>{t('work.open', { host: host(w.href) })}</a>
-				{#if w.also}<a href={w.also}>{t('work.open', { host: host(w.also) })}</a>{/if}
-				{#if w.source}<a href={w.source}>{t('work.source')}</a>{/if}
-			</p>
-			{@render how(w.proof ?? [], w.uses)}
+	<article id={w.id}>
+		<div class="case">
+			<!-- The words come first in the markup, so a reader that skims (an agent, a screen reader)
+			     meets the facts before the live windows; .media takes the left column back by order. -->
+			<div class="case-body">
+				<h3><a href={w.href}>{title}</a></h3>
+				{#if host(w.href) !== title}<p class="meta">{host(w.href)}</p>{/if}
+				<p class="what">{w.what}</p>
+				{#if searching(w.id)}
+					<h4>{t('daily.caption')}</h4>
+					{@render search(w.id)}
+				{/if}
+				<h4 id="built-{w.id}">{t('work.built')} · {w.name}</h4>
+				<ul class="built">
+					{#each w.built ?? [] as b, i (i)}<li>{b}</li>{/each}
+				</ul>
+				<p class="go">
+					<a href={w.href}>{t('work.open', { host: host(w.href) })}</a>
+					{#if w.also}<a href={w.also}>{t('work.open', { host: host(w.also) })}</a>{/if}
+					{#if w.source}<a href={w.source}>{t('work.source')}</a>{/if}
+				</p>
+				<!-- The leads are read by people with a minute: their facts stand open. -->
+				{#if w.panels}{@render factList(w.proof ?? [], w.uses)}{:else}{@render how(w.proof ?? [], w.uses)}{/if}
+			</div>
+			<div class="media">
+				{#if demos.length}
+					{#each demos as d (d.href)}
+						<figure class="demo">
+							<Live href={d.href} name={d.name} label={d.label} shot={shot(d.id)} phone={phoneFor(d.id)} />
+							<figcaption>{d.note}</figcaption>
+						</figure>
+					{/each}
+				{:else if shot(w.id) && isLive(w.href)}
+					<Live href={w.href} name={w.name} shot={shot(w.id)} phone={phoneFor(w.id)} />
+				{:else if shot(w.id)}
+					<a class="window" href={w.href} tabindex="-1" aria-hidden="true">
+						{@render still(shot(w.id)!, true)}
+					</a>
+				{:else if w.parts}
+					<ul class="parts">
+						{#each w.parts as [n, h], i (i)}
+							<li><b>{n}</b><span>{h}</span></li>
+						{/each}
+					</ul>
+				{/if}
+			</div>
 		</div>
-		<div class="media">
-			{#if demos.length}
-				{#each demos as d (d.href)}
-					<figure class="demo">
-						<Live href={d.href} name={d.name} label={d.label} shot={shot(d.id)} phone={phoneFor(d.id)} />
-						<figcaption>{d.note}</figcaption>
+		{#if w.panels}
+			<section class="panels" aria-labelledby="panel-{w.id}">
+				<header>
+					<h4 id="panel-{w.id}">{t('work.panel')}</h4>
+					<p>{t('work.panelNote')}</p>
+				</header>
+				{#each w.panels as p, i (p.src)}
+					<figure>
+						<a href={p.src} aria-label={p.name}><img src={p.src} alt="" width={i ? 1440 : 1920} height={i ? 900 : 1600} loading="lazy" decoding="async" /></a>
+						<figcaption><b>{p.name}</b>{#if p.note} {p.note}{/if}</figcaption>
 					</figure>
 				{/each}
-			{:else if shot(w.id) && isLive(w.href)}
-				<Live href={w.href} name={w.name} shot={shot(w.id)} phone={phoneFor(w.id)} />
-			{:else if shot(w.id)}
-				<a class="window" href={w.href} tabindex="-1" aria-hidden="true">
-					{@render still(shot(w.id)!, true)}
-				</a>
-			{:else if w.parts}
-				<ul class="parts">
-					{#each w.parts as [n, h], i (i)}
-						<li><b>{n}</b><span>{h}</span></li>
-					{/each}
-				</ul>
-			{/if}
-		</div>
+			</section>
+		{/if}
 	</article>
 {/snippet}
 
@@ -644,7 +618,7 @@
 	<meta property="og:url" content={site} />
 	<meta property="og:title" content={title} />
 	<meta property="og:description" content={description} />
-	<meta property="og:image" content="{site}og.png" />
+	<meta property="og:image" content="{origin}/og.png" />
 	<meta property="og:image:width" content="1200" />
 	<meta property="og:image:height" content="630" />
 	<meta property="og:image:alt" content={t('meta.ogAlt')} />
@@ -673,7 +647,17 @@
 </header>
 
 <main id="main">
-	<div class="poster" style:--rows={products.length}>
+	<div class="poster" style:--leads={leads.length} style:--rows={products.length - leads.length}>
+		<nav class="programme" aria-label={t('nav.products')}>
+			<ul>
+				{#each products as w (w.id)}
+					<li class:lead={w.panels}>
+						<a class="row" href="#{w.id}"><span class="name">{w.name}</span><span class="ver">{w.kind}</span></a>
+						<a class="out" href={w.href} aria-label={t('work.open', { host: host(w.href) })}>{host(w.href)} ↗</a>
+					</li>
+				{/each}
+			</ul>
+		</nav>
 		<div class="intro">
 			<section class="who" aria-labelledby="who">
 				<h1 id="who">Bartosz Dymet</h1>
@@ -689,55 +673,9 @@
 				<a href={linkedin}>LinkedIn</a>
 				<span class="intro-lang"><LocaleSwitcher {i18n} {routing} labels={short} label={t('nav.language')} /></span>
 			</p>
+			<Sky href="https://radiobartek.com" />
 		</div>
-		<nav class="programme" aria-label={t('nav.products')}>
-			{#each products as w, index (w.id)}
-				{@const active = selected === w.id && (wide.current || !folded)}
-				{@const demo = w.demos?.[0]}
-				{@const fact = w.proof?.[highlight[w.id]]}
-				{@const capture = shot(demo?.id ?? w.id)}
-				{@const destination = demo?.href ?? w.href}
-				<button
-					class="row" type="button" aria-expanded={active} aria-controls="preview-{w.id}"
-					onkeydown={(event) => stepProduct(event, index)}
-					onpointermove={(event) => point(event, w.id)}
-					onpointerleave={leaveRow}
-					onfocus={() => wide.current && choose(w.id)}
-					onclick={(event) => selectProduct(w.id, event.currentTarget)}
-				>
-					<span class="name">{w.name}</span>
-					<span class="ver">{w.kind}</span>
-					<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h19m-8-8 8 8-8 8" /></svg>
-				</button>
-				<div id="preview-{w.id}" class="preview" class:active inert={!active}>
-					<a class="screen" href={destination} tabindex="-1" aria-hidden="true">
-						{#if active && capture}
-							<img src={capture} alt="" width="1200" height="750" />
-						{/if}
-					</a>
-					<div class="caption">
-						<strong>{w.name}</strong>
-						<p>{w.what}</p>
-						{#if w.id === 'szkolyjogi' || w.id === 'zaur'}
-							<p class="evidence">{t(`work.${w.id}.decision`)}</p>
-						{:else if fact}
-							<p class="evidence"><b>{fact[0]}</b> {fact[1]}</p>
-						{/if}
-						<div class="actions">
-							<a href={destination}>{demo?.name ?? host(destination)}
-								<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20 20 4M5 4h15v15" /></svg>
-							</a>
-							<a href="#{w.built ? 'built' : 'details'}-{w.id}">{t(w.built ? 'work.built' : 'work.details')}
-								<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v19m-8-8 8 8 8-8" /></svg>
-							</a>
-							{#if w.source}<a href={w.source}>GitHub</a>{/if}
-						</div>
-					</div>
-				</div>
-			{/each}
-		</nav>
 	</div>
-	<Sky href="https://radiobartek.com" />
 
 	<section class="work" id="work" aria-labelledby="work-h">
 		<div class="strip"><h2 id="work-h">{t('work.heading')} <span class="n">· {products.length}</span></h2></div>
@@ -922,7 +860,7 @@
 	}
 	.mark {
 		align-self: center;
-		padding-left: 1.5vw;
+		padding-left: 1.39vw;
 		font-weight: 800;
 		font-size: 2.24vw;
 		letter-spacing: -0.01em;
@@ -1055,141 +993,152 @@
 		translate: none;
 	}
 
-	/* The preview panels share a grid cell. Even the longest translated
-	   description reserves its space, so browsing never moves a target. */
+	/* Two products lead the programme: their rows take 58% of the screen under the
+	   bar, the others share the rest, so the sheet fills the first view whatever its
+	   shape. The rows grow with a tall window and stop shrinking at a floor; --u, the
+	   column's unit, is 1vw until the column (the intro, the sky's board and its
+	   smallest window: under 52u, French wrapping most) is taller than that screen. */
 	.poster {
+		--bar: 3.66vw;
+		--sheet: calc(100svh - var(--bar) - var(--rule-heavy));
+		--lead: max(10vw, var(--sheet) * 0.58 / var(--leads));
+		--row: max(2.9rem, 3.4vw, var(--sheet) * 0.42 / var(--rows));
+		--u: min(1vw, var(--sheet) / 52);
 		display: grid;
-		grid-template-columns: 48% minmax(0, 1fr);
-		grid-template-rows: auto repeat(var(--rows), minmax(3.9rem, 1fr));
-		min-height: min(58vw, calc(100svh - 3.66vw));
-		background: var(--orange);
+		grid-template-columns: 63.42vw 1fr;
 		border-bottom: var(--rule-heavy) solid var(--ink);
 	}
-	.programme { display: contents; }
+
+	/* The programme: product names as the poster. */
+	.programme {
+		display: flex;
+		isolation: isolate;
+		background: var(--orange);
+		border-right: var(--rule-heavy) solid var(--ink);
+	}
+	.programme ul {
+		flex: 1;
+		display: flex;
+		flex-direction: column;
+	}
+	.programme li {
+		position: relative;
+		flex: 1 0 var(--row);
+		display: flex;
+	}
+	.programme .lead {
+		flex: 3 0 var(--lead);
+	}
+	.programme li + li .row {
+		border-top: var(--rule) solid var(--orange-rule);
+	}
+	.programme .lead + li:not(.lead) .row {
+		border-top-color: var(--ink);
+	}
+	/* Name, kind, address: three columns, like a timetable. */
 	.row {
-		grid-column: 1;
+		flex: 1;
 		display: grid;
-		grid-template-columns: auto 1fr auto;
-		align-items: center;
-		gap: 1vw;
-		padding: 0.5rem 1.5vw;
-		background: transparent;
-		color: var(--ink);
-		border: 0;
-		border-top: var(--rule) solid var(--ink);
-		text-align: left;
-		cursor: pointer;
+		grid-template-columns: 27.5vw minmax(0, 1fr);
+		align-items: end;
+		padding: 0 17vw 0 1.39vw;
+		text-decoration: none;
 	}
 	.name {
 		font-weight: 700;
-		font-size: min(3.5vw, 5rem);
+		font-size: min(3.3vw, var(--row) * 0.72);
 		line-height: 1;
-		letter-spacing: -0.035em;
+		letter-spacing: -0.03em;
+		/* Descenders cross the rule below, as on the poster, and stay whole when the
+		   row under them lights; that row keeps the pointer there. */
+		translate: 0 0.1em;
+		z-index: 1;
+		pointer-events: none;
+	}
+	.ver,
+	.out {
+		font-size: max(0.8125rem, 1.15vw);
+		line-height: 1.25;
 	}
 	.ver {
-		text-align: right;
-		font-size: max(0.875rem, 1.16vw);
-		line-height: 1.15;
+		padding-bottom: 0.55vw;
 	}
-	.programme svg {
-		width: 1em;
-		height: 1em;
-		fill: none;
-		stroke: currentColor;
-		stroke-width: 2;
+	.programme li:hover .row,
+	.programme li:focus-within .row {
+		background: var(--orange-lit);
+		box-shadow: inset 0 calc(-1 * var(--rule)) var(--paper);
 	}
-	.row svg { font-size: max(1.25rem, 2vw); }
-	@media (hover: hover) {
-		.row:hover:not([aria-expanded='true']) { background: var(--orange-lit); }
-		.actions a:not(:first-child):hover { color: var(--lilac); }
-		.intro .links a:hover { text-decoration-thickness: 3px; }
+	/* The address lies on top of the row's link rather than inside it: a link
+	   can't hold a link. */
+	.out {
+		position: absolute;
+		right: 1.39vw;
+		bottom: 0.55vw;
+		padding: 0 0.3em;
+		margin-right: -0.3em;
+		font-weight: 700;
+		white-space: nowrap;
 	}
-	.row[aria-expanded='true'] {
+	.out:hover {
 		background: var(--ink);
 		color: var(--paper);
 	}
-	.row[aria-expanded='true'] svg { color: var(--orange); }
-	.row:focus-visible {
-		outline: 3px solid currentColor;
+	/* A lead is a billing of its own: kind and address across the top, and the
+	   name as large as the row holds, sitting on the rule. */
+	.lead .row {
+		grid-template-columns: minmax(0, 1fr);
+		grid-template-rows: auto 1fr;
+		padding: 1vw 1.39vw 0;
+	}
+	.lead .ver {
+		grid-row: 1;
+		align-self: start;
+		max-width: 38vw;
+		padding: 0;
+	}
+	.lead .name {
+		grid-row: 2;
+		font-weight: 800;
+		font-size: min(11.2vw, var(--lead) * 0.72);
+		letter-spacing: -0.03em;
+		line-height: 0.82;
+		translate: -0.05em 0.04em;
+		white-space: nowrap;
+	}
+	.lead .out {
+		top: 1vw;
+		bottom: auto;
+	}
+	/* Under a lead the line above hangs lower, clear of that name's descenders. */
+	.lead + .lead .row {
+		padding-top: calc(var(--lead) * 0.16);
+	}
+	.lead + .lead .out {
+		top: calc(var(--lead) * 0.16);
+	}
+	.lead :is(.ver, .out) {
+		font-size: max(0.875rem, 1.53vw);
+	}
+	.programme li:hover :is(.name, .ver, .out:not(:hover)),
+	.programme li:focus-within :is(.name, .ver, .out:not(:hover)) {
+		color: var(--paper);
+	}
+	/* Focus is drawn inside the row, so it reads apart from the light. */
+	.row:focus-visible,
+	.out:focus-visible {
+		outline-color: var(--paper);
 		outline-offset: -6px;
 	}
-	.preview {
-		grid-area: 1 / 2 / -1 / 3;
-		display: grid;
-		grid-template-rows: min(32.2vw, 54svh) 1fr;
-		background: var(--ink);
-		color: var(--paper);
-		border-left: var(--rule-heavy) solid var(--ink);
-		visibility: hidden;
+	.out:focus-visible {
+		outline-offset: 0;
 	}
-	.preview.active { visibility: visible; }
-	.screen {
-		position: relative;
-		min-height: 0;
-		background: var(--ground);
-		overflow: hidden;
-	}
-	.screen img {
-		position: absolute;
-		width: 100%;
-		height: 100%;
-		object-fit: cover;
-		object-position: top left;
-	}
-	.caption {
+
+	/* The intro: who, in the column beside the products; the sky takes the rest. */
+	.intro {
 		display: flex;
 		flex-direction: column;
-		padding: clamp(1rem, 1.5vw, 2rem) 1.75vw;
+		background: var(--lilac);
 	}
-	.caption strong {
-		font-size: min(3vw, 4rem);
-		line-height: 1.05;
-		letter-spacing: -0.03em;
-	}
-	.caption p {
-		margin-top: 0.6rem;
-		font-size: max(1rem, 1.37vw);
-		line-height: 1.3;
-		max-width: 52ch;
-	}
-	.caption .evidence {
-		font-size: max(0.9375rem, 1.2vw);
-		color: color-mix(in srgb, var(--paper) 60%, var(--lilac));
-		max-width: 56ch;
-	}
-	.evidence b { color: var(--lilac); margin-right: 0.4em; }
-	.actions {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 0 1.5em;
-		margin-top: auto;
-		padding-top: 1em;
-		font-size: max(0.9375rem, 1.18vw);
-		font-weight: 700;
-	}
-	.actions a {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.3em;
-		min-height: 2.75rem;
-	}
-	.actions a:first-child {
-		padding: 0.5em 0.85em;
-		background: var(--orange);
-		color: var(--ink);
-		text-decoration: none;
-	}
-	.actions a:first-child:hover { background: var(--paper); }
-	.actions a:focus-visible { outline-color: var(--lilac); }
-	@media (prefers-reduced-motion: no-preference) {
-		.screen img { animation: print 240ms cubic-bezier(0.16, 1, 0.3, 1); }
-		@keyframes print {
-			from { clip-path: inset(0 0 10%); opacity: 0.68; }
-			to { clip-path: inset(0); opacity: 1; }
-		}
-	}
-	.intro { background: var(--lilac); }
 	/* Name across the top; the portrait sits beside role and pitch. */
 	.who {
 		display: grid;
@@ -1280,10 +1229,10 @@
 			margin-top: 0;
 		}
 		.who {
-			padding: 1.5vw 1.5vw 0;
+			padding: calc(2 * var(--u)) calc(1.6 * var(--u)) 0;
 		}
 		.intro .links {
-			padding: 0 1.5vw 1.3vw;
+			padding: 0 calc(1.6 * var(--u)) calc(1.3 * var(--u));
 		}
 	}
 
@@ -1441,7 +1390,11 @@
 		width: 100%;
 		height: 100%;
 		object-fit: cover;
-		object-position: top;
+		object-position: left top;
+	}
+	/* Like a live window, it grows to its case's height. */
+	.media > .window {
+		flex: 1;
 	}
 	.demo {
 		display: flex;
@@ -1525,6 +1478,73 @@
 		margin-top: 1.1rem;
 		border-top: var(--rule) solid var(--ink);
 		padding-top: 0.4rem;
+	}
+
+	/* Outside .case, whose sticky text would ride down over it. The back office of a lead: one screen at the poster's width, two beside it
+	   closer up, so all three and what they say are in one view. */
+	.panels {
+		display: grid;
+		grid-template-columns: 63.42vw minmax(0, 1fr);
+		grid-template-rows: auto 1fr auto;
+		border-bottom: var(--rule) solid var(--ink);
+		background: var(--lilac);
+	}
+	.panels header {
+		grid-column: 1 / -1;
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 0.25rem 2rem;
+		padding: 1vw 1.39vw 0.7vw;
+		border-bottom: var(--rule) solid var(--ink);
+	}
+	.panels h4 {
+		margin: 0;
+		font-weight: 800;
+		font-size: max(1.5rem, 2.4vw);
+		line-height: 1.05;
+		letter-spacing: -0.03em;
+	}
+	.panels figure {
+		display: flex;
+		flex-direction: column;
+		min-width: 0;
+		margin: 0;
+		padding: 1.39vw;
+	}
+	.panels figure:nth-of-type(1) {
+		grid-row: 2 / span 2;
+		border-right: var(--rule) solid var(--ink);
+	}
+	.panels figure:nth-of-type(3) {
+		border-top: var(--rule) solid var(--ink);
+	}
+	.panels a {
+		display: block;
+		overflow: hidden;
+		border: var(--rule) solid var(--ink);
+		background: var(--paper);
+		cursor: zoom-in;
+	}
+	.panels a:hover {
+		border-color: var(--orange);
+	}
+	.panels img {
+		display: block;
+		width: 100%;
+		height: auto;
+	}
+	.panels figcaption {
+		max-width: 62ch;
+		margin-top: 0.75rem;
+		font-size: max(0.9375rem, 1.05vw);
+		line-height: 1.4;
+	}
+	.panels b {
+		display: block;
+		font-size: max(1.0625rem, 1.3vw);
+		line-height: 1.25;
 	}
 
 	/* Packages: each one once, where it runs. */
@@ -1624,7 +1644,7 @@
 		border-bottom: var(--rule) solid var(--ink);
 		interpolate-size: allow-keywords;
 	}
-	.folds .case:last-child {
+	.folds article:last-child .case {
 		border-bottom: 0;
 	}
 	.folds > details:last-child {
@@ -1932,9 +1952,68 @@
 		.tabs a:last-child {
 			border-right: 0;
 		}
-		.poster { display: block; min-height: 0; }
-		.who { padding: 1.25rem 1rem 0; }
+		.poster {
+			--bar: 2.75rem;
+			--u: 1vw;
+			grid-template-columns: minmax(0, 1fr);
+		}
+		.programme {
+			border-right: 0;
+			border-block: var(--rule-heavy) solid var(--ink);
+		}
+		.programme li {
+			flex-basis: 11vw;
+		}
+		.programme .lead {
+			flex-basis: 27vw;
+		}
+		.row {
+			grid-template-columns: 46vw minmax(0, 1fr);
+			padding: 0 12rem 0 1rem;
+		}
+		.name {
+			font-size: 5.4vw;
+		}
+		.ver {
+			padding-bottom: 0.45rem;
+		}
+		.out {
+			right: 1rem;
+			bottom: 0.45rem;
+		}
+		.lead .row {
+			padding: 0.75rem 1rem 0;
+		}
+		.lead .ver {
+			max-width: 60%;
+		}
+		.lead .name {
+			font-size: 18vw;
+		}
+		.lead .out {
+			top: 0.75rem;
+		}
+		.lead + .lead .row {
+			padding-top: 5.4vw;
+		}
+		.lead + .lead .out {
+			top: 5.4vw;
+		}
+		/* Who I am, then the products, then the sky to play with: the intro's parts
+		   take their places in the stack around the programme. */
+		.intro {
+			display: contents;
+		}
+		.who,
 		.intro .links {
+			background: var(--lilac);
+		}
+		.who {
+			order: -2;
+			padding: 1.25rem 1rem 0;
+		}
+		.intro .links {
+			order: -1;
 			margin: 0;
 			padding: 0.65rem 1rem 0.875rem;
 			font-size: clamp(0.8125rem, 3.8vw, 0.9375rem);
@@ -1943,28 +2022,6 @@
 			min-height: 2.75rem;
 			font-weight: 700;
 		}
-		.row {
-			width: 100%;
-			min-height: 3.75rem;
-			padding: 0.75rem 1rem;
-			gap: 0.7rem;
-		}
-		.name { font-size: clamp(1.65rem, 6.6vw, 3rem); }
-		.ver {
-			font-size: 0.875rem;
-			hyphens: auto;
-			overflow-wrap: anywhere;
-		}
-		.row svg { rotate: 90deg; }
-		.row[aria-expanded='true'] svg { rotate: -90deg; }
-		.preview { display: block; border: 0; }
-		.preview:not(.active) { display: none; }
-		.screen { display: block; aspect-ratio: 8 / 5; width: 100%; }
-		.caption { padding: 1rem; }
-		.caption strong { display: none; }
-		.caption p { margin: 0; }
-		.caption .evidence { margin-top: 0.6rem; }
-		.actions { padding-top: 0.75rem; gap: 0.25rem 1rem; }
 		.intro h1 {
 			font-size: clamp(1.95rem, 8.5vw, 2.5rem);
 			grid-column: 1;
@@ -2034,6 +2091,29 @@
 		}
 		.case .go {
 			margin-bottom: 1.5rem;
+		}
+		.panels {
+			grid-template-columns: minmax(0, 1fr);
+			grid-template-rows: none;
+		}
+		.panels header {
+			padding: 1rem 1rem 0.75rem;
+		}
+		.panels figure {
+			padding: 1rem;
+		}
+		.panels figure:nth-of-type(1) {
+			grid-row: auto;
+			border-right: 0;
+		}
+		.panels figure + figure {
+			border-top: var(--rule) solid var(--ink);
+		}
+		/* The large screen drops its sidebar to gain size; the link opens it whole. */
+		.panels figure:nth-of-type(1) img {
+			aspect-ratio: 1;
+			object-fit: cover;
+			object-position: right top;
 		}
 		.parts li {
 			padding: 0.5rem 0.75rem;
@@ -2115,16 +2195,44 @@
 		}
 	}
 
-	/* Keep the title and category together on narrow phones. */
-	@media (max-width: 420px) {
-		.row {
-			grid-template-columns: minmax(0, 1fr) auto;
-			gap: 0.2rem 0.75rem;
-			padding-block: 0.6rem;
+	/* Phones: a name and its kind share no line. The kind steps up to the row's top,
+	   the address to its far end, and the name takes the full width under them. */
+	@media (max-width: 600px) {
+		.programme li {
+			flex-basis: max(4.25rem, 18vw);
 		}
-		.ver { grid-column: 1; text-align: left; }
-		.row svg { grid-area: 1 / 2 / 3 / 3; }
+		.programme .lead {
+			flex-basis: max(7rem, 31vw);
+		}
+		.programme .lead + .lead {
+			flex-basis: max(7.5rem, 34vw);
+		}
+		.row {
+			grid-template-columns: minmax(0, 1fr);
+			grid-template-rows: auto 1fr;
+			padding: 0.5rem 1rem 0;
+		}
+		.ver {
+			grid-row: 1;
+			align-self: start;
+			max-width: 55%;
+			padding: 0;
+		}
+		.name {
+			grid-row: 2;
+			font-size: 8.4vw;
+			white-space: nowrap;
+		}
+		.out {
+			top: 0.5rem;
+			bottom: auto;
+		}
+		.programme :is(.ver, .out) {
+			font-size: 0.8125rem;
+			line-height: 1.2;
+		}
 	}
+
 	/* Tablets: the stack keeps its order, but a 7.5rem capture floated in a
 	   768-wide row wastes the screen. The capture takes a column of its own, the
 	   text and facts run beside it. */
@@ -2175,6 +2283,12 @@
 		}
 		.how > summary {
 			min-height: 2.75rem;
+		}
+		/* The address is one line among the row's text, so its target grows without
+		   its type: downward over the name would steal the row's own tap. */
+		.programme .out {
+			padding-block: 0.5rem;
+			margin-block: -0.5rem;
 		}
 	}
 </style>
