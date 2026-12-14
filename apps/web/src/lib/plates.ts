@@ -44,6 +44,8 @@ const screens: Record<string, string[]> = {
 	wibroakustyka: ['the Graal acoustic chair', 'how vibroacoustics works', 'what an acoustic chair is'],
 	intertech: ['the home page for Picarro and UGT', 'CRDS spectroscopy', 'gas leak detection from the air'],
 	polaczenie: ['the acupuncture clinic home page', 'the therapist at work'],
+	arteterapia: ['the home page, a wall of framed works'],
+	stats: ['the overview, a line for every site'],
 	radiobartek: ['the player page']
 };
 

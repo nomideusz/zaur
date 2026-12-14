@@ -1,16 +1,17 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { t } from '#lib/i18n';
+	import { places, skyTitle, whereAmI, type Place } from '#lib/places';
 	import type { WorldHandle } from '@nomideusz/zaur-world';
 
-	// The first thing on the page to play with: tonight's real sky over Kraków in
-	// the poster's column, a slider through its 24 hours, its weather looks, and
-	// Radio Bartek under it. The DJ talks about Kraków's weather, so it stays there.
-	let { href }: { href: string } = $props();
+	// The first thing on the page to play with: tonight's real sky in the poster's
+	// column, a slider through its 24 hours, its weather looks, and Radio Bartek
+	// under it. It opens over Kraków, whose weather the DJ talks about; its title is
+	// a menu of other places, the visitor's own among them.
+	let { href, place = $bindable('krakow') }: { href: string; place?: Place } = $props();
 
 	const api = $derived(new URL('/api/now-playing', href).href);
 	const stream = $derived(new URL('/stream.mp3', href).href);
-	const geo = { lat: 50.0614, lon: 19.9366, city: 'Kraków' };
 	const looks = ['storm', 'snow', 'fog'] as const;
 	type Look = (typeof looks)[number];
 
@@ -24,6 +25,8 @@
 	let live = $state(true);
 	let look = $state<Look | null>(null);
 	let touring = $state(false);
+	let finding = $state(false);
+	let lost = $state(false);
 
 	const label = $derived(`${String(Math.floor(hour) % 24).padStart(2, '0')}:${String(Math.floor((hour % 1) * 60)).padStart(2, '0')}`);
 
@@ -56,6 +59,32 @@
 	function pickLook(l: Look) {
 		look = look === l ? null : l;
 		sky?.setWeatherPreview(look);
+	}
+
+	// The spot itself stays out of the page's state; a name is passed so the package looks none up.
+	let spot: { lat: number; lon: number } = places.krakow;
+	let pick = 0;
+	async function moveTo(select: HTMLSelectElement) {
+		const to = select.value as Place;
+		const turn = ++pick;
+		lost = false;
+		finding = to === 'here';
+		const found = to === 'here' ? await whereAmI() : places[to];
+		// A place picked while the browser was still asking wins.
+		if (turn !== pick) return;
+		finding = false;
+		if (!found) {
+			lost = true;
+			select.value = place;
+			return;
+		}
+		place = to;
+		spot = found;
+		await sky?.setGeo({ ...found, city: to });
+		if (turn !== pick || !sky) return;
+		// The clock keeps its hour, read at the new place: now there, or the hour the slider holds.
+		if (live) hour = sky.localHour();
+		else scrubTo(hour);
 	}
 
 	// A day in thirty seconds, from wherever the slider stands.
@@ -123,7 +152,7 @@
 				else {
 					const { createWorld } = await import('@nomideusz/zaur-world');
 					if (gone) return;
-					sky = createWorld(canvas, { geo, cache: false, atmosphereRoot: null, gridColor: null, quality: 'auto' });
+					sky = createWorld(canvas, { geo: { ...spot, city: place }, terrain: true, cache: false, atmosphereRoot: null, gridColor: null, quality: 'auto' });
 					clock = setInterval(() => {
 						if (live && sky) hour = sky.localHour();
 					}, 30_000);
@@ -152,9 +181,19 @@
 	<div class="window"><canvas bind:this={canvas} aria-hidden="true"></canvas></div>
 	<div class="board">
 		<div class="name">
-			<h2 id="sky-h">{t('sky.title', { city: geo.city })}</h2>
+			<div class="place">
+				<h2 id="sky-h">{skyTitle(place)}</h2>
+				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8.5 12 16l7-7.5z" /></svg>
+				<!-- The whole title is the control: the system's own menu, laid over it unseen. -->
+				<select aria-label={t('sky.place')} value={place} onchange={(e) => moveTo(e.currentTarget)}>
+					<option value="here">{t('sky.here')}</option>
+					{#each Object.keys(places) as p (p)}<option value={p}>{t(`sky.city.${p}`)}</option>{/each}
+				</select>
+			</div>
 			<a href="#pkg-zaur-world">zaur-world</a>
 		</div>
+
+		<p class="find" role="status">{#if finding}{t('sky.finding')}{:else if lost}{t('sky.lost')}{/if}</p>
 
 		<div class="clock">
 			<output class="time" for="sky-hour">{label}</output>
@@ -235,6 +274,36 @@
 		font-weight: 700;
 		font-size: max(1rem, calc(1.35 * var(--u)));
 		letter-spacing: -0.02em;
+	}
+	.place {
+		position: relative;
+		display: flex;
+		align-items: center;
+		gap: 0.3rem;
+		min-width: 0;
+	}
+	.place select {
+		position: absolute;
+		inset: -0.35rem 0;
+		width: 100%;
+		opacity: 0;
+		cursor: pointer;
+		font: inherit;
+		font-size: 1rem;
+	}
+	.place option {
+		background: var(--paper);
+		color: var(--ink);
+	}
+	.place:hover {
+		color: var(--orange);
+	}
+	.place:has(select:focus-visible) {
+		outline: 2px solid var(--orange);
+		outline-offset: 4px;
+	}
+	.find:empty {
+		display: none;
 	}
 	.clock {
 		display: grid;
@@ -381,6 +450,12 @@
 		}
 	}
 	@media (pointer: coarse) {
+		.place {
+			min-height: 2.75rem;
+		}
+		.place select {
+			inset: 0;
+		}
 		.name a {
 			display: inline-flex;
 			align-items: center;

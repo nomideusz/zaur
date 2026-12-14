@@ -24,11 +24,13 @@ SITES = {
     'polaczenie': 'https://gabinet-polaczenie.pl',
     'kurcz': 'https://kurcz.pl',
     'kruk': 'https://kruk.zaur.app',
+    'arteterapia': 'https://arteterapia.zaur.app',
 }
 # Products shown in a live window: the capture stands in until the site loads.
 WINDOWS = {
     'szkolyjogi': 'https://szkolyjogi.pl',
     'thebest': 'https://thebest.travel',
+    'tanialociara': 'https://tanialociara.zaur.app',
     # Its home is now the A-Z of towns; a town's page is the product.
     'kino': 'https://kino.net.pl/tarnow',
     'kompi': 'https://kompi.pl',

@@ -9,6 +9,7 @@
 	import BookingMachine from '#lib/BookingMachine.svelte';
 	import Darkroom from '#lib/Darkroom.svelte';
 	import Sky from '#lib/Sky.svelte';
+	import { skyTitle, type Place } from '#lib/places';
 	import Install from '#lib/Install.svelte';
 	import PkgLinks from '#lib/PkgLinks.svelte';
 	import UsedIn, { type UsedList } from '#lib/UsedIn.svelte';
@@ -122,6 +123,8 @@
 			wip: true,
 			uses: ['svelte-calendar', 'svelte-scheduler', 'svelte-search', 'svelte-i18n', 'svelte-qr', 'svelte-media', 'svelte-notify', 'svelte-payments']
 		},
+		// A redesign proposal for a service that is not mine, on invented data: the copy says both.
+		{ id: 'tanialociara', name: 'Tania Lociara', href: 'https://tanialociara.zaur.app', wip: true, uses: [] },
 		// The product itself is private, behind a sign-in: this is its open demo, with a made-up person.
 		{ id: 'jobs', name: 'Jobs', href: 'https://jobs-demo.zaur.app', uses: [] },
 		{ id: 'kino', name: 'Kino', href: 'https://kino.net.pl', uses: ['svelte-i18n', 'svelte-notify'] },
@@ -131,6 +134,8 @@
 	// Panels are captures of local copies filled with invented people, schools and
 	// orders: never a production screen.
 	const panelShots = import.meta.glob('../lib/panels/*.webp', { eager: true, import: 'default' }) as Record<string, string>;
+	// The tool behind the templates: private, so it shows as screens, with nothing to open.
+	const dispatcher = pairs('templates.dispatcher.panels').map(([name, note], i) => ({ src: panelShots[`../lib/panels/dispatcher-${i + 1}.webp`], name, note }));
 	// svelte-ignore state_referenced_locally (prerendered: data never changes)
 	const detected = data.uses;
 	// A product without built.* messages is a smaller one: it renders as a row.
@@ -229,10 +234,13 @@
 		{ id: 'pikastro', name: 'pikastro.eu', href: 'https://pikastro.eu', basket: 'client' },
 		{ id: 'wibroakustyka', name: 'wibroakustyka.ai', href: 'https://wibroakustyka.ai', basket: 'client' },
 		{ id: 'tutitutu', name: 'tutitutu.pl', href: 'https://tutitutu.pl', basket: 'client' },
+		{ id: 'arteterapia', name: 'arteterapia.zaur.app', href: 'https://arteterapia.zaur.app', basket: 'client' },
 		{ id: 'intertech', name: 'intertechpoland.pl', href: 'https://intertechpoland.pl', basket: 'client' },
 		{ id: 'polaczenie', name: 'gabinet-polaczenie.pl', href: 'https://gabinet-polaczenie.pl', basket: 'client' },
 		{ id: 'kurcz', name: 'kurcz.pl', href: 'https://kurcz.pl', basket: 'client', uses: ['svelte-i18n'] },
 		{ id: 'radiobartek', name: 'radiobartek.com', href: 'https://radiobartek.com', basket: 'side', live: true, uses: ['zaur-world'] },
+		// Only its owner can sign in, so it opens at its code; the capture is of invented sites.
+		{ id: 'stats', name: 'Stats', href: 'https://github.com/nomideusz/zaur/tree/main/apps/stats', basket: 'side' },
 		{ id: 'kruk', name: 'kruk.zaur.app', href: 'https://kruk.zaur.app', basket: 'side' }
 	];
 	const websites: Site[] = siteFacts.map((s) => ({
@@ -257,6 +265,7 @@
 	});
 	const products = work.filter((w) => !w.wip);
 	let currentSection = $state('');
+	let skyPlace = $state<Place>('krakow');
 	onMount(() => {
 		const sections = document.querySelectorAll<HTMLElement>('#work, #packages, #clients');
 		const bar = document.querySelector<HTMLElement>('.bar')!;
@@ -673,7 +682,7 @@
 				<a href={linkedin}>LinkedIn</a>
 				<span class="intro-lang"><LocaleSwitcher {i18n} {routing} labels={short} label={t('nav.language')} /></span>
 			</p>
-			<Sky href="https://radiobartek.com" />
+			<Sky href="https://radiobartek.com" bind:place={skyPlace} />
 		</div>
 	</div>
 
@@ -712,7 +721,7 @@
 								<!-- i18n.t, not t: the switch stays readable while the page shows keys. -->
 								<button type="button" class="p-keys" aria-pressed={keys.on} onclick={flipKeys}>{i18n.t(keys.on ? 'packages.i18n.text' : 'packages.i18n.keys')}</button>
 							{:else}
-								<a class="p-keys" href="#sky">{t('sky.title', { city: 'Kraków' })}</a>
+								<a class="p-keys" href="#sky">{skyTitle(skyPlace)}</a>
 							{/if}
 						</p>
 						<div class="p-foot">
@@ -782,6 +791,19 @@
 			<div class="fold">
 				<p class="lede">{t('templates.lede')}</p>
 				<p class="t-note">{t('templates.stats', { deploys: num(tplDeploys), running: num(tplRunning) })} {t('templates.referral')}</p>
+				<section class="backstage" id="dispatcher" aria-labelledby="dispatcher-name">
+					<header>
+						<h3 id="dispatcher-name">Dispatcher</h3>
+						<p>{t('templates.dispatcher.what')}</p>
+						<p>{t('templates.dispatcher.made')} {t('templates.dispatcher.note')}</p>
+					</header>
+					{#each dispatcher as p (p.src)}
+						<figure>
+							<a href={p.src} aria-label={p.name}><img src={p.src} alt="" width="1440" height="900" loading="lazy" decoding="async" /></a>
+							<figcaption><b>{p.name}</b> {p.note}</figcaption>
+						</figure>
+					{/each}
+				</section>
 				<div class="t-find">
 					<label>{t('templates.search')} <input type="search" bind:value={find} autocomplete="off" spellcheck="false" /></label>
 					<ul class="chips">
@@ -1520,17 +1542,20 @@
 	.panels figure:nth-of-type(3) {
 		border-top: var(--rule) solid var(--ink);
 	}
-	.panels a {
+	.panels a,
+	.backstage a {
 		display: block;
 		overflow: hidden;
 		border: var(--rule) solid var(--ink);
 		background: var(--paper);
 		cursor: zoom-in;
 	}
-	.panels a:hover {
+	.panels a:hover,
+	.backstage a:hover {
 		border-color: var(--orange);
 	}
-	.panels img {
+	.panels img,
+	.backstage img {
 		display: block;
 		width: 100%;
 		height: auto;
@@ -1765,6 +1790,40 @@
 		font-size: 0.875rem;
 	}
 	/* Find: a native search box that narrows the rows, and a chip per group. */
+	/* The tool behind the table: three screens in one row, so the search stays near. */
+	.backstage {
+		display: grid;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: 1.5rem 1.39vw;
+		margin: 2rem 0 2.5rem;
+		padding: 1.25rem 0 1.5rem;
+		border-block: var(--rule) solid var(--ink);
+	}
+	.backstage header {
+		grid-column: 1 / -1;
+		display: grid;
+		grid-template-columns: subgrid;
+		gap: 0.5rem 1.39vw;
+		align-items: baseline;
+	}
+	.backstage h3 {
+		margin: 0;
+		font-weight: 800;
+		font-size: max(1.5rem, 2.2vw);
+		line-height: 1.05;
+		letter-spacing: -0.035em;
+	}
+	.backstage figure {
+		min-width: 0;
+		margin: 0;
+	}
+	.backstage figcaption {
+		max-width: 52ch;
+		margin-top: 0.6rem;
+	}
+	.backstage b {
+		display: block;
+	}
 	.t-find {
 		display: flex;
 		flex-wrap: wrap;
@@ -2148,6 +2207,10 @@
 		}
 		.fold {
 			padding: 1.5rem 1rem 2.5rem;
+		}
+		.backstage,
+		.backstage header {
+			grid-template-columns: minmax(0, 1fr);
 		}
 		.table li {
 			grid-template-columns: 1fr;

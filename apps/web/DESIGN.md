@@ -287,7 +287,7 @@ At 900px and below the section folds what is secondary, by CSS alone so the firs
 
 ### Sky (`Sky.svelte`)
 - **Style:** zaur-world filling the rest of the poster's lilac column, flush to its edges, the poster's one non-flat picture because it is a window on the real sky, over an ink board: title with a link to the package, a clock, a 24-hour slider (paper rule, square orange handle), Now / Play 24 hours / weather looks, and Radio Bartek's tuner on one line. Measures in poster units above 900px; at 900px and below it follows the programme, the window at max(13rem, 30svh).
-- **Behaviour:** loads after first paint (the column's lilac stands in the window until then), pauses off-screen, and the now-playing line stops polling with it. Kraków always, as the station's DJ talks about its weather.
+- **Behaviour:** loads after first paint (the column's lilac stands in the window until then), pauses off-screen, and the now-playing line stops polling with it. It opens over Kraków, whose weather the station's DJ talks about. The title is a menu (a small chevron; the system's own list, so no picker of ours): the visitor's location first, then nine places picked for how much their skies differ. The location is asked for only on that choice, rounded to about 10 km, sent to the weather service alone and never stored; a refusal says so in one line and the sky stays where it was.
 
 ### Running On This Page
 - **Style:** a heading at case-title scale over three ruled cells (one column at 900px and below): zaur-world, svelte-search, svelte-i18n. Head, description, one ink button that shows the package at work (back up to the sky, open the palette, flip the page to its message keys), install line, "Used in". A cell reached by its anchor fills its head Chip White.
@@ -308,6 +308,10 @@ At 900px and below the section folds what is secondary, by CSS alone so the firs
 
 ### Template Finder
 - **Style:** under the templates lede (the guarantees, then the referral disclosed in one Quiet line): a bold label and a native search box (2px ink outline, 3px corner, Paper fill, 2.25rem), then the group chips. Typing narrows the rows by name, blurb and repo, through svelte-search's matching, so a typo still finds its template; a group with no match goes, and with nothing left one ruled line says what matched nothing.
+
+### Backstage (`.backstage`)
+- **Use:** in the templates fold, between the lede and the finder: the private tool behind the templates. On the ground, between two 2px rules: the name at Title scale, what it does, then what it is made of, on three equal tracks; under them three 16:10 screens in one row, framed like the back office's, each with a name and one line. One row keeps the finder within a screen; a screen opens full size. At 900px and below it is one column.
+- **Pictures:** 1440x900, from a local build answered by generated data only.
 
 ### Closing Row
 - **Style:** the page ends on one more Signal Orange row: one short first-person line in 700 ("I'm open to frontend work. Write to me."), then the address at max(2.5rem, 8.4vw), 700, Ember Rule below, Burnt Orange with Paper text on hover; the small footer links sit under it on the same orange, the five languages among them as plain links in their own names (the current one bold, not underlined).
