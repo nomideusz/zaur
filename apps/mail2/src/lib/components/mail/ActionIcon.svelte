@@ -1,12 +1,5 @@
 <script lang="ts">
 	/**
-	 * The four actions a thread can take, plus the two marks that go beside
-	 * them, drawn once.
-	 *
-	 * A row's hover strip, the list header's selection group and the reader's
-	 * toolbar all run the same things on the same thread, so they draw them
-	 * from here rather than each keeping their own copy to drift.
-	 *
 	 * Every glyph fills the same share of the 16-unit box — roughly 2 to 14
 	 * across. That is what keeps them the same *optical* size when they sit in
 	 * a row: a bin drawn 10 units wide next to a 12-unit archive box reads as
@@ -17,7 +10,6 @@
 			| 'flag'
 			| 'flag-filled'
 			| 'important'
-			| 'important-filled'
 			| 'mail'
 			| 'mail-open'
 			| 'archive'
@@ -52,20 +44,10 @@
 		<path d="M3.5 14.5V2.2" fill="none" />
 		<path d="M3.5 2.5h9.3l-2.4 3.2 2.4 3.2H3.5z" />
 	</svg>
-{:else if name === 'important' || name === 'important-filled'}
-	<!-- The importance marker: a pointer, filled once it is set. -->
-	<svg
-		class={className}
-		viewBox="0 0 16 16"
-		fill={name === 'important-filled' ? 'currentColor' : 'none'}
-		stroke="currentColor"
-		stroke-width="1.3"
-		stroke-linejoin="round"
-		role={label ? 'img' : undefined}
-		aria-label={label}
-		aria-hidden={label ? undefined : 'true'}
-	>
-		<path d="M2.5 3.2h6.2L13.5 8l-4.8 4.8H2.5L6.6 8z" />
+{:else if name === 'important'}
+	<svg class={className} viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" role={label ? 'img' : undefined} aria-label={label} aria-hidden={label ? undefined : 'true'}>
+		<circle cx="8" cy="8" r="6" />
+		<path d="M8 4.7v3.7M8 11v.2" />
 	</svg>
 {:else if name === 'mail-open'}
 	<!-- An open envelope is the action that makes something read. -->

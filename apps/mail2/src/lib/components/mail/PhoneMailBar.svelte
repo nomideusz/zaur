@@ -1,29 +1,13 @@
 <script lang="ts">
 	import NavIcon from '#lib/components/mail/NavIcon.svelte';
 	import { tick } from 'svelte';
-	import { Menu } from '@ark-ui/svelte/menu';
-	import { Portal } from '@ark-ui/svelte/portal';
 	import type { MailboxDTO } from '#lib/mail/types';
-	import type { ListRow } from '#lib/mail/rows';
-	import type { BulkAction, ListFilter } from '../../../routes/mail.remote';
+	import type { ListFilter } from '../../../routes/mail.remote';
 	import type { FilterCounts } from '#lib/mail/labels';
 	import FilterMenu from './FilterMenu.svelte';
-	import { acceptsMoves } from '#lib/mail/folders';
-	import { mailboxChannel } from '#lib/mail/colors';
-	import ActionIcon from './ActionIcon.svelte';
 
-	/**
-	 * The phone's one bar. The shell header and the list header would otherwise
-	 * stack, and a selection would stack a third idea under them. This row wears
-	 * whichever of the three the screen is in, at 44px targets: browsing (folder,
-	 * filter, search, compose), searching, or acting on a selection. Sections are
-	 * the tab row along the bottom and accounts live in Settings, so the bar
-	 * carries no avatar. It sits above the panes, so the folder drawer cannot
-	 * cover the control that dismisses it.
-	 */
 	interface Props {
 		class?: string;
-		mailboxes: MailboxDTO[] | undefined;
 		activeMailbox: MailboxDTO | null;
 		sidebarOpen?: boolean;
 		onToggleSidebar?: () => void;
@@ -33,17 +17,11 @@
 		onFilter: (value: ListFilter) => void;
 		/** What each filter would show of the open folder. */
 		counts?: FilterCounts;
-		rows: ListRow[];
-		selection: Set<string>;
-		onSetSelection: (ids: Set<string>) => void;
-		onBulk: (action: BulkAction, mailboxId?: string) => void;
-		busy?: boolean;
 		onNewMessage: (anchor: { left: number; top: number; right: number; bottom: number }) => void;
 	}
 
 	let {
 		class: className = '',
-		mailboxes,
 		activeMailbox,
 		sidebarOpen = false,
 		onToggleSidebar,
@@ -52,11 +30,6 @@
 		filter,
 		counts,
 		onFilter,
-		rows,
-		selection,
-		onSetSelection,
-		onBulk,
-		busy = false,
 		onNewMessage
 	}: Props = $props();
 
@@ -70,15 +43,6 @@
 	let searchWanted = $state(false);
 
 	const searchOpen = $derived(searchWanted || searchQuery.length > 0);
-	const selectedRows = $derived(rows.filter((row) => selection.has(row.threadId)));
-	const allRead = $derived(selectedRows.length > 0 && selectedRows.every((row) => !row.unread));
-	const allStarred = $derived(selectedRows.length > 0 && selectedRows.every((row) => row.starred));
-	const moveTargets = $derived(
-		(mailboxes ?? []).filter((box) => box.id !== activeMailbox?.id && acceptsMoves(box))
-	);
-	const archiveTarget = $derived(
-		(mailboxes ?? []).find((box) => box.kind === 'archive' && box.id !== activeMailbox?.id)
-	);
 
 	export async function focusSearch() {
 		searchWanted = true;
@@ -96,136 +60,13 @@
 		onSearch?.('');
 	}
 
-	function selectAll() {
-		onSetSelection(new Set(rows.map((row) => row.threadId)));
-	}
-
-	function selectNone() {
-		onSetSelection(new Set());
-	}
-
-	function selectWhere(predicate: (row: ListRow) => boolean) {
-		onSetSelection(new Set(rows.filter(predicate).map((row) => row.threadId)));
-	}
-
 </script>
 
-{#snippet selectMenu()}
-	<Menu.Root positioning={{ placement: 'bottom-start', gutter: 6, overflowPadding: 12 }} lazyMount unmountOnExit>
-		<Menu.Trigger
-			class="btn-tactile size-11 shrink-0 p-0 {selection.size > 0 ? '!border-[var(--z-accent-line)]' : ''}"
-			aria-label="Selection options"
-		>
-			<span class="hobday-checkbox" data-checked={selection.size > 0} aria-hidden="true"></span>
-		</Menu.Trigger>
-		<Portal>
-			<Menu.Positioner>
-				<Menu.Content class="z-menu z-40 w-[200px]">
-					<div class="z-menu-caption">Select</div>
-					<Menu.Item value="all" onSelect={selectAll} class="z-menu-item min-h-11">All</Menu.Item>
-					<Menu.Item value="none" onSelect={selectNone} class="z-menu-item min-h-11">None</Menu.Item>
-					<Menu.Item value="unseen" onSelect={() => selectWhere((row) => row.unread)} class="z-menu-item min-h-11">Unseen</Menu.Item>
-					<Menu.Item value="seen" onSelect={() => selectWhere((row) => !row.unread)} class="z-menu-item min-h-11">Seen</Menu.Item>
-					<Menu.Item value="flagged" onSelect={() => selectWhere((row) => row.starred)} class="z-menu-item min-h-11">Flagged</Menu.Item>
-				</Menu.Content>
-			</Menu.Positioner>
-		</Portal>
-	</Menu.Root>
-{/snippet}
-
 <header
-	class="z-bar-bare flex h-14 shrink-0 items-center gap-1 border-b px-1.5 select-none md:hidden {selection.size > 0
-		? 'border-[var(--z-hairline)] bg-[var(--z-accent-soft)]'
-		: 'border-[var(--z-hairline)] bg-[var(--z-surface)]'} {className}"
-	aria-label={selection.size > 0 ? `${selection.size} selected` : 'Mail'}
+	class="z-bar-bare flex h-14 shrink-0 items-center gap-1 border-b border-[var(--z-hairline)] bg-[var(--z-surface)] px-1.5 select-none md:hidden {className}"
+	aria-label="Mail"
 >
-	{#if selection.size > 0}
-		{@render selectMenu()}
-		<span class="shrink-0 px-0.5 text-[15px] font-semibold text-[var(--z-accent-ink)] tabular-nums">
-			{selection.size}
-		</span>
-		<div class="z-group ml-auto shrink-0 !border-[var(--z-accent-line)]" role="group" aria-label="Selection actions">
-			<button
-				type="button"
-				class="z-icon-btn size-11 {allStarred ? '!text-[var(--z-ch-flagged-solid)]' : ''}"
-				disabled={busy}
-				aria-label={allStarred ? 'Remove flag' : 'Flag'}
-				onclick={() => onBulk(allStarred ? 'unstar' : 'star')}
-			>
-				<ActionIcon name={allStarred ? 'flag-filled' : 'flag'} class="size-[18px]" />
-			</button>
-			<button
-				type="button"
-				class="z-icon-btn size-11"
-				disabled={busy}
-				aria-label={allRead ? 'Mark unread' : 'Mark read'}
-				onclick={() => onBulk(allRead ? 'unread' : 'read')}
-			>
-				<ActionIcon name={allRead ? 'mail' : 'mail-open'} class="size-[18px]" />
-			</button>
-			<!-- Under 380px one has to go: Archive, which is also a folder in Move to. -->
-			{#if archiveTarget}
-				<button
-					type="button"
-					class="z-icon-btn size-11 max-[379px]:hidden"
-					disabled={busy}
-					aria-label="Archive"
-					onclick={() => onBulk('move', archiveTarget.id)}
-				>
-					<ActionIcon name="archive" class="size-[18px]" />
-				</button>
-			{/if}
-			<button
-				type="button"
-				class="z-icon-btn size-11 hover:!bg-[var(--z-ch-discard-hover)] hover:!text-[var(--z-ch-discard-solid)] {activeMailbox?.kind === 'trash'
-					? '!text-[var(--z-ch-discard-solid)]'
-					: ''}"
-				disabled={busy}
-				aria-label={activeMailbox?.kind === 'trash' ? 'Delete forever' : 'Delete'}
-				onclick={() => onBulk('delete')}
-			>
-				<ActionIcon name="trash" class="size-[18px]" />
-			</button>
-		</div>
-		{#if moveTargets.length > 0}
-			<Menu.Root positioning={{ placement: 'bottom-end', gutter: 6, overflowPadding: 12 }} lazyMount unmountOnExit>
-				<Menu.Trigger
-					class="btn-tactile size-11 shrink-0 p-0 !border-[var(--z-accent-line)] !text-[var(--z-accent-ink)]"
-					disabled={busy}
-					aria-label="Move to"
-				>
-					<svg class="size-[18px]" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-						<path d="M2.5 8h8M8 4.5L11.5 8 8 11.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
-						<path d="M9.5 3.5h3a1 1 0 011 1v7a1 1 0 01-1 1h-3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
-					</svg>
-				</Menu.Trigger>
-				<Portal>
-					<Menu.Positioner>
-						<Menu.Content class="z-menu z-40 max-h-[320px] w-56 overflow-y-auto">
-							<div class="z-menu-caption">Move to</div>
-							{#each moveTargets as target (target.id)}
-								{@const channel = mailboxChannel(target.kind)}
-								<Menu.Item value={target.id} onSelect={() => onBulk('move', target.id)} class="z-menu-item min-h-11">
-									<span class="inline-block size-2.5 shrink-0 rounded-[3px] border" style:background-color={channel.fill} style:border-color={channel.stroke} aria-hidden="true"></span>
-									<span class="truncate">{target.name}</span>
-								</Menu.Item>
-							{/each}
-						</Menu.Content>
-					</Menu.Positioner>
-				</Portal>
-			</Menu.Root>
-		{/if}
-		<button
-			type="button"
-			class="btn-tactile size-11 shrink-0 p-0 !border-[var(--z-accent-line)] !text-[var(--z-accent-ink)]"
-			onclick={selectNone}
-			aria-label="Clear selection"
-		>
-			<svg class="size-[18px]" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-				<path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
-			</svg>
-		</button>
-	{:else if searchOpen && onSearch}
+	{#if searchOpen && onSearch}
 		<button type="button" class="btn-tactile size-11 shrink-0 p-0" aria-label="Close search" onclick={closeSearch}>
 			<svg class="size-5 text-[var(--z-strong)]" viewBox="0 0 16 16" fill="none" aria-hidden="true">
 				<path d="M10 3.5L5.5 8 10 12.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
@@ -300,10 +141,6 @@
 		{/if}
 		</div>
 
-		<!--
-			Only what the list screen reaches for. A row's checkbox starts a
-			selection, and the select menu comes with the bulk bar.
-		-->
 		<div class="flex shrink-0 items-center gap-1">
 
 		{#if !searchQuery}

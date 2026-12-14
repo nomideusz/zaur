@@ -10,9 +10,10 @@
 	import { prefs, setPref } from '#lib/settings.svelte.ts';
 	import EmailHtmlFrame from './EmailHtmlFrame.svelte';
 	import { attachmentUrl, formatBytes, formatReaderTime, previewKind } from '#lib/mail/rows';
-	import { acceptsMoves } from '#lib/mail/folders';
+	import type { ListRow } from '#lib/mail/rows';
+	import MessageTools from './MessageTools.svelte';
 	import AttachmentPreview from './AttachmentPreview.svelte';
-	import NavIcon, { mailboxIcon } from './NavIcon.svelte';
+	import NavIcon from './NavIcon.svelte';
 	import { backLayer } from '#lib/back-layer.svelte.ts';
 	import type { BulkAction } from '../../../routes/mail.remote';
 
@@ -28,20 +29,14 @@
 		onCompose: (mode: 'reply' | 'replyAll' | 'forward', message: MessageDetail) => void;
 		/** Phone only: the reader is a screen there, so it needs a way back. */
 		onBack?: () => void;
-		/** The same four actions a row runs, on the thread being read. */
+		/** Applies to the open conversation, independent of the list selection. */
 		onAction?: (action: BulkAction, mailboxId?: string) => void;
 		/** How the thread stands in the list, so the toolbar can flip its icons. */
 		threadState?: { starred: boolean; unread: boolean; important: boolean } | null;
-		/** The folder the thread was opened from — it decides the channel for junk, trash, sent. */
-		mailboxKind?: string | null;
-		/** Archive is the one move worth a button — absent inside Archive itself. */
-		archiveTarget?: { id: string } | null;
-		/** Every folder: the menu's "Move to" list, and where spam goes. */
+		source: MailboxDTO | null;
 		mailboxes?: MailboxDTO[];
-		/** The folder being read — it is not a destination for itself. */
-		currentMailboxId?: string | null;
-		/** In Trash, delete destroys; the bin says so by being red at rest. */
-		inTrash?: boolean;
+		preview?: ListRow | null;
+		busy?: boolean;
 		/** In Scheduled: stop the send and take the message back as a draft. */
 		onCancelSend?: (message: MessageDetail) => void;
 		/** Set when the thread is in a mailbox someone shares with you. */
@@ -65,11 +60,10 @@
 		onBack,
 		onAction,
 		threadState = null,
-		mailboxKind = null,
-		archiveTarget = null,
+		source,
 		mailboxes,
-		currentMailboxId = null,
-		inTrash = false,
+		preview,
+		busy = false,
 		onCancelSend,
 		shared = null,
 		myEmails,
@@ -94,17 +88,16 @@
 	});
 
 	/**
-	 * A letter takes the pane: it settles in, quickly, so stepping through the
-	 * list with j and k reads as one sheet replacing another and not as text
-	 * changing under the eye. With motion reduced only a short fade is kept.
-	 * (An attachment runs again when what it reads changes: the thread.)
+	 * Keep the header in place when the body arrives. A cached thread
+	 * can reuse the previous letter's scroll container.
 	 */
 	function settle(node: HTMLElement) {
 		if (!threadId) return;
-		const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-		node.animate(
-			still ? [{ opacity: 0.4 }, { opacity: 1 }] : [{ opacity: 0, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }],
-			{ duration: still ? 90 : 160, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' }
+		node.scrollTop = 0;
+		if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+		node.querySelector('.z-letter-body')?.animate(
+			[{ opacity: 0.5 }, { opacity: 1 }],
+			{ duration: 140, easing: 'ease-out' }
 		);
 	}
 
@@ -253,48 +246,37 @@
 			: []
 	);
 
-	/**
-	 * Spam is a move, like Archive: Stalwart learns from the folder a message
-	 * ends up in. Inside Junk the same button means the opposite and files it back
-	 * to the inbox, which is the one way out of that folder worth a button.
-	 */
-	const inJunk = $derived(mailboxKind === 'junk');
-	const spamTarget = $derived(
-		(mailboxes ?? []).find((box) => box.kind === (inJunk ? 'inbox' : 'junk')) ?? null
-	);
-	/**
-	 * Everywhere else this thread could go. A folder is not a destination for
-	 * itself, and neither is one that already has a control of its own: Junk is
-	 * the shield, Trash is the bin, and received mail does not go to Drafts or
-	 * Sent, nor to Scheduled — nothing filed there is sent. Archive is listed here rather than twice — it is a move like any
-	 * other, it just also earns a button where the pane is wide enough.
-	 */
-	const moveTargets = $derived(
-		(mailboxes ?? []).filter(
-			(box) =>
-				box.id !== currentMailboxId &&
-				box.id !== spamTarget?.id &&
-				acceptsMoves(box) &&
-				!MOVE_EXCLUDED.has(box.kind)
-		)
-	);
-
-	/** On top of what no move may go into (`acceptsMoves`). */
-	const MOVE_EXCLUDED = new Set(['sent', 'trash', 'junk']);
-
+	const inTrash = $derived(source?.kind === 'trash');
+	const phoneDelete = $derived(!!onBack && !notice);
 </script>
+
+{#snippet deleteButton()}
+	{#if onAction}
+		<button
+			type="button"
+			class="btn-tactile btn-danger z-letter-act ml-auto max-md:mr-1.5 max-md:!h-11 max-md:!px-3"
+			disabled={busy}
+			title={inTrash ? 'Delete forever (#)' : 'Delete (#)'}
+			onclick={() => onAction('delete')}
+		>
+			<NavIcon name="trash" class="size-[17px]" />
+			<span>{inTrash ? 'Delete forever' : 'Delete'}</span>
+		</button>
+	{/if}
+{/snippet}
+
+{#snippet tools()}
+	{#if onAction}
+		<MessageTools {mailboxes} {source} {starred} {important} {unread} {onAction} disabled={busy} />
+	{/if}
+{/snippet}
 
 <section
 	class="z-reader @container flex h-full min-h-0 flex-col select-none {className}"
 	aria-label="Message reader"
+	aria-busy={loading && !messages}
 >
-	<!--
-		A phone's way back. The reader is a screen there, and the shell's bar steps
-		out while a thread is open (see `+page.svelte`), so this row is the only
-		chrome above the letter, and it outlives the message: loading, an error
-		and an empty thread still need a way out. A desk has no bar at all: what
-		can be done with a message stands under it.
-	-->
+	<!-- Back is available even while the message is loading or failed. -->
 	{#if onBack}
 		<div class="relative flex h-[52px] shrink-0 items-center border-b border-[var(--z-hairline)] px-1.5 md:hidden">
 			<button type="button" class="z-icon-btn !size-11" onclick={onBack} aria-label="Back to the message list">
@@ -302,15 +284,12 @@
 					<path d="M10 3.5L5.5 8l4.5 4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
 				</svg>
 			</button>
-			<!--
-				A reply that came is said here on a phone: the row holds nothing else,
-				and over the letter the notice would cover the sender's name. It lies
-				over the row, in the middle, 56px in from each end: clear of the back
-				button on the narrowest screen, and the row is as it was without it.
-			-->
-			<div class="pointer-events-none absolute inset-x-14 inset-y-0 flex items-center justify-center" role="status">
+			<div class="flex min-w-0 flex-1 items-center justify-center" role="status">
 				{@render arrivedPill()}
 			</div>
+			{#if latest && !error && phoneDelete}
+				{@render deleteButton()}
+			{/if}
 		</div>
 	{/if}
 
@@ -321,15 +300,38 @@
 			<button type="button" class="btn-tactile mt-3 !h-8 max-md:!h-11" onclick={onRetry}>Retry</button>
 		</div>
 	{:else if loading && !messages}
-		<div class="z-skeleton flex flex-1 flex-col px-6 pt-6 @max-md:px-4" aria-hidden="true">
-			<div class="h-4 w-40 rounded-[2px] bg-[var(--z-sunken)]"></div>
-			<div class="mt-3 h-3 w-52 rounded-[2px] bg-[var(--z-sunken)]"></div>
-			<div class="mt-6 h-6 w-2/3 rounded-[2px] bg-[var(--z-sunken)]"></div>
-			<div class="mt-5 h-px bg-[var(--z-hairline)]"></div>
-			<div class="mt-7 max-w-[30em] space-y-3.5">
-				<div class="h-3 w-full rounded-[2px] bg-[var(--z-sunken)]"></div>
-				<div class="h-3 w-5/6 rounded-[2px] bg-[var(--z-sunken)]"></div>
-				<div class="h-3 w-4/6 rounded-[2px] bg-[var(--z-sunken)]"></div>
+		<span role="status" class="sr-only">Loading conversation</span>
+		<div class="z-letter min-h-0 flex-1 overflow-hidden" aria-hidden="true">
+			<div class="z-letter-head">
+				{#if preview}
+					<div class="flex items-start justify-between gap-4">
+						<p class="z-letter-name">{preview.from.name || preview.from.email}</p>
+						<time class="z-mono shrink-0 pt-[7px] text-[13px]">{formatReaderTime(preview.receivedAt)}</time>
+					</div>
+					<p class="z-letter-address"><span class="truncate">{preview.from.email}</span></p>
+					<p class="z-letter-subject">{preview.subject || '(no subject)'}</p>
+				{:else}
+					<div class="z-skeleton">
+						<div class="placeholder h-5 w-2/5"></div>
+						<div class="placeholder mt-3 h-3 w-1/2"></div>
+						<div class="placeholder mt-5 h-6 w-3/4"></div>
+					</div>
+				{/if}
+			</div>
+			<div class="z-skeleton">
+				{#if !onBack}
+					<div class="flex h-14 items-center justify-around border-b border-[var(--z-hairline)]">
+						{#each [1,2,3,4,5,6] as i (i)}
+							<div class="placeholder h-3 w-[10%]"></div>
+						{/each}
+					</div>
+				{/if}
+				<div class="z-letter-body max-w-[30em] space-y-3.5">
+					<div class="placeholder h-3 w-1/3"></div>
+					<div class="placeholder mt-6 h-3 w-full"></div>
+					<div class="placeholder h-3 w-5/6"></div>
+					<div class="placeholder h-3 w-3/5"></div>
+				</div>
 			</div>
 		</div>
 	{:else if messages && messages.length === 0}
@@ -375,7 +377,6 @@
 							<span class="shrink-0 text-[var(--z-soft)]">{recipientsLabel(latest)}</span>
 						</button>
 					</div>
-					<!-- The one number you look up mid-read. What the message carries (important, flagged) is its row's to say, and the More menu's to change. -->
 					<div class="flex shrink-0 items-center gap-2 pt-[7px]">
 						<time class="z-mono text-[13px] whitespace-nowrap text-[var(--z-ink)] @max-md:text-[13px]" datetime={latest.receivedAt}>
 							{formatReaderTime(latest.receivedAt)}
@@ -404,6 +405,8 @@
 				     rather than widening the column it heads. -->
 				<h1 class="z-letter-subject">{latest.subject || '(no subject)'}</h1>
 			</header>
+
+			{#if !onBack}{@render tools()}{/if}
 
 			<div class="z-letter-body">
 				<!--
@@ -461,7 +464,7 @@
 					</div>
 				{/if}
 
-				{#if mailboxKind === 'scheduled' && onCancelSend}
+				{#if source?.kind === 'scheduled' && onCancelSend}
 					<div class="z-letter-note">
 						<span class="min-w-0 flex-1">Waiting to be sent. Cancel to take it back as a draft.</span>
 						<button type="button" class="btn-tactile !h-7 shrink-0 !px-2.5" onclick={() => onCancelSend(latest)}>Cancel send</button>
@@ -497,76 +500,31 @@
 				{/if}
 			</div>
 
-			<!--
-				What can be done with the letter stands under it, after a seam, where
-				the reading ends: Reply at the left edge the text hangs from, the rest
-				behind More, and Delete alone at the far end with nothing beside it.
-				The row keeps to the foot of the panel while a long message scrolls.
-			-->
+			<!-- Keep replies in reach at the foot of a long letter. -->
 			<div class="z-letter-acts" role="group" aria-label="Message actions">
 				<button type="button" class="btn-tactile btn-primary z-letter-act" title="Reply (r)" onclick={() => latest && onCompose('reply', latest)}>
 					<NavIcon name="reply" class="size-5" />
 					<span>Reply</span>
 				</button>
-				<!-- The folder list has no upper bound, so the menu is as tall as the
-				     room it has and scrolls inside itself. -->
+				<button type="button" class="z-text-btn z-letter-more {phoneDelete ? '' : '@max-[480px]:hidden'}" onclick={() => latest && onCompose('replyAll', latest)}>Reply all</button>
+				<button type="button" class="z-text-btn z-letter-more {phoneDelete ? '' : '@max-[480px]:hidden'}" onclick={() => latest && onCompose('forward', latest)}>Forward</button>
 				<Menu.Root positioning={{ placement: 'top-start', gutter: 8, overflowPadding: 12 }} lazyMount unmountOnExit>
-					<Menu.Trigger class="z-text-btn z-letter-more" aria-label="More message actions">More</Menu.Trigger>
+					<Menu.Trigger class="z-text-btn z-letter-more {phoneDelete ? 'hidden' : '@min-[480px]:hidden'}" aria-label="More reply options">More</Menu.Trigger>
 					<Portal>
 						<Menu.Positioner>
 							<Menu.Content class="z-menu z-40 max-h-[var(--available-height)] w-56 overflow-y-auto overscroll-contain max-md:[&_.z-menu-item]:min-h-11">
 								<Menu.Item value="reply-all" class="z-menu-item" onSelect={() => latest && onCompose('replyAll', latest)}>Reply all</Menu.Item>
 								<Menu.Item value="forward" class="z-menu-item" onSelect={() => latest && onCompose('forward', latest)}>Forward</Menu.Item>
-
-								{#if onAction}
-									<div class="my-1 h-px bg-[var(--z-hairline)]" aria-hidden="true"></div>
-									<Menu.Item value="flag" class="z-menu-item" onSelect={() => onAction(starred ? 'unstar' : 'star')}>
-										{starred ? 'Remove flag' : 'Flag'}
-									</Menu.Item>
-									<Menu.Item value="important" class="z-menu-item" onSelect={() => onAction(important ? 'unimportant' : 'important')}>
-										{important ? 'Not important' : 'Mark important'}
-									</Menu.Item>
-									<Menu.Item value="seen" class="z-menu-item" onSelect={() => onAction(unread ? 'read' : 'unread')}>
-										{unread ? 'Mark read' : 'Mark unread'}
-									</Menu.Item>
-									{#if archiveTarget}
-										<Menu.Item value="archive" class="z-menu-item" onSelect={() => onAction('move', archiveTarget.id)}>Archive</Menu.Item>
-									{/if}
-									{#if spamTarget}
-										<Menu.Item value="spam" class="z-menu-item" onSelect={() => onAction('move', spamTarget.id)}>
-											{inJunk ? 'Not spam' : 'Mark as spam'}
-										</Menu.Item>
-									{/if}
-
-									{#if moveTargets.filter((box) => box.id !== archiveTarget?.id).length > 0}
-										<div class="my-1 h-px bg-[var(--z-hairline)]" aria-hidden="true"></div>
-										<div class="z-menu-caption">Move to</div>
-										{#each moveTargets.filter((box) => box.id !== archiveTarget?.id) as mailbox (mailbox.id)}
-											<Menu.Item value="move:{mailbox.id}" class="z-menu-item" onSelect={() => onAction('move', mailbox.id)}>
-												<NavIcon name={mailboxIcon(mailbox.kind)} class="size-[15px] text-[var(--z-muted)]" />
-												<span class="truncate">{mailbox.name}</span>
-											</Menu.Item>
-										{/each}
-									{/if}
-								{/if}
 							</Menu.Content>
 						</Menu.Positioner>
 					</Portal>
 				</Menu.Root>
 
-				{#if onAction}
-					<button
-						type="button"
-						class="btn-tactile btn-danger z-letter-act ml-auto"
-						title={inTrash ? 'Delete forever (#)' : 'Delete (#)'}
-						onclick={() => onAction('delete')}
-					>
-						<NavIcon name="trash" class="size-[17px]" />
-						<span>{inTrash ? 'Delete forever' : 'Delete'}</span>
-					</button>
-				{/if}
+				{#if !phoneDelete}{@render deleteButton()}{/if}
 			</div>
 		</div>
+
+		{#if onBack}{@render tools()}{/if}
 
 		{#if previewLayer.open && previewAt !== null && previewable.length > 0}
 			<AttachmentPreview items={previewable} account={shared?.id} bind:index={previewAt} onClose={closePreview} />
@@ -651,6 +609,11 @@
 {/snippet}
 
 <style>
+	.placeholder {
+		border-radius: 3px;
+		background: color-mix(in oklab, var(--z-ink) 13%, transparent);
+	}
+
 	/* One step lighter than the ground the list is on: the panel the open row opened into. */
 	.z-reader {
 		background: var(--z-surface);
@@ -726,8 +689,6 @@
 		font-size: 12.5px;
 		color: var(--z-muted);
 		white-space: nowrap;
-		/* The back row's holder lets taps through to the row; the notice takes its own. */
-		pointer-events: auto;
 		transition: background-color 120ms ease;
 	}
 
@@ -979,6 +940,17 @@
 
 		.z-letter-acts {
 			padding: 14px 0;
+		}
+
+		.z-letter-act {
+			height: 44px;
+			padding-inline: 10px;
+			gap: 6px;
+		}
+
+		:global(.z-letter-more) {
+			height: 44px !important;
+			padding-inline: 6px !important;
 		}
 
 		.z-letter-file {

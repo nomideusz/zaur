@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { ask } from '#lib/confirm.svelte.ts';
 	import { meetName } from '#lib/brand';
-	import { onMount, untrack } from 'svelte';
+	import { onMount, tick, untrack } from 'svelte';
 	import { browser } from '$app/env';
 	import { afterNavigate, goto } from '$app/navigation';
 	import { page } from '$app/state';
@@ -30,6 +30,7 @@
 	import { buildRowGroups, selectedEmailIds } from '#lib/mail/rows';
 	import { acceptsMoves, mailboxOfUrl } from '#lib/mail/folders';
 	import { announce, onAccountChange, prefNotSaved } from '#lib/accounts';
+	import { toggleSelection } from '#lib/mail/selection';
 	import { patchQuery, readerThread } from '#lib/mail/reader-thread.svelte.ts';
 	import { backLayer, inOrder } from '#lib/back-layer.svelte.ts';
 	import {
@@ -69,6 +70,9 @@
 	let listFilter = $state<ListFilter>(defaultFilter());
 	let cursorId = $state<string | null>(null);
 	let selection = $state<Set<string>>(new Set());
+	// Select can reveal the boxes before the first tick. Replacing the set
+	// (including a folder change or clearing the last tick) ends that override.
+	let selecting = $derived(selection.size > 0);
 	// The app column is the layout's; floating compose panels are placed against it.
 	const shell = getShell()!;
 	const rootEl = $derived(shell.frame);
@@ -122,7 +126,7 @@
 
 	// A thread on a phone is a screen with its own way back; the section tabs step out with the list.
 	$effect(() => {
-		shell.tabs = !openThreadId;
+		shell.tabs = !openThreadId && !selecting;
 		return () => (shell.tabs = true);
 	});
 
@@ -416,6 +420,13 @@
 
 	const flatRows = $derived((rowGroups ?? []).flatMap((group) => group.rows));
 	const flatRowIds = $derived(flatRows.map((row) => row.threadId));
+
+	$effect(() => {
+		if (!rowGroups || !selection.size) return;
+		const ids = new Set(flatRowIds);
+		const visible = new Set([...selection].filter((id) => ids.has(id)));
+		if (visible.size !== selection.size) selection = visible;
+	});
 
 	// --- compose ---
 
@@ -803,7 +814,7 @@
 				const stays = (id: string) => !scope.has(id);
 				cursorId = flatRowIds.slice(at + 1).find(stays) ?? flatRowIds.slice(0, at).findLast(stays) ?? null;
 			}
-			if (!threadIds) selection = new Set();
+			if (!threadIds && scope === selection) selection = new Set();
 			void listResource?.refresh();
 			void foldersResource?.refresh();
 			// Without a row the reader's buttons read the thread itself, so it is fetched again.
@@ -906,11 +917,14 @@
 	}
 
 	/**
-	 * The keyboard's half of the row's hover buttons: a selection wins if there
+	 * Keyboard shortcuts follow the list: a selection wins if there
 	 * is one, otherwise the action lands on the row under the cursor.
 	 */
 	function runRowShortcut(action: BulkAction, mailboxId?: string) {
-		if (selection.size > 0) return void runBulk(action, mailboxId);
+		if (selecting) {
+			if (selection.size) void runBulk(action, mailboxId);
+			return;
+		}
 		// No cursor (a phone, or a thread opened by link): the keys act on what is being read.
 		const target = cursorId ?? openThreadId;
 		if (!target) return;
@@ -935,7 +949,7 @@
 	// What the s, i and u keys read: the cursor row, or without a cursor the conversation being read.
 	const cursorRow = $derived(cursorId ? flatRows.find((row) => row.threadId === cursorId) : (openRowState ?? undefined));
 	const archiveTarget = $derived(
-		mailboxList?.find((box) => box.kind === 'archive' && box.id !== activeMailbox?.id) ?? null
+		mailboxList?.find((box) => box.kind === 'archive' && (acrossFolders || box.id !== activeMailbox?.id)) ?? null
 	);
 
 	/**
@@ -1030,11 +1044,8 @@
 		if (target) void openRow(target);
 	}
 
-	function toggleSelect(threadId: string) {
-		const next = new Set(selection);
-		if (next.has(threadId)) next.delete(threadId);
-		else next.add(threadId);
-		selection = next;
+	function toggleSelect(threadId: string, range = false) {
+		if (!bulkBusy) selection = toggleSelection(selection, flatRowIds, threadId, range);
 	}
 
 	function handleKeydown(event: KeyboardEvent) {
@@ -1108,9 +1119,16 @@
 				openCursor();
 				break;
 			case 'x':
+			case 'X': {
 				event.preventDefault();
-				if (cursorId) toggleSelect(cursorId);
+				if (viewport.phone && openThreadId) break;
+				const id = target?.closest<HTMLElement>('[data-row-id]')?.dataset.rowId ?? cursorId ?? flatRowIds[0];
+				if (id) {
+					if (!viewport.phone) cursorId = id;
+					toggleSelect(id, event.shiftKey);
+				}
 				break;
+			}
 			case 's': {
 				event.preventDefault();
 				// Mirrors the bulk bar: act on the majority state of what is targeted.
@@ -1167,11 +1185,14 @@
 				break;
 			case '/':
 				event.preventDefault();
-				if (viewport.phone) void phoneBar?.focusSearch();
-				else if (!mailList?.focusSearch()) topBar?.focusSearch();
+				if (selecting) selection = new Set();
+				void tick().then(() => {
+					if (viewport.phone) void phoneBar?.focusSearch();
+					else if (!mailList?.focusSearch()) topBar?.focusSearch();
+				});
 				break;
 			case 'Escape':
-				if (selection.size > 0) selection = new Set();
+				if (selecting) selection = new Set();
 				else if (searchQuery) runSearch('');
 				break;
 		}
@@ -1182,13 +1203,7 @@
 <!-- A pinned tab says how much is waiting in the inbox, and which folder it is on. -->
 <svelte:head><title>{shell.title(activeMailbox?.name ?? 'Mail')}</title></svelte:head>
 
-<!--
-	A phone reading a thread gets one bar, not two: the reader's own toolbar
-	is taller there and carries everything that screen can do, so the shell's
-	bar steps out. While the list is up, PhoneMailBar is that one bar — folder,
-	filter, search, compose and, once something is selected, the bulk actions —
-	and TopBar hides the shell header below `md` so the two never stack.
--->
+<!-- The phone shows one header at a time: the reader, the selection, or PhoneMailBar. -->
 <!-- Wherever the sidebar is a column (from 1024px, open) there is no bar at all:
      the sidebar names the place and carries the sections, and the search field
      stands over the list. The header returns when the sidebar is shut or a drawer. -->
@@ -1218,7 +1233,7 @@
 	{#if !openThreadId}
 		<PhoneMailBar
 			bind:this={phoneBar}
-			mailboxes={mailboxList}
+			class={selecting ? 'hidden' : ''}
 			{activeMailbox}
 			sidebarOpen={drawerOpen}
 			onToggleSidebar={toggleSidebar}
@@ -1227,11 +1242,6 @@
 			filter={listFilter}
 			onFilter={setFilter}
 			counts={countsResource?.current}
-			rows={flatRows}
-			{selection}
-			onSetSelection={(ids) => (selection = ids)}
-			onBulk={(action, mailboxId) => void runBulk(action, mailboxId)}
-			busy={bulkBusy}
 			onNewMessage={(anchor) => openCompose(anchor)}
 		/>
 	{/if}
@@ -1303,11 +1313,13 @@
 			{cursorId}
 			{openThreadId}
 			{selection}
+			{selecting}
+			onStartSelection={() => (selecting = true)}
 			onFilter={setFilter}
 			onSetSelection={(ids) => (selection = ids)}
 			onToggleSelect={toggleSelect}
 			onOpen={(threadId) => void openRow(threadId)}
-			onBulk={(action, mailboxId, threadIds) => void runBulk(action, mailboxId, threadIds)}
+			onBulk={(action, mailboxId) => void runBulk(action, mailboxId)}
 			busy={bulkBusy}
 			onRetry={() => listResource?.refresh()}
 			onNewMessage={(anchor) => openCompose(anchor)}
@@ -1319,6 +1331,8 @@
 		<Reader
 			class={openThreadId ? '' : 'max-md:hidden'}
 			messages={threadResource?.current}
+			preview={openListRow}
+			busy={bulkBusy}
 			loading={threadResource?.loading ?? false}
 			error={threadResource?.error}
 			onRetry={() => threadResource?.refresh()}
@@ -1328,11 +1342,8 @@
 			onAction={(action, mailboxId) =>
 				openThreadId && void runBulk(action, mailboxId, [openThreadId])}
 			threadState={openRowState}
-			mailboxKind={activeMailbox?.kind ?? null}
-			{archiveTarget}
+			source={acrossFolders ? null : activeMailbox}
 			mailboxes={mailboxList}
-			currentMailboxId={activeMailbox?.id ?? null}
-			inTrash={activeMailbox?.kind === 'trash'}
 			onCancelSend={mailAccount ? undefined : (message) => void cancelSend(message)}
 			shared={activeShared}
 			{myEmails}

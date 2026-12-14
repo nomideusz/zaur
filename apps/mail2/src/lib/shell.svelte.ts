@@ -52,7 +52,7 @@ export class Shell {
 	}
 	/** Classes for the whole header: Mail steps it out on a phone reading a thread. */
 	barClass = $state('');
-	/** Whether a phone shows the section tabs: Mail leaves them out while it reads a thread. */
+	/** The bottom edge of a phone holds the sections or Mail’s conversation tools. */
 	tabs = $state(true);
 	/** The app column, for whoever positions floating things against it. */
 	frame = $state<HTMLElement | null>(null);

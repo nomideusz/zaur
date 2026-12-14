@@ -185,7 +185,7 @@
 	<div
 		bind:this={shell.frame}
 		class="relative flex h-full w-full max-w-[1780px] flex-col overflow-hidden bg-[var(--z-canvas)]"
-		style:--z-tabbar-h={shell.tabs ? '56px' : '0px'}
+		style="--z-tabbar-h: 56px"
 	>
 		<!-- Mail's bar claims the header (and steps it out on a phone) only once the
 		     page hydrates; until then the server's markup would show it empty above

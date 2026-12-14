@@ -430,7 +430,9 @@ Controls are outlines on whatever ground they stand on. One control per surface 
 The signature component. One line per conversation: mono time in strong, the unread dot, the sender, the subject, then the marks.
 - **Rest:** on canvas, a hairline above it inset 14px to the text.
 - **Open:** the surface step edge to edge, with no hairline drawn against it.
-- **Ticked:** the selection tint. The checkbox stands where the time was; on a hover-capable desk it also appears under the pointer. On a phone or touch screen, Select reveals the checkboxes and tapping anywhere on a row toggles it. Clearing the last tick restores browsing.
+- **Ticked** rows use the selection tint. The checkbox takes the time’s place on hover or after Select. A 450ms hold on a touch screen selects the first conversation. Scrolling cancels the hold. Once selecting, the whole row toggles and clearing the last tick restores browsing.
+- **Selection** keeps the count, Select all and Delete together. The arrow beside Select all offers read, unread, flagged, important and attachment groups from the loaded list. Shift-click or Shift+X extends a range. On a desktop with the sidebar open, the actions take the space of search and the first date. On a phone they replace the section tabs.
+- **Loading** uses the actual row grid, including two lines on a phone. Opening a conversation immediately shows the sender, date and subject when available. Only the missing content pulses, and it stays still with reduced motion.
 - **Keyboard cursor:** a 1px ink outline inset by 1px, drawn whether or not the row holds DOM focus. It is a ring, not a fill, because fills are what open and ticked rows wear.
 - **Hover:** a 4% ink tint, desk only.
 - **Day heading:** sticky, 14px/500 in strong on canvas, with more room above (15px) than below (7px). The filter stays in place as one date replaces another.
@@ -443,7 +445,8 @@ The open message, with nothing around it.
 - **HTML mail:** a mail with a layout of its own (a fixed-width wrapper, or content wider than the measure such as a table) gets the mail column, 640px (`--z-mail-width`), instead of the text measure; everything else keeps the measure. In dark there are three cases, decided by the sanitizer. A mail that paints no background anywhere is correspondence: it stands on the dark page in the dark palette, and only text too dark to read there (under about 3:1) loses its colour. A mail designed dark stands on the page as it is. A mail designed for a light page keeps one: a card in the light theme's surface (`#f4f6fa`, 5px radius), flush to its edges when the mail draws its own margins. Its colours are never adapted. On the dark page, a see-through picture that is dark where it is not (a black logo, a diagram's lines) gets a light plate behind it, as does a picture from another server, whose pixels cannot be read. A mail wider than its column scrolls sideways on a thin bar in the control-outline colour. Style blocks are not kept: a mail is shown by its inline styles alone.
 - **Attachment:** an outlined box (248px, 48px min, 5px radius) with the clip, and its name and size in the mono.
 - **Notes and folds:** a line of 14px context between seams (images held back, earlier messages), never a card.
-- **Actions:** 40px controls at 15px/600 over a seam. Reply is the filled one at the left, More is a plain word beside it, and Delete is the dashed red control alone at the far right.
+- **Actions** follow the same order for one conversation and a selection. Archive, Read or Unread, Flag, Important, Move and Spam sit under the subject or along the bottom of a phone. The flag and importance marks fill with their row colours when set. In Junk, Not spam returns mail to the inbox.
+- **Reply** is filled, followed by Reply all and Forward. Those two share More in narrow reader panes. Delete stands apart in a dashed red outline at the far end of the row or opposite Back on a phone.
 
 ### Inputs / Fields
 - **Style (`z-field`):** 34px, 5px radius, a line border on a transparent ground, 13px text, soft placeholder.

@@ -25,8 +25,9 @@
 	 */
 	const KEYS: [key: string, does: string, long: string][] = [
 		['j/k', 'move', 'Next / previous conversation'],
-		['↵', 'open', 'Open it (also o)'],
-		['x', 'select', 'Select it'],
+		['↵', 'open', 'Open or toggle in selection mode (o always opens)'],
+		['x', 'select', 'Toggle selection'],
+		['shift x', 'range', 'Select from the last tick (also Shift-click)'],
 		['e', 'archive', 'Archive'],
 		['#', 'delete', 'Delete: move to Trash, or delete for good from Trash'],
 		['r', 'reply', 'Reply to the open conversation'],

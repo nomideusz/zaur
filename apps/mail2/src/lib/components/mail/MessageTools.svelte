@@ -1,0 +1,160 @@
+<script lang="ts">
+	import { Menu } from '@ark-ui/svelte/menu';
+	import { Portal } from '@ark-ui/svelte/portal';
+	import type { MailboxDTO } from '#lib/mail/types';
+	import type { BulkAction } from '../../../routes/mail.remote';
+	import { acceptsMoves } from '#lib/mail/folders';
+	import ActionIcon from './ActionIcon.svelte';
+	import NavIcon, { mailboxIcon } from './NavIcon.svelte';
+
+	interface Props {
+		mailboxes?: MailboxDTO[];
+		/** Null for results across folders, which have no single source. */
+		source: MailboxDTO | null;
+		unread: boolean;
+		starred: boolean;
+		important: boolean;
+		bulk?: boolean;
+		disabled?: boolean;
+		onAction: (action: BulkAction, mailboxId?: string) => void;
+	}
+
+	let { mailboxes = [], source, unread, starred, important, bulk = false, disabled = false, onAction }: Props = $props();
+
+	const targets = $derived(mailboxes.filter((box) => box.id !== source?.id && acceptsMoves(box)));
+	const archive = $derived(targets.find((box) => box.kind === 'archive'));
+	const junk = $derived(source?.kind === 'junk');
+	const spam = $derived(targets.find((box) => box.kind === (junk ? 'inbox' : 'junk')));
+	const folders = $derived(targets.filter((box) =>
+		box !== archive && box !== spam && box.kind !== 'trash' && (bulk || box.kind !== 'sent')
+	));
+</script>
+
+<div class="z-tools" data-bulk={bulk} role="group" aria-label={bulk ? 'Selection actions' : 'Organize conversation'}>
+	{#if archive}
+		<button class="z-tool" type="button" {disabled} title="Archive (e)" onclick={() => onAction('move', archive.id)}>
+			<ActionIcon name="archive" class="size-[18px]" />
+			Archive
+		</button>
+	{/if}
+	<button class="z-tool" type="button" {disabled} aria-label={unread ? 'Mark read' : 'Mark unread'}
+		title={unread ? 'Mark read (u)' : 'Mark unread (u)'} onclick={() => onAction(unread ? 'read' : 'unread')}>
+		<ActionIcon name={unread ? 'mail-open' : 'mail'} class="size-[18px]" />
+		{unread ? 'Read' : 'Unread'}
+	</button>
+	<button class="z-tool" type="button" {disabled} aria-pressed={starred} title={starred ? 'Remove flag (s)' : 'Flag (s)'}
+		onclick={() => onAction(starred ? 'unstar' : 'star')}>
+		<ActionIcon name={starred ? 'flag-filled' : 'flag'} class="size-[18px] {starred ? 'text-[var(--z-ch-flagged-stroke)]' : ''}" />
+		Flag
+	</button>
+	<button class="z-tool" type="button" {disabled} aria-pressed={important} title={important ? 'Not important (i)' : 'Mark important (i)'}
+		onclick={() => onAction(important ? 'unimportant' : 'important')}>
+		{#if important}
+			<NavIcon name="important" class="size-[18px] text-[var(--z-ch-needs-stroke)]" />
+		{:else}
+			<ActionIcon name="important" class="size-[18px]" />
+		{/if}
+		Important
+	</button>
+	{#if folders.length}
+		<Menu.Root positioning={{ placement: 'bottom-end', gutter: 6, overflowPadding: 12 }} lazyMount unmountOnExit>
+			<Menu.Trigger class="z-tool" {disabled} aria-label="Move to" title="Move to">
+				<NavIcon name="folder" class="size-[18px]" />
+				Move
+			</Menu.Trigger>
+			<Portal>
+				<Menu.Positioner>
+					<Menu.Content class="z-menu z-40 max-h-[var(--available-height)] w-56 overflow-y-auto overscroll-contain pointer-coarse:[&_.z-menu-item]:min-h-11">
+						<div class="z-menu-caption">Move to</div>
+						{#each folders as box (box.id)}
+							<Menu.Item value={box.id} class="z-menu-item" onSelect={() => onAction('move', box.id)}>
+								<NavIcon name={mailboxIcon(box.kind)} class="size-[15px] text-[var(--z-muted)]" />
+								<span class="truncate">{box.name}</span>
+							</Menu.Item>
+						{/each}
+					</Menu.Content>
+				</Menu.Positioner>
+			</Portal>
+		</Menu.Root>
+	{/if}
+	{#if spam}
+		<button class="z-tool" type="button" {disabled} aria-label={junk ? 'Not spam' : 'Mark as spam'}
+			title={junk ? 'Not spam' : 'Mark as spam'} onclick={() => onAction('move', spam.id)}>
+			<ActionIcon name={junk ? 'not-spam' : 'spam'} class="size-[18px]" />
+			{junk ? 'Not spam' : 'Spam'}
+		</button>
+	{/if}
+</div>
+
+<style>
+	.z-tools {
+		display: flex;
+		align-items: center;
+		min-height: 56px;
+		flex-shrink: 0;
+		background: var(--z-surface);
+		border-top: 1px solid var(--z-hairline);
+		padding: 0 5px;
+		gap: 2px;
+		container-type: inline-size;
+		user-select: none;
+	}
+
+	.z-tools :global(.z-tool) {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		flex-direction: column;
+		flex: 1 0 auto;
+		min-width: 44px;
+		gap: 3px;
+		height: 46px;
+		border-radius: 5px;
+		font-weight: 500;
+		font-size: clamp(11px, 3.3cqw, 13px);
+		line-height: 1.25;
+		color: var(--z-strong);
+	}
+
+	.z-tools :global(.z-tool[aria-pressed='true']) {
+		color: var(--z-ink);
+		font-weight: 600;
+	}
+
+	.z-tools :global(.z-tool:is(:active, [aria-expanded='true']):enabled) {
+		background: var(--z-selected);
+	}
+
+	.z-tools :global(.z-tool:disabled) {
+		opacity: 0.45;
+	}
+
+	@media (hover: hover) {
+		.z-tools :global(.z-tool:hover:enabled) {
+			background: var(--z-sunken);
+			color: var(--z-ink);
+		}
+	}
+
+	@media (prefers-reduced-motion: no-preference) {
+		.z-tools :global(.z-tool) {
+			transition: background-color 100ms ease, color 100ms ease;
+		}
+	}
+
+	@media (min-width: 768px) {
+		.z-tools[data-bulk='false'] {
+			border-top: 0;
+			border-bottom: 1px solid var(--z-hairline);
+			padding: 0;
+		}
+	}
+
+	@container (min-width: 540px) {
+		.z-tools :global(.z-tool) {
+			flex-direction: row;
+			gap: 6px;
+			height: 44px;
+		}
+	}
+</style>
