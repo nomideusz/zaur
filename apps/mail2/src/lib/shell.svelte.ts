@@ -1,5 +1,7 @@
 import { getContext, setContext, type Snippet } from 'svelte';
 import type { ChangedTypes } from '#lib/mail/live';
+import { backLayer } from '#lib/back-layer.svelte.ts';
+import { viewport } from '#lib/viewport.svelte.ts';
 import { appName } from '#lib/brand';
 import { prefs } from '#lib/settings.svelte.ts';
 import type { NavIconName } from '#lib/components/mail/NavIcon.svelte';
@@ -52,8 +54,14 @@ export class Shell {
 	}
 	/** Classes for the whole header: Mail steps it out on a phone reading a thread. */
 	barClass = $state('');
-	/** The bottom edge of a phone holds the sections or Mail’s conversation tools. */
-	tabs = $state(true);
+	/**
+	 * What meets a phone's bottom edge: the ground that runs on under the home
+	 * indicator, or Mail's selection tools, which notices stand above. Unset,
+	 * the section's own ground (the layout knows it).
+	 */
+	foot = $state<'canvas' | 'surface' | 'tools'>();
+	/** A phone's drawer in a sibling section: its places, the sections, the account. (Mail draws its own.) */
+	drawer = backLayer('drawer', () => viewport.phone);
 	/** The app column, for whoever positions floating things against it. */
 	frame = $state<HTMLElement | null>(null);
 	/** Unread in the inbox, kept by the layout so every section's tab can say it. */

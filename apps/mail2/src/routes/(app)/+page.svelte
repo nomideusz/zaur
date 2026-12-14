@@ -34,6 +34,7 @@
 	import { warmThreads } from '#lib/mail/warm';
 	import { patchQuery, readerThread } from '#lib/mail/reader-thread.svelte.ts';
 	import { backLayer, inOrder } from '#lib/back-layer.svelte.ts';
+	import { modalDrawer } from '#lib/drawer';
 	import {
 		prefs,
 		setPref,
@@ -86,8 +87,6 @@
 	 */
 	const drawer = backLayer('drawer', () => viewport.compact);
 	const drawerOpen = $derived(viewport.compact && drawer.open);
-	let drawerEl = $state<HTMLElement | null>(null);
-	let mainEl = $state<HTMLElement | null>(null);
 
 	const sidebarVisible = $derived(viewport.compact ? drawerOpen : prefs.sidebarOpen);
 
@@ -106,29 +105,13 @@
 		else void drawer.show();
 	}
 
-	// The drawer is modal: focus goes in with it and back to its toggle after,
-	// and the panes under the scrim are out of reach of Tab and screen readers.
-	$effect(() => {
-		if (!drawerOpen || !drawerEl || !mainEl) return;
-		const opener = document.activeElement as HTMLElement | null;
-		const panes = mainEl.querySelectorAll<HTMLElement>(':scope > :not([data-drawer])');
-		for (const pane of panes) pane.inert = true;
-		// Where you are, or else the first thing on show (the header's Close is a phone's only).
-		const first = [...drawerEl.querySelectorAll<HTMLElement>('button, a')];
-		(first.find((el) => el.ariaCurrent === 'true') ?? first.find((el) => el.offsetParent))?.focus({ preventScroll: true });
-		return () => {
-			for (const pane of panes) pane.inert = false;
-			if (opener?.isConnected) opener.focus({ preventScroll: true });
-		};
-	});
-
 	const reader = readerThread();
 	const openThreadId = $derived(reader.id);
 
-	// A thread on a phone is a screen with its own way back; the section tabs step out with the list.
+	// What a phone's bottom edge holds: the selection's actions, or the end of the list or the letter.
 	$effect(() => {
-		shell.tabs = !openThreadId && !selecting;
-		return () => (shell.tabs = true);
+		shell.foot = selecting ? 'tools' : openThreadId ? 'surface' : 'canvas';
+		return () => (shell.foot = undefined);
 	});
 
 	/** Search the open folder, or every folder. It stays as picked until the page reloads. */
@@ -1291,7 +1274,6 @@
 		/>
 	{/if}
 	<main
-		bind:this={mainEl}
 		class="z-shell relative min-h-0 flex-1"
 		data-sidebar={sidebarVisible ? 'open' : 'closed'}
 		style:--z-list-w={prefs.listWidth === DEFAULT_PREFS.listWidth ? undefined : `${prefs.listWidth}px`}
@@ -1314,11 +1296,11 @@
 			     list until the page hydrates: unless the drawer was opened, CSS keeps it
 			     away there. -->
 			<div
-				bind:this={drawerEl}
+				{@attach drawerOpen && modalDrawer}
 				data-drawer
 				role={viewport.compact ? 'dialog' : undefined}
 				aria-label={viewport.compact ? 'Mailboxes' : undefined}
-				class="{drawerOpen ? '' : 'max-lg:hidden'} min-h-0 max-lg:absolute max-lg:inset-y-0 max-lg:left-0 max-lg:z-50 max-lg:w-[280px] max-lg:max-w-[85%] max-lg:shadow-[var(--z-shadow-panel)]"
+				class="{drawerOpen ? '' : 'max-lg:hidden'} min-h-0 max-lg:absolute max-lg:inset-y-0 max-lg:left-0 max-lg:z-50 max-lg:w-[280px] max-md:w-[300px] max-lg:max-w-[85%] max-lg:shadow-[var(--z-shadow-panel)]"
 			>
 				<Sidebar
 					mailboxes={mailboxesResource?.current ?? undefined}
@@ -1326,7 +1308,6 @@
 					activeAccount={mailAccount}
 					activeMailboxId={selectedMailboxId}
 					onSelectMailbox={selectMailbox}
-					onClose={viewport.compact ? () => drawer.hide() : undefined}
 					onDropThread={mailAccount
 						? undefined
 						: (mailboxId, threadId) => void runBulk('move', mailboxId, selection.has(threadId) ? undefined : [threadId])}

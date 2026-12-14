@@ -22,11 +22,10 @@
 	 * page cannot claim to be one it is not. The active segment wears the
 	 * correspondence fill — the same tint that marks the active filter and a
 	 * selected row, because "the one you are on" is one idea in this shell.
-	 * The phone's tab row imports this same list, and the same glyphs.
+	 * The left column, a phone's drawer too, imports this same list.
 	 *
 	 * Below 1100px the five words cost the section's own controls a third of
-	 * the header, so the tabs give way first: each becomes its glyph, the one
-	 * the phone's tab row already taught, and the word stays for screen readers
+	 * the header, so the tabs give way first: each becomes its glyph, and the word stays for screen readers
 	 * and as the tooltip.
 	 */
 

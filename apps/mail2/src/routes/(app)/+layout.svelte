@@ -8,10 +8,11 @@
 	import Toasts from '#lib/components/compose/Toasts.svelte';
 	import { uploadFile } from '#lib/compose/attachments';
 	import { compose } from '#lib/compose/store.svelte.ts';
-	import PhoneTabBar from '#lib/components/mail/PhoneTabBar.svelte';
 	import SectionRail from '#lib/components/mail/SectionRail.svelte';
 	import ShellHeader from '#lib/components/mail/ShellHeader.svelte';
 	import { provideShell } from '#lib/shell.svelte.ts';
+	import { modalDrawer } from '#lib/drawer';
+	import { viewport } from '#lib/viewport.svelte.ts';
 	import { LiveUpdates } from '#lib/mail/live';
 	import { prefs } from '#lib/settings.svelte.ts';
 	import { SETTINGS_GROUPS } from '#lib/settings/sections';
@@ -23,6 +24,10 @@
 
 	const shell = provideShell();
 	const onMail = $derived(page.route.id === '/(app)');
+	const drawerOpen = $derived(!onMail && viewport.phone && shell.drawer.open);
+	const foot = $derived(
+		shell.foot ?? (/^\/(contacts|files)/.test(page.url.pathname) ? 'canvas' : 'surface')
+	);
 
 	type BadgeNavigator = Navigator & {
 		setAppBadge?: (count: number) => Promise<void>;
@@ -126,6 +131,21 @@
 	});
 
 	/**
+	 * A link in a drawer (a section, a folder of Files, the account menu's
+	 * Settings) leaves through the drawer's own entry: shut first, then gone
+	 * from, so Back from the next page is the page itself and not its drawer.
+	 */
+	let leaving = false;
+	beforeNavigate(({ type, to, willUnload, shallow, cancel }) => {
+		if (page.state.layer !== 'drawer' || leaving || shallow || willUnload || !to || (type !== 'link' && type !== 'goto')) return;
+		cancel();
+		leaving = true;
+		void inOrder(() => stepBack(() => page.state.layer === 'drawer'))
+			.then(() => goto(to.url))
+			.finally(() => (leaving = false));
+	});
+
+	/**
 	 * Every section's code, and every settings page's, once the page is idle. A section first opened with
 	 * the connection gone then opens and says what it could not load, where it
 	 * used to fail on its own code and take the app down to the error card —
@@ -171,6 +191,11 @@
 	onbeforeunload={(event) => {
 		if (compose.holding) event.preventDefault();
 	}}
+	onkeydown={(event) => {
+		if (event.key !== 'Escape' || !drawerOpen || event.defaultPrevented) return;
+		event.preventDefault();
+		void shell.drawer.hide();
+	}}
 />
 
 <!-- Past the 1780px ceiling the body's ground shows either side of the app
@@ -178,14 +203,17 @@
      boxes under the top edge (see `.z-screen`), and a second colour there
      makes it guess from a snapshot instead of reading the top bar's.
      (`.z-safe` paints only the screen's inset strips, in the bar's colour.) -->
-<div class="z-screen z-safe flex w-full flex-col items-center justify-center overflow-hidden text-[var(--z-ink)]">
+<div
+	class="z-screen z-safe flex w-full flex-col items-center justify-center overflow-hidden text-[var(--z-ink)]"
+	style:--z-safe-foot={foot === 'canvas' ? 'var(--z-canvas)' : undefined}
+>
 	<!-- App column: edge to edge until 1780px, then capped so the chrome at each
-	     end stays within reach of the content in the middle. `--z-tabbar-h` lifts
-	     what floats on a phone's bottom edge (the dock, notices) above the tabs. -->
+	     end stays within reach of the content in the middle. `--z-foot-h` lifts
+	     a phone's notices above the selection's tools. -->
 	<div
 		bind:this={shell.frame}
 		class="relative flex h-full w-full max-w-[1780px] flex-col overflow-hidden bg-[var(--z-canvas)]"
-		style="--z-tabbar-h: 56px"
+		style:--z-foot-h={foot === 'tools' ? '56px' : undefined}
 	>
 		<!-- Mail's bar claims the header (and steps it out on a phone) only once the
 		     page hydrates; until then the server's markup would show it empty above
@@ -206,10 +234,31 @@
 					drawered={onMail}
 					class="{shell.bar ? shell.barClass : onMail ? 'max-md:hidden' : ''} {!onMail && prefs.sidebarOpen ? 'lg:hidden' : ''}"
 				/>
-				{@render children()}
+				<!-- Positioned only while the drawer is in it: a compose window is placed against the app column. -->
+				<div class="flex min-h-0 flex-1 flex-col {drawerOpen ? 'relative' : ''}">
+					{@render children()}
+					{#if drawerOpen}
+						<button
+							type="button"
+							data-drawer
+							tabindex="-1"
+							class="absolute inset-0 z-40 bg-[var(--z-scrim)]"
+							aria-label="Close menu"
+							onclick={() => void shell.drawer.hide()}
+						></button>
+						<div
+							data-drawer
+							role="dialog"
+							aria-label="Menu"
+							class="absolute inset-y-0 left-0 z-50 w-[300px] max-w-[85%] shadow-[var(--z-shadow-panel)] [--z-sidebar-width:100%]"
+							{@attach modalDrawer}
+						>
+							<SectionRail />
+						</div>
+					{/if}
+				</div>
 			</div>
 		</div>
 		<Toasts />
-		{#if shell.tabs}<PhoneTabBar />{/if}
 	</div>
 </div>

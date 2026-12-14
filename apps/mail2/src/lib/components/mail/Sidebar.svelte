@@ -1,7 +1,6 @@
 <script lang="ts">
 	import type { MailboxDTO, SharedMailboxDTO } from '#lib/mail/types';
 	import { acceptsMoves } from '#lib/mail/folders';
-	import { whoami } from '../../../routes/session.remote';
 	import NavIcon, { mailboxIcon, type NavIconName } from './NavIcon.svelte';
 	import SideBrand from './SideBrand.svelte';
 	import SideSections from './SideSections.svelte';
@@ -14,8 +13,6 @@
 		activeAccount?: string | null;
 		activeMailboxId: string | null;
 		onSelectMailbox: (id: string, account: string | null) => void;
-		/** Set when the sidebar is a drawer: on a phone it gets a header and a way to close. Settled once it is shut. */
-		onClose?: () => void | Promise<void>;
 		/** A list row dragged onto one of your own folders (one that takes moves: `acceptsMoves`). */
 		onDropThread?: (mailboxId: string, threadId: string) => void;
 	}
@@ -26,7 +23,6 @@
 		activeAccount = null,
 		activeMailboxId,
 		onSelectMailbox,
-		onClose,
 		onDropThread
 	}: Props = $props();
 
@@ -34,8 +30,6 @@
 	const THREAD = 'text/x-zaur-thread';
 	let dropOn = $state<string | null>(null);
 
-	const who = whoami();
-	const session = $derived(who.current ?? null);
 </script>
 
 <!--
@@ -82,31 +76,6 @@
 {/snippet}
 
 <aside class="z-side flex h-full w-full shrink-0 flex-col select-none" aria-label="Mailboxes">
-	{#if onClose}
-		<!--
-			On a phone the drawer is the folders and nothing else: sections are the
-			tab row along the bottom, accounts are Settings → Account. The header
-			says whose folders these are.
-		-->
-		<div class="flex h-14 shrink-0 items-center gap-2.5 border-b border-[var(--z-hairline)] pr-2 pl-4 md:hidden">
-			{#if session}
-				<span class="min-w-0 flex-1">
-					<span class="block truncate text-[15px] font-semibold text-[var(--z-ink)]">{session.displayName ?? session.username}</span>
-					{#if session.displayName}
-						<span class="z-mono block truncate text-[12px] text-[var(--z-soft)]">{session.username}</span>
-					{/if}
-				</span>
-			{:else}
-				<span class="flex-1"></span>
-			{/if}
-			<button type="button" class="z-icon-btn !size-11 shrink-0" aria-label="Close folder list" onclick={onClose}>
-				<svg class="size-4" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-					<path d="M4.5 4.5l7 7M11.5 4.5l-7 7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
-				</svg>
-			</button>
-		</div>
-	{/if}
-
 	<!-- The name of the place. A phone's bar has its own. -->
 	<div class="z-side-head shrink-0 pr-3 pl-4 max-md:hidden">
 		<SideBrand class="max-md:hidden" />
@@ -155,8 +124,8 @@
 		{/each}
 	</div>
 
-	<!-- The suite's sections and the account, under the mail they sit beside. A tablet's header and a phone's tab row carry them instead. -->
-	<SideSections class="max-md:hidden" />
+	<!-- The suite's sections and the account, under the mail they sit beside. -->
+	<SideSections />
 </aside>
 
 <style>

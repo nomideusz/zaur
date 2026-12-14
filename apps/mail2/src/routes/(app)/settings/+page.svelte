@@ -33,8 +33,7 @@
 </script>
 
 <!--
-	The account, and on a phone the only place accounts live: the tab row's
-	Settings wears this tile. Other accounts in the session switch in one tap.
+	The account. Other accounts in the session switch in one tap.
 -->
 <section class="z-card">
 	<div class="flex items-center justify-between gap-3 p-4">

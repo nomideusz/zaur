@@ -2,6 +2,12 @@
 
 Each version's section becomes its GitHub release. See "Releases" in the README.
 
+## 2.7.0
+
+- On a phone nothing is docked along the bottom any more: the list and the message run to the edge of the screen. Mail, Contacts, Calendar, Files, Settings and the account are in the drawer behind the first button, which is the same in every section and also holds that section's own places
+- Reading on a phone has one bar, with Back, Archive, Delete and a menu for the rest. It slides away as you read down and comes back when you scroll up, or when a new reply arrives
+- On a phone Reply and Forward are at the end of the message, and Reply all joins them when it would reach someone else
+
 ## 2.6.1
 
 - Messages open smoothly: no grey placeholder and no jump once the mail has loaded. Who it is from, the subject and the buttons are there at once, and the text fades in at its final size without waiting for its images. A slow one shows a thin moving line under the subject

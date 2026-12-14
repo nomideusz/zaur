@@ -1530,7 +1530,7 @@
 /*
  * The app inside the screen's safe area (`viewport-fit=cover` in app.html):
  * clear of the home indicator, and of the notch when the phone is on its side.
- * Everything in the shell — the tab row, a compose sheet, toasts — is laid out
+ * Everything in the shell — the panes, a compose sheet, toasts — is laid out
  * inside the padding, so none of them has to know; the strips themselves are
  * painted the surface, the colour of the bars that touch them. With no insets
  * (a desk, Android, any ordinary tab) every length here is zero.
@@ -1538,7 +1538,7 @@
 .z-safe {
 	padding: 0 env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
 	background:
-		linear-gradient(var(--z-surface), var(--z-surface)) bottom / 100% env(safe-area-inset-bottom, 0px) no-repeat,
+		linear-gradient(var(--z-safe-foot, var(--z-surface)) 0 0) bottom / 100% env(safe-area-inset-bottom, 0px) no-repeat,
 		linear-gradient(var(--z-surface), var(--z-surface)) left / env(safe-area-inset-left, 0px) 100% no-repeat,
 		linear-gradient(var(--z-surface), var(--z-surface)) right / env(safe-area-inset-right, 0px) 100% no-repeat;
 }

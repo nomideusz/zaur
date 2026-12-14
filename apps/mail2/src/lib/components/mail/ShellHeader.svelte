@@ -17,8 +17,8 @@
 	 * edge, so a control is either whole and clickable or not there, never
 	 * under a tab. (Clipped sideways only; the inset keeps a focus ring at
 	 * either end whole.)
-	 * A phone keeps only the stretch: the tab row along the bottom is home, the
-	 * sections and (in Settings) the account.
+	 * A phone keeps only the stretch: the drawer behind its first button has the
+	 * sections and the account.
 	 *
 	 * Next to the tabs, the three things the whole app should say once: that the
 	 * connection is gone, that messages are waiting in the outbox (which has no

@@ -1,3 +1,4 @@
+import type { MailboxDTO } from './types';
 /**
  * Mailboxes in sidebar order: each parent, then its children, siblings in the
  * order given. `depth` is the indent. A parent the list does not hold (or a
@@ -66,4 +67,21 @@ export function mailboxOfUrl<T extends { id: string; kind: string }>(
 	const folder = params.get('folder');
 	const box = list?.find((one) => one.id === folder) ?? list?.find((one) => one.kind === 'inbox') ?? list?.[0];
 	return box ? { id: box.id, account } : null;
+}
+
+/**
+ * Where a conversation in `source` can be filed, sorted into what each control
+ * offers: Archive and spam (or, in Junk, back to the inbox) have their own, and
+ * the rest are the Move to list. Trash is Delete's. Null: results from across
+ * folders, which have no one source.
+ */
+export function filingTargets(mailboxes: MailboxDTO[], source: MailboxDTO | null, { sent = false } = {}) {
+	const targets = mailboxes.filter((box) => box.id !== source?.id && acceptsMoves(box));
+	const junk = source?.kind === 'junk';
+	const archive = targets.find((box) => box.kind === 'archive');
+	const spam = targets.find((box) => box.kind === (junk ? 'inbox' : 'junk'));
+	const folders = targets.filter(
+		(box) => box !== archive && box !== spam && box.kind !== 'trash' && (sent || box.kind !== 'sent')
+	);
+	return { junk, archive, spam, folders };
 }

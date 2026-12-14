@@ -61,7 +61,7 @@ export function installKeyboardInset(): void {
 		const next = touch.matches ? keyboardFrame(window.innerHeight, vv.height, vv.offsetTop) : null;
 		const active = document.activeElement as HTMLElement | null;
 		const editing = !!active && (active.isContentEditable || active.matches('input, textarea'));
-		// The class is what hides the tab row; the frame below is iOS' alone.
+		// The class gives the home indicator's strip back to the page; the frame below is iOS' alone.
 		root.classList.toggle(
 			'z-keyboard-open',
 			!!next || (touch.matches && layoutShrank(tallest, window.innerHeight, editing))

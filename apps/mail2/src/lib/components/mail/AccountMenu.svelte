@@ -13,8 +13,8 @@
 	 * It reads the session itself and runs its own commands, because it sits in
 	 * four headers (Mail, Contacts, Calendar, Settings) and threading an account
 	 * plus three callbacks through each of them is how the tile came to exist on
-	 * one page only. Nothing about it is mail-specific. A phone has no tile: the
-	 * tab row's Settings wears it, and Settings → Account does this menu's job.
+	 * one page only. Nothing about it is mail-specific. On a phone it is the last
+	 * row of the drawer.
 	 *
 	 * A person is their name and address here, never a coloured tile: the
 	 * header's trigger is a plain glyph, the sidebar's is the address in the mono.
@@ -133,6 +133,13 @@
 		transition:
 			background-color 120ms ease,
 			color 120ms ease;
+	}
+
+	@media (max-width: 767px) {
+		:global(.z-account-row) {
+			height: 44px;
+			font-size: 14px;
+		}
 	}
 
 	:global(.z-account-row:hover),

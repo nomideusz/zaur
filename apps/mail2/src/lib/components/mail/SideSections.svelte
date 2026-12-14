@@ -13,6 +13,8 @@
 	 * and only while it is true, the one thing the whole app should say: the
 	 * connection is gone, messages are waiting in the outbox, or a newer
 	 * version is waiting for a reload. (Below 1024px the header says these.)
+	 * In a phone's drawer the sections are one row, so the folders keep the
+	 * height: a mailbox shared with you was under the fold behind five rows.
 	 */
 	let { class: className = '' }: { class?: string } = $props();
 
@@ -29,7 +31,7 @@
 
 <nav class="shrink-0 pr-2.5 pb-[13px] pl-3 {className}" aria-label="Sections">
 	<div class="z-seam mx-1 mb-[9px]" aria-hidden="true"></div>
-	<ul class="flex flex-col gap-[3px]" role="list">
+	<ul class="z-sections flex flex-col gap-[3px]" role="list">
 		{#each sections.filter((section) => offered(section.href, page.data.features)) as section (section.href)}
 			<li>
 				<a
@@ -70,6 +72,39 @@
 </nav>
 
 <style>
+	@media (max-width: 767px) {
+		.z-sections {
+			flex-direction: row;
+			gap: 0;
+		}
+
+		/* As wide as its word and an even share of the rest: equal columns ran Contacts into Calendar. */
+		.z-sections > li {
+			flex: 1 0 auto;
+			min-width: 44px;
+		}
+
+		.z-sections > li > :global(a) {
+			flex-direction: column;
+			justify-content: center;
+			gap: 3px;
+			height: 54px;
+			padding: 0;
+			font-size: 12px;
+			line-height: 16px;
+			color: var(--z-muted);
+		}
+
+		.z-sections :global(a > :last-child) {
+			flex: none;
+			max-width: 100%;
+		}
+
+		.z-sections > li > :global(a[aria-current]) {
+			color: var(--z-ink);
+		}
+	}
+
 	.z-side-note {
 		display: flex;
 		align-items: center;

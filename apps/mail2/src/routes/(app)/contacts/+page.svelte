@@ -211,6 +211,10 @@
 
 	/** On a phone the pane shown is the one with something in it. */
 	const detailOpen = $derived(mode !== 'view' || selected !== null);
+	$effect(() => {
+		shell.foot = detailOpen ? 'surface' : undefined;
+		return () => (shell.foot = undefined);
+	});
 
 	/** How many the list shows, and of how many when a search narrows it. */
 	const tally = $derived(

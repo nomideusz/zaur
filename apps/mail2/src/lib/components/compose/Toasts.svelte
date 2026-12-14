@@ -112,12 +112,12 @@
 			left: 12px;
 			right: 12px;
 			transform: none;
-			bottom: calc(var(--z-tabbar-h, 0px) + 12px);
+			bottom: calc(var(--z-foot-h, 0px) + 12px);
 			align-items: stretch;
 		}
 
 		.z-toasts[data-docked='true'] {
-			bottom: calc(var(--z-tabbar-h, 0px) + 68px);
+			bottom: calc(var(--z-foot-h, 0px) + 68px);
 		}
 
 		/*

@@ -3,7 +3,7 @@
 	import { Portal } from '@ark-ui/svelte/portal';
 	import type { MailboxDTO } from '#lib/mail/types';
 	import type { BulkAction } from '../../../routes/mail.remote';
-	import { acceptsMoves } from '#lib/mail/folders';
+	import { filingTargets } from '#lib/mail/folders';
 	import ActionIcon from './ActionIcon.svelte';
 	import NavIcon, { mailboxIcon } from './NavIcon.svelte';
 
@@ -21,13 +21,7 @@
 
 	let { mailboxes = [], source, unread, starred, important, bulk = false, disabled = false, onAction }: Props = $props();
 
-	const targets = $derived(mailboxes.filter((box) => box.id !== source?.id && acceptsMoves(box)));
-	const archive = $derived(targets.find((box) => box.kind === 'archive'));
-	const junk = $derived(source?.kind === 'junk');
-	const spam = $derived(targets.find((box) => box.kind === (junk ? 'inbox' : 'junk')));
-	const folders = $derived(targets.filter((box) =>
-		box !== archive && box !== spam && box.kind !== 'trash' && (bulk || box.kind !== 'sent')
-	));
+	const { archive, junk, spam, folders } = $derived(filingTargets(mailboxes, source, { sent: bulk }));
 </script>
 
 <div class="z-tools" data-bulk={bulk} role="group" aria-label={bulk ? 'Selection actions' : 'Organize conversation'}>

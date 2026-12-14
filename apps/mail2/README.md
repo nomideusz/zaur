@@ -580,12 +580,22 @@ screen reader cannot reach what the scrim covers. It is also a history entry
 width below 1024px and not only on a phone, because a tablet's drawer covers the
 list just the same.
 
-A phone gives each kind of navigation one home. Sections are a tab row along
-the bottom (`PhoneTabBar`) on every screen, gone while a thread is open and
-while the keyboard is up. The drawer holds your mailboxes and labels and nothing
-else. Accounts (switch, add, sign out) are Settings → Account, and the Settings
-tab wears the signed-in account's tile. The shell header keeps only the
-section's own controls; the mark, the tabs and the avatar come back from 768px.
+**Nothing is docked along a phone's bottom edge.** The list and the letter run
+to it; only the selection's tools stand there, while something is ticked. All
+navigation is the drawer behind the bar's first button, the same button in every
+section: the section's places (folders, calendars, file folders, settings
+pages), then the sections in one row, then the account. Mail draws its own
+(`Sidebar`); the others get `SectionRail`, the desk's left column, as a drawer
+from the layout (`shell.drawer`). There used to be a tab row under every list
+and a second bar of nine buttons under every message. Changing section costs one
+tap more than it did, and reading has the whole screen.
+
+A link inside a drawer leaves through the drawer's own history entry: the
+layout's `beforeNavigate` shuts it, then goes, so Back from the next page is the
+page and not its drawer. While something else covers the screen (a contact, a
+calendar's settings) the button is not there: that layer has its own way back.
+`shell.foot` says what the bottom edge is, so the strip under the home indicator
+takes that ground and notices stand above the selection's tools.
 
 Which of the two panes a phone shows is not a third state: the page hands
 whichever one is not wanted a `max-md:hidden`. There is no phone-only list
@@ -645,24 +655,22 @@ a draft with nothing in it is closed.
 
 ### A screen gets one bar
 
-Reading a thread on a phone used to stack two bars: the shell's, with the
-mark, the drawer toggle, the folder switcher and search, and then the reader's
-own. None of the first four is what a screen you are *reading* on is for — the
-list screen one tap away still has all of them — so below 768px the shell's bar
-steps out while a thread is open (`class={openThreadId ? 'max-md:hidden' : ''}`
-on `TopBar`, which hands it to the layout's header along with its bar — the
-same trick the panes use). That gives the message 52px back,
-and lets the one bar that stays be **60px with 40–44px targets** instead of
-52px with 28–32px ones. Above 768px both panes are on screen at once, so
-nothing hides and nothing grows.
+While a thread is open below 768px the shell's bar steps out (`max-md:hidden`)
+and the reader has one of its own (`ReaderBar`), with nothing at the bottom:
+**Back** alone at the left; **Archive**, **Delete** and **⋯** at the right. The
+menu holds the rest in words: the replies, unread, flag, important, Move to…
+(the same menu turns to the folders) and spam. A reply's arrow is not on the
+bar, because beside Back it points the same way and a mis-tap there sends mail
+to someone.
 
-Its two ends are the two things it must not confuse. **Back sits alone at the
-left edge**; everything that answers the message — the icons, then Reply past a
-hairline — is pushed to the **right**, because a back arrow and a reply arrow
-point the same way and a mis-tap there sends mail to someone. On a desk there
-is no back button to be mistaken for, and the reader's content column is
-left-aligned, so Reply folds back to the left edge it has always had — three
-`md:order-*` classes, one bar, no second copy of it.
+**The bar leaves while you read on** and is back as soon as you scroll up, or at
+the top. It lies over the letter, which starts 52px down, so sliding away moves
+no text; its seam is drawn only while there is text under it. It stays while it
+is announcing a new reply, and while the keyboard's focus is in it.
+
+**The answer is where the reading ends.** Reply, Reply all (when it would reach
+someone Reply does not) and Forward follow the text and its attachments. From
+768px up none of this applies: the reader keeps its footer.
 
 ### Reply is a split button
 
@@ -1678,8 +1686,8 @@ Calendar · Files · Settings**. It is one component (`SectionTabs`), and the
 current section is read from the URL, so a page cannot claim to be one it is
 not. Below 1100px five words cost the section's own controls a third of the
 header, so each tab becomes its glyph and keeps the word for screen readers and
-as its tooltip. Below 768px the tabs leave the header and the phone's tab row
-(`PhoneTabBar`) is the map; it imports the same list and the same glyphs, so
+as its tooltip. Below 768px the tabs leave the header and the drawer's row of
+sections (`SideSections`) is the map; it imports the same list, so
 the two cannot drift.
 
 ### One header, in the layout

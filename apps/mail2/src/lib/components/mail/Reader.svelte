@@ -12,6 +12,7 @@
 	import { attachmentUrl, formatBytes, formatReaderTime, previewKind } from '#lib/mail/rows';
 	import type { ListRow } from '#lib/mail/rows';
 	import MessageTools from './MessageTools.svelte';
+	import ReaderBar from './ReaderBar.svelte';
 	import AttachmentPreview from './AttachmentPreview.svelte';
 	import NavIcon from './NavIcon.svelte';
 	import { backLayer } from '#lib/back-layer.svelte.ts';
@@ -86,6 +87,8 @@
 		void threadId;
 		earlierExpanded = false;
 		recipientsOpen = false;
+		barAway = false;
+		barOver = false;
 		// Through the layer, so a preview's history entry never outlives the preview.
 		untrack(closePreview);
 	});
@@ -250,6 +253,36 @@
 	);
 
 	const inTrash = $derived(source?.kind === 'trash');
+
+	/** Someone besides its sender and you is on it: Reply all differs from Reply. */
+	const several = $derived(
+		!latest ||
+			[...latest.to, ...latest.cc].some((person) => {
+				const email = person.email.toLowerCase();
+				return email !== latest.from.email.toLowerCase() && !myEmails?.has(email);
+			})
+	);
+
+	/**
+	 * A phone's bar leaves while you read on and is back as soon as you scroll
+	 * up, or at the top. A few pixels either way are a resting thumb, not a
+	 * direction; past either end is the rubber band.
+	 */
+	let barAway = $state(false);
+	let barOver = $state(false);
+	let turnedAt = 0;
+
+	function followScroll(event: Event & { currentTarget: HTMLElement }) {
+		if (!onBack) return;
+		const { scrollTop, scrollHeight, clientHeight } = event.currentTarget;
+		const at = Math.max(0, Math.min(scrollTop, scrollHeight - clientHeight));
+		barOver = at > 0;
+		if (at <= 52) barAway = false;
+		else if (at - turnedAt > 10) barAway = true;
+		else if (turnedAt - at > 10) barAway = false;
+		else return;
+		turnedAt = at;
+	}
 </script>
 
 {#snippet replies()}
@@ -267,25 +300,30 @@
 {/snippet}
 
 <section
-	class="z-reader @container flex h-full min-h-0 flex-col select-none {className}"
+	class="z-reader @container relative flex h-full min-h-0 flex-col select-none {className}"
 	aria-label="Message reader"
 	aria-busy={waiting}
+	data-bar={onBack ? '' : undefined}
 >
 	<!-- Back is available even while the message is loading or failed. -->
 	{#if onBack}
-		<div class="relative flex h-[52px] shrink-0 items-center border-b border-[var(--z-hairline)] px-1.5 md:hidden">
-			<button type="button" class="z-icon-btn !size-11" onclick={onBack} aria-label="Back to the message list">
-				<svg class="size-[18px] text-[var(--z-ink)]" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-					<path d="M10 3.5L5.5 8l4.5 4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
-				</svg>
-			</button>
-			<div class="flex min-w-0 flex-1 items-center justify-center" role="status">
-				{@render arrivedPill()}
-			</div>
-			{#if !error && (waiting || latest)}
-				{@render replies()}
-			{/if}
-		</div>
+		<ReaderBar
+			{onBack}
+			ready={!error && (waiting || !!latest)}
+			away={barAway && !notice}
+			over={barOver}
+			{mailboxes}
+			{source}
+			{unread}
+			{starred}
+			{important}
+			{busy}
+			{several}
+			onReply={(mode) => onCompose(mode, latest)}
+			{onAction}
+		>
+			{@render arrivedPill()}
+		</ReaderBar>
 	{/if}
 
 	{#if error}
@@ -322,7 +360,7 @@
 			text at a letter's measure in the middle of the panel. No header box, no
 			field labels, nothing over it.
 		-->
-		<div class="z-letter min-h-0 flex-1 overflow-x-hidden overflow-y-auto select-text overscroll-contain" {@attach fromTop}>
+		<div class="z-letter min-h-0 flex-1 overflow-x-hidden overflow-y-auto select-text overscroll-contain" onscroll={followScroll} {@attach fromTop}>
 			<!--
 				A reply that came is said here on a desk; a phone says it in its back
 				row. The row has no height and is here before the notice, so nothing
@@ -355,6 +393,9 @@
 						</button>
 					</div>
 					<div class="flex shrink-0 items-center gap-2 pt-[7px]">
+						<!-- A phone's bar does not show these, so the letter does, as its row in the list did. -->
+						{#if important}<NavIcon name="important" class="size-[14px] text-[var(--z-ch-needs-stroke)] md:hidden" />{/if}
+						{#if starred}<NavIcon name="flagged" class="size-[14px] text-[var(--z-ch-flagged-stroke)] md:hidden" />{/if}
 						<time class="z-mono text-[13px] whitespace-nowrap text-[var(--z-ink)] @max-md:text-[13px]" datetime={latest.receivedAt}>
 							{formatReaderTime(latest.receivedAt)}
 						</time>
@@ -483,6 +524,23 @@
 						{@render chips(rendered.attachments)}
 					</div>
 				{/if}
+
+				<!-- On a phone the answer is where the reading ends. -->
+				{#if onBack}
+					<div class="z-letter-answer" role="group" aria-label="Answer">
+						<button type="button" class="btn-tactile" onclick={() => onCompose('reply', latest)}>
+							<NavIcon name="reply" class="size-[18px]" /> Reply
+						</button>
+						{#if several}
+							<button type="button" class="btn-tactile" onclick={() => onCompose('replyAll', latest)}>
+								<NavIcon name="reply-all" class="size-[18px]" /> Reply all
+							</button>
+						{/if}
+						<button type="button" class="btn-tactile" onclick={() => onCompose('forward', latest)}>
+							<NavIcon name="forward" class="size-[18px]" /> Forward
+						</button>
+					</div>
+				{/if}
 			</div>
 		</div>
 
@@ -508,11 +566,11 @@
 		</div>
 	{/if}
 
-	{#if !error && (waiting || latest)}
+	{#if !onBack && !error && (waiting || latest)}
 		<!-- Out of the letter, so the body scrolls under nothing, and there while the next one loads, so it does not blink between two. -->
-		<div class="z-reader-foot">
+		<div class="z-reader-foot max-md:hidden">
 			<div class="z-letter-acts">
-				{#if !onBack}{@render replies()}{/if}
+				{@render replies()}
 				{#if onAction}
 					<div class="z-organize">
 						<MessageTools {mailboxes} {source} {starred} {important} {unread} {onAction} disabled={busy} />
@@ -950,9 +1008,8 @@
 		color: var(--z-danger);
 	}
 
-	@media (pointer: coarse), (max-width: 767px) {
-		.z-reader-foot,
-		.z-replies {
+	@media (pointer: coarse) {
+		.z-reader-foot {
 			--reader-target: 44px;
 		}
 
@@ -963,24 +1020,30 @@
 		}
 	}
 
-	@media (max-width: 767px) {
-		.z-reader .z-reader-foot {
-			padding: 0 6px;
-			border-top: 1px solid var(--z-hairline);
-		}
+	/* On a phone, the letter starts under the bar that lies over it. */
+	.z-reader[data-bar] .z-letter-head {
+		padding-top: 60px;
+	}
 
-		.z-letter-acts {
-			padding: 4px 0 max(4px, env(safe-area-inset-bottom));
-			border: 0;
-		}
+	.z-reader[data-bar] .z-reader-state {
+		padding-top: 72px;
+	}
 
-		.z-organize {
-			flex: 1;
-		}
+	.z-letter-answer {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+		margin-top: 28px;
+		padding-top: 16px;
+		border-top: 1px solid var(--z-hairline);
+	}
 
-		.z-delete {
-			margin-left: clamp(0px, 100vw - 320px, 12px);
-		}
+	.z-letter-answer > button {
+		flex: 1 0 auto;
+		height: 44px;
+		gap: 8px;
+		padding: 0 12px;
+		font-size: 15px;
 	}
 
 	/* No message open, a thread that failed to load: words at the head of the panel, where a letter would start. */

@@ -925,10 +925,10 @@
 			</div>
 		</div>
 
-		<!-- Where there is no left column to hold the calendars (this header shows only then), they open in the rail. -->
+		<!-- Where there is no left column to hold the calendars (this header shows only then), they open in the rail. A phone has them in its drawer. -->
 		<button
 			type="button"
-			class="btn-tactile shrink-0 !px-2"
+			class="btn-tactile shrink-0 !px-2 max-md:hidden"
 			aria-label="Calendars"
 			aria-pressed={mode === 'calendars'}
 			onclick={() => (mode === 'calendars' ? closePanel() : openPanel('calendars'))}
