@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { untrack } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import { online } from 'svelte/reactivity/window';
 	import { Menu } from '@ark-ui/svelte/menu';
 	import { Portal } from '@ark-ui/svelte/portal';
@@ -8,7 +8,7 @@
 	import type { MessageAttachment, MessageDetail } from '@zaur/mail-core';
 	import type { MailboxDTO } from '#lib/mail/types';
 	import { prefs, setPref } from '#lib/settings.svelte.ts';
-	import EmailHtmlFrame from './EmailHtmlFrame.svelte';
+	import EmailHtmlFrame, { loadReadingFonts } from './EmailHtmlFrame.svelte';
 	import { attachmentUrl, formatBytes, formatReaderTime, previewKind } from '#lib/mail/rows';
 	import type { ListRow } from '#lib/mail/rows';
 	import MessageTools from './MessageTools.svelte';
@@ -25,8 +25,11 @@
 		error: unknown;
 		onRetry: () => void;
 		onShowKeys: () => void;
-		/** Every draft opens where a new message does, so no button rect travels with it. */
-		onCompose: (mode: 'reply' | 'replyAll' | 'forward', message: MessageDetail) => void;
+		/**
+		 * Every draft opens where a new message does, so no button rect travels with it.
+		 * Without a message: asked for before the conversation was there.
+		 */
+		onCompose: (mode: 'reply' | 'replyAll' | 'forward', message?: MessageDetail) => void;
 		/** Phone only: the reader is a screen there, so it needs a way back. */
 		onBack?: () => void;
 		/** Applies to the open conversation, independent of the list selection. */
@@ -87,19 +90,19 @@
 		untrack(closePreview);
 	});
 
-	/**
-	 * Keep the header in place when the body arrives. A cached thread
-	 * can reuse the previous letter's scroll container.
-	 */
-	function settle(node: HTMLElement) {
-		if (!threadId) return;
-		node.scrollTop = 0;
-		if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-		node.querySelector('.z-letter-body')?.animate(
-			[{ opacity: 0.5 }, { opacity: 1 }],
-			{ duration: 140, easing: 'ease-out' }
-		);
+	/** A conversation already at hand reuses the last one's scroll container: it starts at its top. */
+	function fromTop(node: HTMLElement) {
+		if (threadId) node.scrollTop = 0;
 	}
+
+	/** The message whose text is laid out. Until it is the open one, the body is held back, then shown whole. */
+	let readyFor = $state<string | null>(null);
+
+	// The faces are there before the first letter asks for them.
+	onMount(() => void loadReadingFonts().catch(() => {}));
+
+	/** Opened, and nothing of it here yet. */
+	const waiting = $derived(loading && !messages);
 
 	const latest = $derived(messages && messages.length > 0 ? messages[messages.length - 1] : undefined);
 	const earlier = $derived(messages && messages.length > 1 ? messages.slice(0, -1) : []);
@@ -150,7 +153,7 @@
 
 	/**
 	 * The replies that came, said only while a letter is up: a phone's back row
-	 * outlives the message, and has nothing to say over a skeleton or an error.
+	 * outlives the message, and has nothing to say over a blank or an error.
 	 */
 	const notice = $derived(!error && latest && rendered && onShowArrived ? arrived : null);
 	/** From the click until the reload settles: a second click would only ask again. */
@@ -251,13 +254,13 @@
 
 {#snippet replies()}
 	<div class="z-replies" role="group" aria-label="Message actions">
-		<button type="button" class="z-icon-btn" aria-label="Reply" title="Reply (r)" onclick={() => latest && onCompose('reply', latest)}>
+		<button type="button" class="z-icon-btn" aria-label="Reply" title="Reply (r)" onclick={() => onCompose('reply', latest)}>
 			<NavIcon name="reply" class="size-5" />
 		</button>
-		<button type="button" class="z-icon-btn" aria-label="Reply all" title="Reply all (a)" onclick={() => latest && onCompose('replyAll', latest)}>
+		<button type="button" class="z-icon-btn" aria-label="Reply all" title="Reply all (a)" onclick={() => onCompose('replyAll', latest)}>
 			<NavIcon name="reply-all" class="size-5" />
 		</button>
-		<button type="button" class="z-icon-btn" aria-label="Forward" title="Forward (f)" onclick={() => latest && onCompose('forward', latest)}>
+		<button type="button" class="z-icon-btn" aria-label="Forward" title="Forward (f)" onclick={() => onCompose('forward', latest)}>
 			<NavIcon name="forward" class="size-5" />
 		</button>
 	</div>
@@ -266,7 +269,7 @@
 <section
 	class="z-reader @container flex h-full min-h-0 flex-col select-none {className}"
 	aria-label="Message reader"
-	aria-busy={loading && !messages}
+	aria-busy={waiting}
 >
 	<!-- Back is available even while the message is loading or failed. -->
 	{#if onBack}
@@ -279,7 +282,7 @@
 			<div class="flex min-w-0 flex-1 items-center justify-center" role="status">
 				{@render arrivedPill()}
 			</div>
-			{#if latest && !error && rendered}
+			{#if !error && (waiting || latest)}
 				{@render replies()}
 			{/if}
 		</div>
@@ -291,32 +294,21 @@
 			<p>{online.current === false ? "You're offline." : "The mail server couldn't be reached."}</p>
 			<button type="button" class="btn-tactile mt-3 !h-8 max-md:!h-11" onclick={onRetry}>Retry</button>
 		</div>
-	{:else if loading && !messages}
+	{:else if waiting}
+		<!-- What the list already knows of the letter, where the letter will have it. The rest is
+		     usually a blink away, so nothing stands in for it; a slow one gets a line along the seam. -->
 		<span role="status" class="sr-only">Loading conversation</span>
 		<div class="z-letter min-h-0 flex-1 overflow-hidden" aria-hidden="true">
-			<div class="z-letter-head">
-				{#if preview}
-					<div class="flex items-start justify-between gap-4">
-						<p class="z-letter-name">{preview.from.name || preview.from.email}</p>
-						<time class="z-mono shrink-0 pt-[7px] text-[13px]">{formatReaderTime(preview.receivedAt)}</time>
-					</div>
-					<p class="z-letter-address"><span class="truncate">{preview.from.email}</span></p>
-					<p class="z-letter-subject">{preview.subject || '(no subject)'}</p>
-				{:else}
-					<div class="z-skeleton">
-						<div class="placeholder h-5 w-2/5"></div>
-						<div class="placeholder mt-3 h-3 w-1/2"></div>
-						<div class="placeholder mt-5 h-6 w-3/4"></div>
-					</div>
-				{/if}
-			</div>
-			<div class="z-skeleton">
-				<div class="z-letter-body max-w-[30em] space-y-3.5">
-					<div class="placeholder h-3 w-1/3"></div>
-					<div class="placeholder mt-6 h-3 w-full"></div>
-					<div class="placeholder h-3 w-5/6"></div>
-					<div class="placeholder h-3 w-3/5"></div>
+			<div class="z-letter-head relative">
+				<div class="flex items-start justify-between gap-4">
+					<p class="z-letter-name">{preview ? preview.from.name || preview.from.email : '\u00a0'}</p>
+					{#if preview}
+						<time class="z-mono shrink-0 pt-[7px] text-[13px] whitespace-nowrap text-[var(--z-ink)]">{formatReaderTime(preview.receivedAt)}</time>
+					{/if}
 				</div>
+				<p class="z-letter-address"><span class="truncate">{preview?.from.email ?? '\u00a0'}</span></p>
+				<p class="z-letter-subject">{preview ? preview.subject || '(no subject)' : '\u00a0'}</p>
+				<span class="z-letter-wait"><span></span></span>
 			</div>
 		</div>
 	{:else if messages && messages.length === 0}
@@ -330,7 +322,7 @@
 			text at a letter's measure in the middle of the panel. No header box, no
 			field labels, nothing over it.
 		-->
-		<div class="z-letter min-h-0 flex-1 overflow-x-hidden overflow-y-auto select-text overscroll-contain" {@attach settle}>
+		<div class="z-letter min-h-0 flex-1 overflow-x-hidden overflow-y-auto select-text overscroll-contain" {@attach fromTop}>
 			<!--
 				A reply that came is said here on a desk; a phone says it in its back
 				row. The row has no height and is here before the notice, so nothing
@@ -391,7 +383,7 @@
 				<h1 class="z-letter-subject">{latest.subject || '(no subject)'}</h1>
 			</header>
 
-			<div class="z-letter-body">
+			<div class="z-letter-body" data-settling={readyFor === latest.id ? undefined : ''}>
 				<!--
 					What came before comes before: the earlier messages sit above the
 					latest one's text, oldest first, so the thread reads top to bottom in
@@ -473,34 +465,22 @@
 				{/if}
 
 				<div class="z-letter-text">
-					<EmailHtmlFrame html={rendered.html} plain={!rendered.isHtml} remote={showImages} lightSurface={rendered.lightSurface} />
+					<!-- A frame each: one reused would hold the last mail, at its height, until the next has loaded. -->
+					{#key latest.id}
+						{@const id = latest.id}
+						<EmailHtmlFrame
+							html={rendered.html}
+							plain={!rendered.isHtml}
+							remote={showImages}
+							lightSurface={rendered.lightSurface}
+							onready={() => (readyFor = id)}
+						/>
+					{/key}
 				</div>
 
 				{#if rendered.attachments.length > 0}
 					<div class="mt-[21px]" role="group" aria-label="Attachments">
 						{@render chips(rendered.attachments)}
-					</div>
-				{/if}
-			</div>
-		</div>
-
-		<!-- Keep controls out of the letter, even when the body scrolls. -->
-		<div class="z-reader-foot">
-			<div class="z-letter-acts">
-				{#if !onBack}{@render replies()}{/if}
-				{#if onAction}
-					<div class="z-organize">
-						<MessageTools {mailboxes} {source} {starred} {important} {unread} {onAction} disabled={busy} />
-						<button
-							type="button"
-							class="z-icon-btn z-delete"
-							disabled={busy}
-							aria-label={inTrash ? 'Delete forever' : 'Delete'}
-							title={inTrash ? 'Delete forever (#)' : 'Delete (#)'}
-							onclick={() => onAction?.('delete')}
-						>
-							<NavIcon name="trash" class="size-[19px]" />
-						</button>
 					</div>
 				{/if}
 			</div>
@@ -524,6 +504,30 @@
 				>
 					<kbd class="z-kbd">?</kbd> <span class="underline underline-offset-3">Shortcuts</span>
 				</button>
+			</div>
+		</div>
+	{/if}
+
+	{#if !error && (waiting || latest)}
+		<!-- Out of the letter, so the body scrolls under nothing, and there while the next one loads, so it does not blink between two. -->
+		<div class="z-reader-foot">
+			<div class="z-letter-acts">
+				{#if !onBack}{@render replies()}{/if}
+				{#if onAction}
+					<div class="z-organize">
+						<MessageTools {mailboxes} {source} {starred} {important} {unread} {onAction} disabled={busy} />
+						<button
+							type="button"
+							class="z-icon-btn z-delete"
+							disabled={busy}
+							aria-label={inTrash ? 'Delete forever' : 'Delete'}
+							title={inTrash ? 'Delete forever (#)' : 'Delete (#)'}
+							onclick={() => onAction?.('delete')}
+						>
+							<NavIcon name="trash" class="size-[19px]" />
+						</button>
+					</div>
+				{/if}
 			</div>
 		</div>
 	{/if}
@@ -589,11 +593,6 @@
 {/snippet}
 
 <style>
-	.placeholder {
-		border-radius: 3px;
-		background: color-mix(in oklab, var(--z-ink) 13%, transparent);
-	}
-
 	/* One step lighter than the ground the list is on: the panel the open row opened into. */
 	.z-reader {
 		background: var(--z-surface);
@@ -603,6 +602,8 @@
 		display: flex;
 		flex-direction: column;
 		padding: 0 22px 0 25px;
+		/* Room for the bar whether or not there is one, so a long letter does not shift the head. */
+		scrollbar-gutter: stable;
 	}
 
 	/*
@@ -758,6 +759,59 @@
 		padding: 16px 0 26px;
 	}
 
+	.z-letter-body[data-settling] {
+		opacity: 0;
+	}
+
+	/* Only on the way in: the last letter is gone at once. */
+	@media (prefers-reduced-motion: no-preference) {
+		.z-letter-body:not([data-settling]) {
+			transition: opacity 120ms ease-out;
+		}
+	}
+
+	/*
+	 * Still loading: a short darker stretch moving along the seam under the
+	 * head. It waits a third of a second first, so most letters never show it.
+	 */
+	.z-letter-wait {
+		position: absolute;
+		inset: auto 0 -1px;
+		height: 1px;
+		overflow: hidden;
+		opacity: 0;
+		animation: z-letter-wait-in 300ms ease-out 350ms forwards;
+	}
+
+	.z-letter-wait > span {
+		display: block;
+		height: 100%;
+		background: var(--z-soft);
+	}
+
+	@media (prefers-reduced-motion: no-preference) {
+		.z-letter-wait > span {
+			width: 30%;
+			background: linear-gradient(to right, transparent, var(--z-soft), transparent);
+			animation: z-letter-wait-slide 1.4s ease-in-out 350ms infinite backwards;
+		}
+	}
+
+	@keyframes z-letter-wait-in {
+		to {
+			opacity: 1;
+		}
+	}
+
+	@keyframes z-letter-wait-slide {
+		from {
+			transform: translateX(-100%);
+		}
+		to {
+			transform: translateX(334%);
+		}
+	}
+
 	/*
 	 * The text. 17px Source Sans 3 (which the page's size-adjust reads at a
 	 * little under 20) on a 25px line, held to the letter's measure however
@@ -855,6 +909,9 @@
 		--reader-target: clamp(32px, 10cqi - 6px, 38px);
 		flex-shrink: 0;
 		padding: 0 22px 0 25px;
+		/* The letter's gutter, so the two seams end at the same place. */
+		overflow: hidden;
+		scrollbar-gutter: stable;
 	}
 
 	.z-letter-acts {

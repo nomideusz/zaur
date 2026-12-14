@@ -31,6 +31,7 @@
 	import { acceptsMoves, mailboxOfUrl } from '#lib/mail/folders';
 	import { announce, onAccountChange, prefNotSaved } from '#lib/accounts';
 	import { toggleSelection } from '#lib/mail/selection';
+	import { warmThreads } from '#lib/mail/warm';
 	import { patchQuery, readerThread } from '#lib/mail/reader-thread.svelte.ts';
 	import { backLayer, inOrder } from '#lib/back-layer.svelte.ts';
 	import {
@@ -398,6 +399,10 @@
 	const threadResource = $derived(
 		session && openThreadId ? thread({ threadId: openThreadId, account }) : undefined
 	);
+	/** Only when there is nothing to read: a reload that failed leaves the letter up, and a retry is loading, not failed. */
+	const threadError = $derived(
+		threadResource && !threadResource.loading && !threadResource.current ? threadResource.error : undefined
+	);
 	const quotaResource = $derived(session ? quota() : undefined);
 	const accountPrefsResource = $derived(session ? accountPrefs() : undefined);
 
@@ -520,6 +525,7 @@
 		shell.onLive(({ email, mailbox, contact }) => {
 			if (email) {
 				void listResource?.refresh();
+				warm.expire();
 				// The open conversation: asked who has written in it, not reloaded.
 				if (openThreadId) {
 					if (rollFor === openThreadId) void rollResource?.refresh();
@@ -684,7 +690,7 @@
 		if (!awaited) return;
 		const latest = threadResource?.current?.at(-1);
 		// Gone, failed, or arrived with nothing in it: the keys go back to the list.
-		if (awaited.threadId !== openThreadId || threadResource?.error || threadResource?.current?.length === 0) awaitedReply = null;
+		if (awaited.threadId !== openThreadId || threadError || threadResource?.current?.length === 0) awaitedReply = null;
 		else if (latest) {
 			awaitedReply = null;
 			untrack(() => void openReply(awaited.mode, latest));
@@ -993,6 +999,48 @@
 		(window.requestIdleCallback ?? ((run: () => void) => setTimeout(run, 2000)))(() => void loadTrix().catch(() => {}));
 	});
 
+	/** The kind of folder a row is in: the open one, or across folders the row's own. */
+	function rowKind(threadId: string) {
+		if (!acrossFolders) return activeMailbox?.kind;
+		const rowMailbox = listData?.rows.find((row) => row.threadId === threadId)?.mailboxId;
+		return mailboxList?.find((mailbox) => mailbox.id === rowMailbox)?.kind;
+	}
+
+	/**
+	 * Opening a message should not be a wait: the ones likely to be next are
+	 * fetched before they are asked for, and the ones just read are kept.
+	 */
+	const warm = warmThreads((threadId, account) => thread({ threadId, account }));
+
+	function warmRow(threadId: string) {
+		// A draft opens in the editor, and from the server, not from here.
+		if (session && rowKind(threadId) !== 'drafts') warm.hold(threadId, account);
+	}
+
+	// However it was opened (a row, a link, Back): kept, and brought up to date if mail has changed since.
+	$effect(() => {
+		const threadId = openThreadId;
+		const of = account;
+		if (session && threadId) untrack(() => warm.hold(threadId, of));
+	});
+
+	// Once it is up, the rows either side of it.
+	const threadUp = $derived(!!threadResource?.current);
+	$effect(() => {
+		if (!openThreadId || !threadUp) return;
+		const at = untrack(() => flatRowIds.indexOf(openThreadId));
+		if (at < 0) return;
+		untrack(() => [flatRowIds[at + 1], flatRowIds[at - 1]].forEach((id) => id && warmRow(id)));
+	});
+
+	// The keyboard's row, once it stops there.
+	$effect(() => {
+		const threadId = cursorId;
+		if (!threadId || threadId === openThreadId) return;
+		const timer = setTimeout(() => warmRow(threadId), 80);
+		return () => clearTimeout(timer);
+	});
+
 	async function openRow(threadId: string) {
 		// The row you opened is where the keyboard is: `e` files what you are
 		// reading, `j` goes to the one after it. A phone has no cursor to show.
@@ -1000,10 +1048,7 @@
 		// The reader hides the top bar on a phone, and with it the drawer's only
 		// toggle — so the drawer never survives into a thread.
 		if (drawerOpen) await drawer.hide();
-		const rowMailbox = listData?.rows.find((row) => row.threadId === threadId)?.mailboxId;
-		const kind = acrossFolders
-			? mailboxList?.find((mailbox) => mailbox.id === rowMailbox)?.kind
-			: activeMailbox?.kind;
+		const kind = rowKind(threadId);
 		// Someone else's draft is read, not picked up: it is theirs to finish.
 		if (kind !== 'drafts' || mailAccount) {
 			reader.open(threadId);
@@ -1165,7 +1210,7 @@
 				const mode = event.key === 'r' ? 'reply' : event.key === 'a' ? 'replyAll' : 'forward';
 				const latest = threadResource?.current?.at(-1);
 				if (latest) void openReply(mode, latest);
-				else if (openThreadId && !threadResource?.error) awaitedReply = { mode, threadId: openThreadId };
+				else if (openThreadId && !threadError) awaitedReply = { mode, threadId: openThreadId };
 				else break;
 				event.preventDefault();
 				break;
@@ -1319,6 +1364,7 @@
 			onSetSelection={(ids) => (selection = ids)}
 			onToggleSelect={toggleSelect}
 			onOpen={(threadId) => void openRow(threadId)}
+			onWarm={warmRow}
 			onBulk={(action, mailboxId) => void runBulk(action, mailboxId)}
 			busy={bulkBusy}
 			onRetry={() => listResource?.refresh()}
@@ -1334,10 +1380,13 @@
 			preview={openListRow}
 			busy={bulkBusy}
 			loading={threadResource?.loading ?? false}
-			error={threadResource?.error}
+			error={threadError}
 			onRetry={() => threadResource?.refresh()}
 			onShowKeys={() => statusLine?.showKeys()}
-			onCompose={openReply}
+			onCompose={(mode, message) => {
+				if (message) void openReply(mode, message);
+				else if (openThreadId) awaitedReply = { mode, threadId: openThreadId };
+			}}
 			onBack={viewport.phone ? () => reader.close() : undefined}
 			onAction={(action, mailboxId) =>
 				openThreadId && void runBulk(action, mailboxId, [openThreadId])}
@@ -1348,7 +1397,11 @@
 			shared={activeShared}
 			{myEmails}
 			{arrived}
-			onShowArrived={() => threadResource?.refresh()}
+			onShowArrived={() =>
+				threadResource?.refresh().catch((error) => {
+					compose.pushToast({ text: 'Could not load the new reply', tone: 'error' });
+					throw error;
+				})}
 		/>
 	</main>
 

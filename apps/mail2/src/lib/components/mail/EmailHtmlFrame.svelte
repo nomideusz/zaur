@@ -21,7 +21,7 @@
 	] as const;
 	let readingFonts: Promise<{ bytes: ArrayBuffer; style: string; unicodeRange: string }[]> | undefined;
 
-	function loadReadingFonts() {
+	export function loadReadingFonts() {
 		readingFonts ??= Promise.all(
 			READING_FACES.map(async ([url, style, unicodeRange]) => ({
 				bytes: await (await fetch(url)).arrayBuffer(),
@@ -33,9 +33,13 @@
 		readingFonts.catch(() => (readingFonts = undefined));
 		return readingFonts;
 	}
+
+	/** The longest a mail is held back for its face and pictures. */
+	const SETTLE_MS = 120;
 </script>
 
 <script lang="ts">
+	import { tick } from 'svelte';
 	import { browser } from '$app/env';
 	import { buildEmailFrameSrcdoc } from '#lib/email/frame';
 	import { needsLightPlate } from '#lib/email/plate';
@@ -50,9 +54,11 @@
 		remote?: boolean;
 		/** On a dark shell: this mail was designed for a light page and keeps one (html.ts). */
 		lightSurface?: boolean;
+		/** The mail is laid out at its height and can be shown. */
+		onready?: () => void;
 	}
 
-	let { html, plain, remote = false, lightSurface = false }: Props = $props();
+	let { html, plain, remote = false, lightSurface = false, onready }: Props = $props();
 
 	let frame: HTMLIFrameElement | undefined = $state();
 	let observer: ResizeObserver | undefined;
@@ -139,18 +145,23 @@
 		img.toggleAttribute('data-z-plate', needed);
 	}
 
-	function handleLoad() {
-		const doc = frame?.contentDocument;
-		if (!doc) return;
+	/** The document already set up, so the early look and the load event do it once between them. */
+	let prepared: Document | undefined;
+	/** Nothing shows before its first measure: a frame starts at a height of the browser's choosing. */
+	let ready = $state(false);
+
+	function prepare(doc: Document) {
+		if (doc === prepared) return;
+		prepared = doc;
 
 		observer?.disconnect();
 		observer = new ResizeObserver(measure);
 		if (doc.body) observer.observe(doc.body);
 
-		// The reading face, from the page's side (see `loadReadingFonts`). The text
-		// is already up in the fallback at the same x-height; the observer above
+		// The reading face, from the page's side (see `loadReadingFonts`). Late, the
+		// text is up in the fallback at the same x-height, and the observer above
 		// takes the new height when the face lands.
-		void loadReadingFonts()
+		const fonts = loadReadingFonts()
 			.then((faces) => {
 				if (frame?.contentDocument !== doc) return;
 				const FrameFontFace = (doc.defaultView as (Window & typeof globalThis) | null)?.FontFace ?? FontFace;
@@ -169,22 +180,75 @@
 
 		// Images that arrive after first paint shift layout — re-measure when each settles.
 		const onDarkPage = dark && !plain;
+		const pictures: Promise<void>[] = [];
 		for (const img of Array.from(doc.images)) {
 			if (img.complete) {
 				if (onDarkPage) plate(img);
 				continue;
 			}
-			img.addEventListener(
-				'load',
-				() => {
-					if (onDarkPage) plate(img);
-					measure();
-				},
-				{ once: true }
+			pictures.push(
+				new Promise((resolve) => {
+					img.addEventListener(
+						'load',
+						() => {
+							if (onDarkPage) plate(img);
+							measure();
+							resolve();
+						},
+						{ once: true }
+					);
+					img.addEventListener(
+						'error',
+						() => {
+							measure();
+							resolve();
+						},
+						{ once: true }
+					);
+				})
 			);
-			img.addEventListener('error', measure, { once: true });
 		}
 
+		measure();
+
+		// Shown once, at its size: the face and cached pictures are a few
+		// milliseconds away, and anything slower is not waited for.
+		const enough = new Promise((resolve) => setTimeout(resolve, SETTLE_MS));
+		void Promise.race([Promise.all([fonts, ...pictures]), enough]).then(async () => {
+			if (frame?.contentDocument !== doc) return;
+			applyHeight();
+			// The first measure can widen the column (`overflowed`), which changes the height.
+			await tick();
+			if (frame?.contentDocument !== doc) return;
+			applyHeight();
+			ready = true;
+			onready?.();
+		});
+	}
+
+	/**
+	 * The frame's load event waits for every picture in the mail, so the text
+	 * would too. It is looked for instead, and set up once it has been parsed;
+	 * the event stays as the fallback (a hidden tab runs no animation frames).
+	 */
+	$effect(() => {
+		void srcdoc;
+		const before = prepared;
+		let raf = 0;
+		const look = () => {
+			if (prepared !== before) return;
+			const doc = frame?.contentDocument;
+			if (doc && doc !== before && doc.URL === 'about:srcdoc' && doc.readyState !== 'loading') prepare(doc);
+			else raf = requestAnimationFrame(look);
+		};
+		look();
+		return () => cancelAnimationFrame(raf);
+	});
+
+	function handleLoad() {
+		const doc = frame?.contentDocument;
+		if (!doc) return;
+		prepare(doc);
 		measure();
 	}
 
@@ -201,6 +265,7 @@
 		sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
 		onload={handleLoad}
 		class="w-full border-0 align-top"
+		style:visibility={ready ? undefined : 'hidden'}
 	></iframe>
 </div>
 

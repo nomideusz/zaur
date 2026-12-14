@@ -47,6 +47,8 @@
 		onStartSelection: () => void;
 		onToggleSelect: (threadId: string, range?: boolean) => void;
 		onOpen: (threadId: string) => void;
+		/** The pointer rests on a row: it may be opened next. */
+		onWarm?: (threadId: string) => void;
 		onBulk: (action: BulkAction, mailboxId?: string) => void;
 		busy?: boolean;
 		onRetry: () => void;
@@ -83,6 +85,7 @@
 		onStartSelection,
 		onToggleSelect,
 		onOpen,
+		onWarm,
 		onBulk,
 		busy = false,
 		onRetry,
@@ -145,6 +148,22 @@
 	}
 
 	onDestroy(cancelHold);
+
+	// A mouse says which row is next a moment before it clicks. Passing over is
+	// not resting, and a finger only lands on a row it opens or scrolls by.
+	let resting: number | undefined;
+
+	function startRest(event: PointerEvent, id: string) {
+		clearTimeout(resting);
+		if (event.pointerType === 'touch' || selecting || !onWarm) return;
+		resting = window.setTimeout(() => onWarm(id), 60);
+	}
+
+	function endRest() {
+		clearTimeout(resting);
+	}
+
+	onDestroy(endRest);
 
 	const flatRows = $derived((groups ?? []).flatMap((group) => group.rows));
 	const selectedRows = $derived(flatRows.filter((row) => selection.has(row.threadId)));
@@ -493,6 +512,8 @@
 							data-state={isSelected ? 'selected' : isOpen ? 'open' : isCursor ? 'cursor' : 'rest'}
 							data-unread={row.unread ? 'true' : 'false'}
 							class="z-row"
+							onpointerenter={(event) => startRest(event, row.threadId)}
+							onpointerleave={endRest}
 							onpointerdown={(event) => startHold(event, row.threadId)}
 							onpointermove={moveHold}
 							onpointercancel={cancelHold}
