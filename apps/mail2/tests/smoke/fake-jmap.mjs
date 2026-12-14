@@ -467,6 +467,8 @@ const events = new Map([
 let totpUrl = null;
 const appPasswords = new Map([[ 'ap1', { id: 'ap1', description: 'Thunderbird', createdAt: '2026-08-01T00:00:00Z', allowedIps: {} } ]]);
 const apiKeys = new Map();
+// Stalwart has passkeys from 1.1; the Security page shows another shape once there is a list.
+const passkeys = new Map([[ 'pk1', { id: 'pk1', description: 'Laptop', createdAt: '2026-11-14T09:00:00Z' } ]]);
 
 const log = (...args) => console.log(new Date().toISOString().slice(11, 19), ...args);
 
@@ -935,6 +937,10 @@ function handle([name, args, callId]) {
 			for (const id of args.destroy ?? []) if (store.delete(id)) destroyed.push(id);
 			return ok({ created, updated: {}, destroyed });
 		}
+		case 'x:Passkey/query':
+			return ok({ ids: [...passkeys.keys()] });
+		case 'x:Passkey/get':
+			return ok({ list: [...passkeys.values()], notFound: [] });
 		case 'x:ApiKey/query':
 			return ok({ ids: [...apiKeys.keys()] });
 		case 'x:ApiKey/get':

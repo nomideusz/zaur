@@ -2,6 +2,10 @@
 
 Each version's section becomes its GitHub release. See "Releases" in the README.
 
+## 2.7.1
+
+- Password & sign-in, App passwords and Devices load again in Settings. They had failed with “Could not load…” since the SvelteKit update of 11 December, for accounts signed in through Stalwart on a server with passkeys
+
 ## 2.7.0
 
 - On a phone nothing is docked along the bottom any more: the list and the message run to the edge of the screen. Mail, Contacts, Calendar, Files, Settings and the account are in the drawer behind the first button, which is the same in every section and also holds that section's own places

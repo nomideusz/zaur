@@ -147,7 +147,9 @@ function addPasskeyUrl(): string | null {
 
 export const securityOverview = query(async (): Promise<SecurityOverview> => {
 	const { session, account } = requireSession();
-	const { cookies } = getRequestEvent();
+	// Kit refuses `event.url` in a query (it is the page's); the request's own names the same origin.
+	const { cookies, request } = getRequestEvent();
+	const { origin } = new URL(request.url);
 	const db = getStoreDb();
 	const key = accountKey(account.username);
 
@@ -192,7 +194,7 @@ export const securityOverview = query(async (): Promise<SecurityOverview> => {
 		appPasswords,
 		apiKeys,
 		passkeys,
-		addPasskeyHere: Boolean(passkeys) && isOauthAccount(account) && passkeyCeremonyHere(getRequestEvent().url.origin),
+		addPasskeyHere: Boolean(passkeys) && isOauthAccount(account) && passkeyCeremonyHere(origin),
 		addPasskeyUrl: passkeys && isOauthAccount(account) ? addPasskeyUrl() : null,
 		sessions: listAccountSessions(cookies),
 		recovery: { available: recoveryAvailable, email: recoveryEmail },
