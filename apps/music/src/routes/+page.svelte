@@ -6,6 +6,7 @@
 	import ArtistRow from '#lib/components/ArtistRow.svelte';
 	import Cover from '#lib/components/Cover.svelte';
 	import Icon from '#lib/components/Icon.svelte';
+	import Shelf from '#lib/components/Shelf.svelte';
 	import TrackList from '#lib/components/TrackList.svelte';
 	import type { Album, Song } from '#lib/types';
 
@@ -20,35 +21,14 @@
 		if (songs?.length) player.shuffle(songs);
 		else notify(songs ? 'The library is empty.' : 'Could not load songs to shuffle. Try again?');
 	}
-
-	// A shelf's previous and next: a row's width of tiles at a time.
-	function turn(event: MouseEvent, by: number) {
-		const row = (event.currentTarget as HTMLElement).closest('section')!.querySelector('.album-row')!;
-		row.scrollBy({ left: by * row.clientWidth });
-	}
 </script>
 
 <svelte:head><title>Zaur Music</title></svelte:head>
 
 {#snippet shelf(title: string, sort: string, albums: Album[])}
-	<section class="section">
-		<div class="section-head">
-			<h2>{title}</h2>
-			<!-- ponytail: there even when every tile fits; measure the row to hide them if that bothers. -->
-			<span class="turn">
-				<button class="z-icon-btn" type="button" aria-label="{title}: previous" onclick={(event) => turn(event, -1)}>
-					<Icon name="chevron-left" />
-				</button>
-				<button class="z-icon-btn" type="button" aria-label="{title}: next" onclick={(event) => turn(event, 1)}>
-					<Icon name="chevron-right" />
-				</button>
-			</span>
-			<a href="/albums?sort={sort}">See all</a>
-		</div>
-		<div class="album-row">
-			{#each albums as album (album.id)}<AlbumTile {album} />{/each}
-		</div>
-	</section>
+	<Shelf {title} href="/albums?sort={sort}">
+		{#each albums as album (album.id)}<AlbumTile {album} />{/each}
+	</Shelf>
 {/snippet}
 
 <div class="page">
@@ -86,20 +66,7 @@
 
 	{#await data.discover then artists}
 		{#if artists.length}
-			<section class="section">
-				<div class="section-head">
-					<h2>Discover</h2>
-					<span class="turn">
-						<button class="z-icon-btn" type="button" aria-label="Discover: previous" onclick={(event) => turn(event, -1)}>
-							<Icon name="chevron-left" />
-						</button>
-						<button class="z-icon-btn" type="button" aria-label="Discover: next" onclick={(event) => turn(event, 1)}>
-							<Icon name="chevron-right" />
-						</button>
-					</span>
-				</div>
-				<ArtistRow {artists} />
-			</section>
+			<ArtistRow title="Discover" {artists} />
 		{/if}
 	{/await}
 
@@ -131,18 +98,6 @@
 </div>
 
 <style>
-	/* For a mouse with no sideways wheel. A finger swipes the row. */
-	.turn {
-		display: none;
-	}
-	@media (pointer: fine) {
-		.turn {
-			display: flex;
-			align-self: center;
-			gap: 2px;
-			margin: -3px 6px -3px auto;
-		}
-	}
 	.shortcuts {
 		display: grid;
 		grid-template-columns: 1fr 1fr;

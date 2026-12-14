@@ -17,11 +17,11 @@
 </script>
 
 <div class="tile">
-	<a href="/album/{album.id}">
+	<a href="/album/{album.id}" title={album.name}>
 		<Cover id={album.coverArt} class="mb-1.5" />
 		<span class="name">{album.name}</span>
 		<span class="by">
-			{#if artist && album.artist}<span class="who">{album.artist}</span>{/if}
+			{#if artist && album.artist}<span class="who" title={album.artist}>{album.artist}</span>{/if}
 			{#if album.year}<span class="year">{album.year}</span>{/if}
 		</span>
 	</a>
@@ -53,7 +53,6 @@
 		white-space: nowrap;
 		text-overflow: ellipsis;
 	}
-	/* muted, not soft: this sits on the canvas, where soft falls under 4.5:1. */
 	.by {
 		display: flex;
 		color: var(--z-muted);
@@ -92,6 +91,16 @@
 		transition: opacity 120ms ease;
 		pointer-events: auto;
 		cursor: pointer;
+	}
+	@media (prefers-reduced-motion: no-preference) {
+		.play {
+			translate: 0 3px;
+			transition: opacity 140ms ease, translate 160ms var(--z-ease-out);
+		}
+		.tile:hover .play,
+		.play:focus-visible {
+			translate: 0;
+		}
 	}
 	.tile:hover .play,
 	.play:focus-visible {

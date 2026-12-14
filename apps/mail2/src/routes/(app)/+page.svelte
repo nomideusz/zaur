@@ -153,6 +153,7 @@
 
 	function setFilter(value: ListFilter) {
 		listFilter = value;
+		selection = new Set();
 		cursorId = null;
 	}
 
@@ -1293,7 +1294,10 @@
 			hasMore={listData?.hasMore ?? false}
 			onLoadMore={loadMore}
 			{searchAll}
-			onSearchAll={(all) => (searchAll = all)}
+			onSearchAll={(all) => {
+				searchAll = all;
+				selection = new Set();
+			}}
 			filter={listFilter}
 			counts={countsResource?.current}
 			{cursorId}
@@ -1318,6 +1322,7 @@
 			loading={threadResource?.loading ?? false}
 			error={threadResource?.error}
 			onRetry={() => threadResource?.refresh()}
+			onShowKeys={() => statusLine?.showKeys()}
 			onCompose={openReply}
 			onBack={viewport.phone ? () => reader.close() : undefined}
 			onAction={(action, mailboxId) =>

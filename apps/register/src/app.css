@@ -46,45 +46,58 @@
 		@apply overflow-hidden rounded-[5px] border border-[var(--z-line)] bg-[var(--z-surface)];
 	}
 	.z-domain-option {
-		@apply flex h-[38px] w-full items-center gap-3 border-t border-[var(--z-hairline)] px-[11px] text-left text-[13.5px] first:border-t-0;
+		@apply flex min-h-[40px] w-full items-center gap-3 border-t border-[var(--z-hairline)] px-[11px] py-2 text-left first:border-t-0 pointer-coarse:min-h-11;
+		transition: background-color 120ms ease;
 	}
-	button.z-domain-option {
-		@apply cursor-pointer hover:bg-[var(--z-hover)];
+	.z-domain-option:focus-visible {
+		outline-offset: -2px;
+	}
+	.z-domain-option:enabled:is(:hover, :focus-visible) {
+		background: var(--z-hover);
+	}
+	.z-domain-option:enabled:active {
+		background: var(--z-selected);
 	}
 	.z-domain-option__addr {
-		@apply font-mono tabular-nums min-w-0 flex-1 truncate text-[12.5px];
+		@apply min-w-0 flex-1 font-mono text-[12.5px] wrap-anywhere tabular-nums;
 	}
 	.z-result-name {
 		@apply font-medium text-[var(--z-ink)];
 	}
-	.z-result-tld {
-		@apply text-[var(--z-soft)];
+	.z-result-tld,
+	.z-result-status {
+		color: var(--z-soft);
 	}
-	/* Taken: struck through in the soft ink. Faint is never text. */
 	.z-domain-option.taken .z-domain-option__addr {
-		@apply text-[var(--z-soft)] line-through;
+		text-decoration: line-through;
 	}
-	.z-domain-option.taken .z-result-name,
-	.z-domain-option.taken .z-result-tld {
+	.z-domain-option.taken .z-result-name {
 		@apply font-normal text-[var(--z-soft)];
 	}
-	.z-domain-option.selected {
-		@apply bg-[var(--z-accent-tint)] hover:bg-[var(--z-accent-tint)];
-	}
-	.z-domain-option.selected .z-result-name {
-		@apply text-[var(--z-accent-ink)];
-	}
 	.z-result-status {
-		@apply font-mono tabular-nums text-[10.5px] tracking-[0.04em] text-[var(--z-soft)] uppercase;
+		@apply text-[12.5px];
 	}
-	.z-result-status.available {
-		@apply text-[var(--z-ch-confirmed-ink)];
+	.available .z-result-status {
+		color: var(--z-ch-confirmed-ink);
 	}
-	.z-domain-option.selected .z-result-status {
-		@apply text-[var(--z-accent-ink)];
+	@media (pointer: coarse) {
+		.r-eye {
+			@apply -mr-2 size-10;
+		}
 	}
-	.z-spinner {
-		@apply block size-3 animate-spin rounded-full border-[1.5px] border-[var(--z-line)] border-t-[var(--z-accent)];
+	@media (prefers-reduced-motion: no-preference) {
+		.r-panel.is-visible {
+			animation: reveal-fields 160ms var(--z-ease-out);
+		}
+		.z-strength-bar > span {
+			transition: background-color var(--z-motion-color);
+		}
+	}
+	@keyframes reveal-fields {
+		from {
+			opacity: 0;
+			transform: translateY(3px);
+		}
 	}
 
 	/* Four segments that fill with the password's strength. */

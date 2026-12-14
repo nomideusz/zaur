@@ -151,7 +151,7 @@ components:
     backgroundColor: "{colors.accent-edge}"
   button-primary-disabled:
     backgroundColor: "{colors.sunken}"
-    textColor: "{colors.faint}"
+    textColor: "{colors.soft}"
   button-danger:
     backgroundColor: "transparent"
     textColor: "{colors.danger}"
@@ -253,7 +253,7 @@ The source of truth is `packages/ui/src/tokens.css` (tokens, both themes, fonts)
 - Register imports them by path and commits the built `public/app.css`.
 - Every value below is read through a `--z-*` custom property, never hard-coded.
 
-**Scope of this record.** Graphite Seam was built and verified on Zaur Mail first (light, dark, desktop, phone). Register (sign-up, success, admin) and Zaur Music (every page, the player bar, Now playing beside the page and as a sheet, the queue, the menus) were brought onto it and looked at rendered on 2026-12-08, in both themes at a desktop and a phone width, against local fixtures. Music's touch sizes (44px targets, taller rows under a coarse pointer) are written but were only seen with a mouse pointer. Rules below that name a Mail surface (the list row, the letter) are evidenced there; Music's own parts are under Components.
+**Scope of this record.** Graphite Seam was built and verified on Zaur Mail first (light, dark, desktop, phone). Register (sign-up, success, admin) and Zaur Music (every page, the player bar, Now playing beside the page and as a sheet, the queue, the menus) were brought onto it and looked at rendered on 2026-12-08, in both themes at a desktop and a phone width, against local fixtures. The 2026-12-14 review used local fixtures in Chromium with both mouse input and emulated touch. It covered the Mail list and reader, the Register address picker and the Music shelves and player. Rules below that name a Mail surface (the list row, the letter) are evidenced there; Music's own parts are under Components.
 
 ## Overview
 
@@ -311,7 +311,7 @@ Amber, pink and violet are the first webmail's label colours, kept so a mark mea
 ### Named Rules
 **The Colour Is State Rule.** A hue is a small mark that says what a thing is: a 7px dot, a 14px glyph at the end of a subject, an 8px dot beside a filter's name. It is never a row's wash, a panel's tint, a button's fill or decoration.
 
-**The Places And Filters Rule.** The sidebar names places and nothing else. What the list shows of a place is one control at the head of the list: a soft word, "All", with a small arrow, at the far end of the first day heading. It opens a menu: All and Unseen; Important, Flagged, Attachments; then the categories the open folder actually holds mail of; then a quiet link to Rules & categories. A filter that is on replaces the word with its name in ink at 600, underlined. In the menu the chosen item sits on the selected step at 600, like a sidebar row; a label is an 8px dot in its channel's stroke, Unseen is the list's own graphite dot, Attachments is the paperclip, and each item's count (the mono, soft) is how many messages it would show. Picking the chosen item lets go of it. A label never gets a sidebar row, a category nobody has mail in is never offered, and there is no second filter control beside this one.
+**The Places And Filters Rule.** The sidebar names places and nothing else. What the list shows of a place is one control at the head of the list: a soft word, "All", with a small arrow, at the far end of the sticky day heading. It opens a menu: All and Unseen; Important, Flagged, Attachments; then the categories the open folder actually holds mail of; then a quiet link to Rules & categories. A filter that is on replaces the word with its name in ink at 600, underlined. In the menu the chosen item sits on the selected step at 600, like a sidebar row; a label is an 8px dot in its channel's stroke, Unseen is the list's own graphite dot, Attachments is the paperclip, and each item's count (the mono, soft) is how many messages it would show. Picking the chosen item lets go of it. A label never gets a sidebar row, a category nobody has mail in is never offered, and there is no second filter control beside this one.
 
 **The Graphite Accent Rule.** Accent, link, focus ring and selection are graphite in light and porcelain in dark. No hue stands in for "primary" or "selected"; the token test rejects the old blues by value.
 
@@ -353,7 +353,7 @@ Amber, pink and violet are the first webmail's label colours, kept so a mark mea
   - Desktop (1024px and up): the sidebar joins as a 203px column.
 - **Every section has the same frame.** Mail, Contacts, Calendar, Files and Settings are each a left column and a working area, and on a desktop none has a header bar over them. The left column holds the section's places (folders, the address book, calendars, file folders, settings pages) above the section links and the account. The working area starts with a pane head (`z-pane-head`): the search field for a list, the dates and the Day/Week switch for the calendar. With the sidebar hidden (`[`), on a tablet and on a phone the header returns and carries the title, the section's New action and the section links; the places then open from it.
 - **The list's width** defaults to a third of the window, between 397px and 520px. The person can drag the seam; the list never takes more than half of what the sidebar leaves, so the letter is always the wider pane.
-- **The list row** has a 35px pitch and fixed columns: 44px time, 16px dot, sender at `clamp(96px, 33%, 176px)`, then the subject. Marks stand at the end of the subject's own column. Above 620px of list width a row also shows the first words of the message and the attachment clip.
+- **The list row** has a 35px pitch and fixed columns: 44px time, 16px dot, sender at `clamp(96px, 33%, 176px)`, then the subject. Marks stand at the end of the subject's own column. The attachment clip is visible at every width. At 620px and above a row can also show the first words of the message. Touch tablets use a 44px row.
 - **On a phone** the row is 58px and two lines: sender over subject, the time at the far end, marks at the end of the second line. A bottom tab row holds the sections; the drawer holds folders only, and the bar's filter button opens the same menu the list head has. Controls under a thumb are 44px; on any coarse pointer icon buttons grow to 40px and keycaps disappear.
 - **The letter** is inset 25px left and 22px right (16px in a narrow panel). Its head, its text, its files and its actions are separated by seams. The actions stick to the bottom of the panel.
 - **Spacing** is tight inside a group and opened by a seam between groups: sidebar rows are 29px with 3px between them, groups are split by a seam with 13px above and 9px below, lists inset 14px, cards pad 16px.
@@ -399,12 +399,13 @@ Controls are outlines on whatever ground they stand on. One control per surface 
 ### Buttons
 - **Shape:** 5px radius, 1px border, no shadow. 30px tall by default; toolbars use 28px, settings 32 to 34px, phones 44px. The call site sets the height.
 - **Outlined (`btn-tactile`):** transparent ground, line border, ink text at 13px/500. Hover lays a 5% ink tint and darkens the border to soft; pressed is 9%. Disabled takes a hairline border and soft text. The class keeps its old name; nothing about it is raised.
-- **Primary (`btn-primary`):** filled graphite with a pressed-graphite border, white 600 text. Hover and pressed take the pressed graphite. Disabled sits on sunken with faint text.
+- **Primary (`btn-primary`):** filled graphite with a pressed-graphite border, white 600 text. Hover and pressed take the pressed graphite. Disabled sits on sunken with soft text.
 - **Danger (`btn-danger`):** danger-ink text inside a dashed discard-stroke outline, with the discard hover tint under the pointer. It is placed apart from the other actions.
 - **Destroy (`btn-destroy`):** the same dashed outline on the discard fill with discard ink at 600. The one commit in a confirmation that cannot be undone.
 - **Text button (`z-text-btn`):** a word that acts inside a row that is already its group: 28px, no outline, a 7% ink tint on hover.
 - **Icon button (`z-icon-btn`):** 26px, borderless, 4px radius, a muted glyph that turns to ink on a sunken hover. Sits in a bordered `z-group`.
 - **Segmented control (`z-segment`):** 26px members at 12px/600 in a `z-group` frame. The current member sits on the selected step in ink.
+- **Press feedback.** Buttons compress slightly for 65ms and release over 150ms. Reduced motion keeps the colour change alone.
 - **Focus:** a 2px graphite outline at a 2px offset on every control.
 
 ### The section frame
@@ -420,7 +421,7 @@ Controls are outlines on whatever ground they stand on. One control per surface 
 - **Row (`z-nav-row`):** 29px (44px in a phone drawer), a 19px line glyph in strong, the name at 14px, the count at the far end in the mono. Hover is a 5% ink tint.
 - **A calendar's row** is a navigation row whose glyph is its switch: a 16px checkbox in the calendar's colour. Its settings (`⋯`) appear on hover and are always shown on touch.
 - **Where you are:** the open folder sits on the selected step at 600. The current section (Mail, Contacts) is bold with no ground.
-- **Marks:** a folder's glyph is graphite. Junk's glyph and count are red. Nothing else in the sidebar wears a hue.
+- **Marks:** a folder's glyph is graphite. Junk's glyph and count are red. The Zaur wordmark keeps its coloured bird in both Mail and Music. Standalone navigation glyphs remain monochrome.
 - **Seam (`z-seam`):** the 1px hairline between groups: folders, shared mailboxes, sections.
 - **Account row:** the signed-in address at the sidebar's foot, in the mono at 12px, muted.
 - **Phone tab row:** an 18px glyph over a 12px/600 label; the current section's glyph sits in a 48 by 28px pill on the selected step.
@@ -429,10 +430,10 @@ Controls are outlines on whatever ground they stand on. One control per surface 
 The signature component. One line per conversation: mono time in strong, the unread dot, the sender, the subject, then the marks.
 - **Rest:** on canvas, a hairline above it inset 14px to the text.
 - **Open:** the surface step edge to edge, with no hairline drawn against it.
-- **Ticked:** the selection tint. The checkbox stands where the time was; on a hover-capable desk it also appears under the pointer.
+- **Ticked:** the selection tint. The checkbox stands where the time was; on a hover-capable desk it also appears under the pointer. On a phone or touch screen, Select reveals the checkboxes and tapping anywhere on a row toggles it. Clearing the last tick restores browsing.
 - **Keyboard cursor:** a 1px ink outline inset by 1px, drawn whether or not the row holds DOM focus. It is a ring, not a fill, because fills are what open and ticked rows wear.
 - **Hover:** a 4% ink tint, desk only.
-- **Day heading:** sticky, 14px/500 in strong on canvas, with more room above (15px) than below (7px). The first one carries the filter (see The Places And Filters Rule).
+- **Day heading:** sticky, 14px/500 in strong on canvas, with more room above (15px) than below (7px). The filter stays in place as one date replaces another.
 - **Empty and failed states:** words at the head of the list where rows would start: a 16px/700 title and 14px muted text, no illustration.
 
 ### The letter
@@ -448,8 +449,8 @@ The open message, with nothing around it.
 - **Style (`z-field`):** 34px, 5px radius, a line border on a transparent ground, 13px text, soft placeholder.
 - **Focus:** the border turns graphite and gains a 1px graphite ring.
 - **Error:** the discard stroke, hover tint and ink. **Disabled:** hairline border, soft text.
-- **Search:** the same recipe at 32px with a 14px input, at the head of the list.
-- **Field row (`z-field-row`):** a 40px field holding a 15px faint icon and a bare input, on the signed-out screens. The input is 16px on a phone so iOS does not zoom.
+- **Search:** the same recipe at 32px with a 14px input, at the head of the list. Mail shows the / shortcut in the empty field and returns focus to the input after Clear.
+- **Field row (`z-field-row`):** a 40px field with a 15px soft icon that darkens to ink on focus. Touch screens use a 44px field. The input is 16px on a phone so iOS does not zoom.
 - **Checkbox (`z-check`, `hobday-checkbox`):** 18px, 3px radius, a soft outline. Ticked, it fills graphite with a white tick.
 
 ### Menus and floating layers
@@ -460,6 +461,9 @@ The open message, with nothing around it.
 ### Cards / Containers
 - **Card (`z-card`):** 5px radius, a hairline frame on the surface step, no shadow. A 44px head, a body with 16px padding under a hairline, and a foot band on canvas.
 - **Signed-out card (`z-auth-card`):** 7px radius and a line border on the surface step, with nothing along its top edge and no shadow. Used by Mail's sign-in and Register. Its head is the mark, the wordmark and an outline Beta chip (never an amber fill: amber means something is waiting on you). Zaur's bird keeps its colours there; a deployment without the bird shows the sidebar's envelope in the ink. Mail's offline page is the same card with the tokens written in by hand.
+
+### Registration
+The address field stays put as results arrive. A single status line reports availability. Each available address is a button with the full address in mono and its status in sentence case. A chosen address replaces the picker with the address and a Change button above the next fields. Change returns focus to the name.
 
 ### Notices
 - **Alert (`z-alert` with a `z-tone-<channel>`):** 5px radius, the channel's stroke as border all the way round, its fill as ground, its ink for text, 12.5px, even padding. No bar down one side. An empty alert hides itself. Errors are discard, success is confirmed, a wait is needs.
@@ -473,11 +477,11 @@ The open message, with nothing around it.
 ### Zaur Music
 Music is the same frame with a different middle: the left column, a page on the canvas, and what is playing on the surface step.
 - **Left column:** Mail's own: 203px on the canvas behind a hairline, the wordmark at its head (the bird in its colours, "Zaur Music"), then `z-nav-row`s with 19px glyphs. Your playlists are a second group under a seam and a caption, without glyphs. The foot is the account's address in the mono and Sign out. The row for where you are sits on the selected step; with one of your own playlists open, that row is selected and Playlists above it is only bold. A phone has the tab row instead.
-- **Page:** the Title at its head, level with the wordmark, with the page's actions at the far end (one filled: Shuffle all, Play). A group on a page has the list heading (14px/500, strong) and, at its far end, a soft word for what else it shows ("See all", "Show all 12"). A shelf of covers is turned by the arrows in its heading or a swipe and draws no scrollbar. An order (Albums) is the segmented control.
+- **Page:** the Title at its head, level with the wordmark, with the page's actions at the far end (one filled: Shuffle all, Play). A group on a page has the list heading (14px/500, strong) and, at its far end, a soft word for what else it shows ("See all", "Show all 12"). Album and artist shelves scroll by swipe or by whole tiles using the heading arrows. The arrows appear only when content overflows and dim at either end. An order (Albums) is the segmented control.
 - **Song row:** the row (`z-line`): 35px, seams inset to the words, hover a 4% ink tint. An album's rows start with the track number in the mono; elsewhere a 24px cover, the title, then artist and album in a column of their own, and the time in the mono at the far end. Narrow (under 620px of list), a covered row is two lines beside a 36 to 40px cover. The playing row is the open row: the surface step, no seam against it, the title bold. The heart and the menu dots are faint glyphs until the row is under the pointer; a favourite's heart is the flagged pink, the one hue on the page that is not a cover.
 - **Tile:** a square cover over a 13px/600 name and a 12px muted line. An artist's tile is the same with a round picture. An album tile's play button is a small filled graphite square in the cover's corner, shown on hover.
 - **Entity head (album, artist, playlist):** the cover or picture, the name as the Headline, one caption line that starts with what it is ("Album · 2015 · 9 songs · 3:14"), then the actions. No label above the name.
-- **Player bar:** the surface step under a hairline, along the bottom. The song at the left, the transport over the seek bar in the middle, volume and the queue at the right. Play is the bar's one filled control, a 5px graphite square; a toggle that is on (shuffle, repeat, the queue) is pressed, on the selected step. While a song loads the play glyph breathes. A phone's bar is the song, Play and Next, with a 2px graphite line for progress along its top.
+- **Player bar:** the surface step under a hairline, along the bottom. The song at the left, the transport over the seek bar in the middle, volume and the queue at the right. Play is the bar's one filled control, a 5px graphite square; a toggle that is on (shuffle, repeat, the queue) is pressed, on the selected step. While a song loads the play glyph breathes. Position and volume use 3px tracks, growing to 5px during interaction. Hovering over the seek bar previews the time. Dragging shows the destination before release. A phone's bar is the song, Play and Next, with a 2px graphite line for progress along its top.
 - **Now playing:** beside the page on a wide screen (320px on the surface step behind a hairline), a full sheet on a phone, a floating panel (float-edge, 7px) in between. It is plain: the cover is the only colour, and nothing takes a tint from it. The song's title is 16px/700 in the side panel and 20px/700 in the sheet. The queue under it is rows on the same line, two lines beside a 32px cover, under an "Up next" list heading with Clear as a text button.
 - **Menus and cards (`Sheet`):** a native dialog on the surface step with the float-edge line and 7px radius; a song's menu hangs from its dots on a wide screen and rises from the bottom on a phone, square at the bottom edge.
 - **Status line:** Music's toast: the surface step, the float-edge line, 7px, 13px/500 in the ink, above the dock. It has no tone and so no dot.

@@ -42,6 +42,55 @@ img {
 }
 
 @layer components {
+	/* Position and volume use the same slim track and native keyboard controls. */
+	.player-range {
+		--thumb: 12px;
+		--weight: 3px;
+		appearance: none;
+		display: block;
+		width: 100%;
+		height: 28px;
+		margin: 0;
+		cursor: pointer;
+		background: linear-gradient(to right, var(--z-accent) var(--progress), var(--z-line) 0) center / 100% var(--weight) no-repeat;
+	}
+	.player-range::-webkit-slider-thumb {
+		appearance: none;
+		width: var(--thumb);
+		height: var(--thumb);
+		border-radius: 50%;
+		background: var(--z-accent);
+	}
+	.player-range::-moz-range-thumb {
+		width: var(--thumb);
+		height: var(--thumb);
+		border: 0;
+		border-radius: 50%;
+		background: var(--z-accent);
+	}
+	.player-range:is(:hover, :focus-visible, :active) {
+		--weight: 5px;
+	}
+	@media (pointer: coarse) {
+		.player-range {
+			--thumb: 16px;
+			height: 36px;
+		}
+		.sheet .player-range {
+			height: 44px;
+		}
+	}
+	@media (prefers-reduced-motion: no-preference) {
+		.player-range {
+			transition: background-size 120ms ease;
+		}
+	}
+	@media (forced-colors: active) {
+		.player-range {
+			appearance: auto;
+		}
+	}
+
 	.page {
 		max-width: 1760px;
 		margin: 0 auto;
@@ -152,16 +201,11 @@ img {
 		gap: 16px;
 		overflow-x: auto;
 		scroll-snap-type: x proximity;
-		scrollbar-width: thin;
-	}
-	/* Where the arrows in its heading turn the shelf, or a finger swipes it, there is no bar to draw under it. */
-	.section:has(.turn) .album-row {
 		scrollbar-width: none;
-	}
-	@media (pointer: coarse) {
-		.album-row {
-			scrollbar-width: none;
-		}
+		/* Keep keyboard outlines inside the scrollable area at every edge. */
+		margin: -4px;
+		padding: 4px;
+		scroll-padding: 4px;
 	}
 	.album-row > * {
 		scroll-snap-align: start;
@@ -230,11 +274,9 @@ img {
 		}
 		/* A press is felt: what is under the finger gives a little (scale, not transform: theirs stay). */
 		@media (pointer: coarse) {
-			.z-icon-btn:active:not(:disabled),
-			.btn-tactile:active:not(:disabled),
 			.album-row a:active,
 			.album-grid a:active {
-				scale: 0.94;
+				scale: 0.98;
 			}
 		}
 	}

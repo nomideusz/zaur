@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { formatTime, isStarred, player, toggleStar, wide } from '#lib/player.svelte';
+	import SeekBar from './SeekBar.svelte';
+	import { isStarred, player, toggleStar, wide } from '#lib/player.svelte';
 	import Cover from './Cover.svelte';
 	import Icon from './Icon.svelte';
 
@@ -10,14 +11,6 @@
 	 */
 	const song = $derived(player.current);
 	const progress = $derived(player.duration ? (player.time / player.duration) * 100 : 0);
-	// While the thumb is held the slider shows where it is; the audio seeks once, on release
-	// (`change` alone is not enough: a touch does not always fire it).
-	let drag = $state<number>();
-	const shown = $derived(drag ?? player.time);
-	function release() {
-		if (drag !== undefined) player.seek(drag);
-		drag = undefined;
-	}
 	// On a phone the bar is swiped: up for Now playing, sideways for the next or the last song.
 	let start: { x: number; y: number } | undefined;
 	function touch(event: TouchEvent) {
@@ -48,7 +41,7 @@
 			class="now"
 			type="button"
 			onclick={() => player.show()}
-			aria-label="Now playing: {song.title}{song.artist ? ` — ${song.artist}` : ''}. Open player"
+			aria-label="Now playing: {song.title}{song.artist ? ` — ${song.artist}` : ''}. {wide.current && player.panel ? 'Hide player' : 'Open player'}"
 		>
 			<Cover id={song.coverArt} size={96} class="w-11 shrink-0 !rounded-[3px]" />
 			<span class="text">
@@ -117,21 +110,7 @@
 		</div>
 
 		<div class="scrub wide">
-			<span class="z-mono">{formatTime(shown)}</span>
-			<input
-				type="range"
-				min="0"
-				max={player.duration || 0}
-				step="1"
-				value={shown}
-				aria-label="Position"
-				aria-valuetext="{formatTime(shown)} of {formatTime(player.duration)}"
-				oninput={(event) => (drag = Number(event.currentTarget.value))}
-				onchange={release}
-				onpointerup={release}
-				onpointercancel={release}
-			/>
-			<span class="z-mono">{formatTime(player.duration)}</span>
+			{#key song.id}<SeekBar />{/key}
 		</div>
 		</div>
 
@@ -150,7 +129,9 @@
 				<Icon name={silent ? 'mute' : 'volume'} />
 			</button>
 			<input
+				class="player-range"
 				type="range"
+				style:--progress="{(player.muted ? 0 : player.volume) * 100}%"
 				min="0"
 				max="1"
 				step="0.05"
@@ -166,7 +147,8 @@
 			class:on={wide.current && player.panel}
 			type="button"
 			aria-label="Queue"
-			title="Queue"
+			aria-expanded={wide.current ? player.panel : player.open}
+			title={wide.current && player.panel ? 'Hide queue' : 'Show queue'}
 			onclick={() => player.show()}
 		>
 			<Icon name="queue" />
@@ -276,26 +258,12 @@
 	.right {
 		display: contents;
 	}
-	.scrub {
-		display: flex;
-		flex: 1.4;
-		align-items: center;
-		gap: 10px;
-		color: var(--z-soft);
-		font-size: 12px;
-	}
-	.scrub input {
-		flex: 1;
-		min-width: 0;
-		accent-color: var(--z-accent);
-	}
 	.vol {
 		display: flex;
 		align-items: center;
 	}
 	.vol input {
 		width: 84px;
-		accent-color: var(--z-accent);
 	}
 	@media (pointer: coarse) {
 		.vol {
@@ -353,7 +321,6 @@
 		.center .scrub {
 			flex: none;
 			width: 100%;
-			margin-top: -2px;
 		}
 		.right {
 			display: flex;

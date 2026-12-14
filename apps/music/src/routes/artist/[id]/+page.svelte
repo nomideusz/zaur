@@ -70,10 +70,7 @@
 
 	{#await data.related then related}
 		{#if related.length}
-			<section class="section">
-				<div class="section-head"><h2>Fans also like</h2></div>
-				<ArtistRow artists={related} />
-			</section>
+			<ArtistRow title="Fans also like" artists={related} />
 		{/if}
 	{/await}
 

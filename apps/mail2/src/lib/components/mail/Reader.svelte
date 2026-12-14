@@ -23,6 +23,7 @@
 		loading: boolean;
 		error: unknown;
 		onRetry: () => void;
+		onShowKeys: () => void;
 		/** Every draft opens where a new message does, so no button rect travels with it. */
 		onCompose: (mode: 'reply' | 'replyAll' | 'forward', message: MessageDetail) => void;
 		/** Phone only: the reader is a screen there, so it needs a way back. */
@@ -59,6 +60,7 @@
 		loading,
 		error,
 		onRetry,
+		onShowKeys,
 		onCompose,
 		onBack,
 		onAction,
@@ -571,10 +573,20 @@
 		{/if}
 	{:else}
 		<div class="z-reader-state max-md:hidden">
-			<p class="z-reader-state-title">No message open</p>
-			<p>
-				Pick a conversation from the list<span class="pointer-coarse:hidden">, or move through it with <kbd class="z-kbd">j</kbd> <kbd class="z-kbd">k</kbd> and open with <kbd class="z-kbd">enter</kbd></span>.
-			</p>
+			<p class="z-reader-state-title">Choose a conversation</p>
+			<div class="mt-2 flex flex-wrap items-center gap-x-5 gap-y-2 text-[13px] pointer-coarse:hidden">
+				<span class="flex items-center gap-1"><kbd class="z-kbd">j</kbd><kbd class="z-kbd">k</kbd> Move</span>
+				<span class="flex items-center gap-1.5"><kbd class="z-kbd">↵</kbd> Open</span>
+				<button
+					type="button"
+					class="flex items-center gap-1.5 hover:text-[var(--z-ink)]"
+					aria-label="Keyboard shortcuts"
+					aria-haspopup="dialog"
+					onclick={onShowKeys}
+				>
+					<kbd class="z-kbd">?</kbd> <span class="underline underline-offset-3">Shortcuts</span>
+				</button>
+			</div>
 		</div>
 	{/if}
 </section>

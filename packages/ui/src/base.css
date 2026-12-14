@@ -138,15 +138,11 @@
 		font-size: 13px;
 		font-weight: 500;
 		line-height: 1;
-		transition:
-			background-color 120ms ease,
-			border-color 120ms ease,
-			color 120ms ease;
 		cursor: pointer;
 		user-select: none;
 	}
 
-	.btn-tactile:hover {
+	.btn-tactile:hover:where(:not(:disabled)) {
 		background: var(--z-tactile-bg-hover);
 		border-color: var(--z-tactile-border-hover);
 	}
@@ -170,7 +166,7 @@
 		font-weight: 600;
 	}
 
-	.btn-primary:hover {
+	.btn-primary:hover:where(:not(:disabled)) {
 		background: var(--z-accent-edge);
 		border-color: var(--z-accent-edge);
 	}
@@ -182,7 +178,7 @@
 	.btn-primary:disabled {
 		border-color: var(--z-hairline);
 		background: var(--z-sunken);
-		color: var(--z-faint);
+		color: var(--z-soft);
 	}
 
 	/*
@@ -265,13 +261,10 @@
 		border-radius: 4px;
 		background: transparent;
 		color: var(--z-muted);
-		transition:
-			background-color 120ms ease,
-			color 120ms ease;
 		cursor: pointer;
 	}
 
-	.z-icon-btn:hover {
+	.z-icon-btn:hover:where(:not(:disabled)) {
 		background: var(--z-sunken);
 		color: var(--z-ink);
 	}
@@ -279,6 +272,27 @@
 	.z-icon-btn:disabled {
 		opacity: 0.4;
 		cursor: default;
+	}
+
+	/* A short press and a softer release, without shifting adjacent controls. */
+	:is(.btn-tactile, .z-icon-btn) {
+		transition:
+			background-color 120ms ease,
+			border-color 120ms ease,
+			color 120ms ease,
+			scale 150ms var(--z-ease-out);
+	}
+
+	@media (prefers-reduced-motion: no-preference) {
+		.btn-tactile:active:not(:disabled),
+		.z-icon-btn:active:not(:disabled) {
+			scale: 0.98;
+			transition-duration: 65ms;
+		}
+
+		.z-icon-btn:active:not(:disabled) {
+			scale: 0.93;
+		}
 	}
 
 	/* The bordered group those buttons sit in; also the segmented filter's frame. */
@@ -430,6 +444,13 @@
 		color: var(--z-soft);
 	}
 
+	@media (hover: hover) {
+		.z-field:where(:not(:disabled, :focus-within, [aria-invalid='true'])):hover,
+		.z-search:not(:focus-within):hover {
+			border-color: var(--z-soft);
+		}
+	}
+
 	.z-field:focus,
 	.z-field:focus-within {
 		border-color: var(--z-accent);
@@ -437,13 +458,15 @@
 		box-shadow: 0 0 0 1px var(--z-accent);
 	}
 
-	.z-field[aria-invalid='true'] {
+	.z-field[aria-invalid='true'],
+	.z-field-row:has(> [aria-invalid='true']) {
 		border-color: var(--z-ch-discard-stroke);
 		background: var(--z-ch-discard-hover);
 		color: var(--z-ch-discard-ink);
 	}
 
-	.z-field[aria-invalid='true']:focus {
+	.z-field[aria-invalid='true']:focus-within,
+	.z-field-row:has(> [aria-invalid='true']):focus-within {
 		box-shadow: 0 0 0 1px var(--z-ch-discard-stroke);
 	}
 
@@ -472,7 +495,19 @@
 		width: 15px;
 		height: 15px;
 		flex-shrink: 0;
-		color: var(--z-faint);
+		color: var(--z-soft);
+		transition: color 120ms ease;
+	}
+
+	.z-field-row:focus-within > svg,
+	.z-search:focus-within > svg {
+		color: var(--z-ink);
+	}
+
+	@media (pointer: coarse) {
+		.z-field-row {
+			min-height: 44px;
+		}
 	}
 
 	.z-field-row-input {
@@ -894,7 +929,7 @@
 		border: 1px solid var(--z-line);
 		border-radius: 5px;
 		cursor: text;
-		transition: border-color 120ms ease;
+		transition: border-color 120ms ease, box-shadow 120ms ease;
 	}
 
 	.z-search:focus-within {

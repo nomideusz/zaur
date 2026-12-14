@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { formatTime, isStarred, player, toggleStar } from '#lib/player.svelte';
+	import SeekBar from './SeekBar.svelte';
+	import { isStarred, player, toggleStar } from '#lib/player.svelte';
 	import Cover from './Cover.svelte';
 	import Icon from './Icon.svelte';
 	import Lyrics from './Lyrics.svelte';
@@ -15,14 +16,6 @@
 	let dialog = $state<HTMLDialogElement>();
 	function close() {
 		player.open = false;
-	}
-	// While the thumb is held the slider shows where it is; the audio seeks once, on release
-	// (`change` alone is not enough: a touch does not always fire it).
-	let drag = $state<number>();
-	const shown = $derived(drag ?? player.time);
-	function release() {
-		if (drag !== undefined) player.seek(drag);
-		drag = undefined;
 	}
 	// Full screen on a phone it is pulled down to close, from its top or a body scrolled to the top.
 	let body = $state<HTMLElement>();
@@ -114,24 +107,7 @@
 						</button>
 					</div>
 
-					<input
-						class="scrub"
-						type="range"
-						min="0"
-						max={player.duration || 0}
-						step="1"
-						value={shown}
-						aria-label="Position"
-						aria-valuetext="{formatTime(shown)} of {formatTime(player.duration)}"
-						oninput={(event) => (drag = Number(event.currentTarget.value))}
-						onchange={release}
-						onpointerup={release}
-						onpointercancel={release}
-					/>
-					<div class="times z-mono">
-						<span>{formatTime(shown)}</span>
-						<span>{formatTime(player.duration)}</span>
-					</div>
+					{#key song.id}<SeekBar stacked />{/key}
 
 					<div class="transport">
 						<button
@@ -186,7 +162,9 @@
 								<Icon name={silent ? 'mute' : 'volume'} />
 							</button>
 							<input
+								class="player-range"
 								type="range"
+								style:--progress="{(player.muted ? 0 : player.volume) * 100}%"
 								min="0"
 								max="1"
 								step="0.05"
@@ -318,17 +296,6 @@
 	.starred {
 		color: var(--z-ch-flagged-solid);
 	}
-	.scrub {
-		width: 100%;
-		margin-top: 18px;
-		accent-color: var(--z-accent);
-	}
-	.times {
-		display: flex;
-		justify-content: space-between;
-		color: var(--z-soft);
-		font-size: 12px;
-	}
 	.transport {
 		display: flex;
 		align-items: center;
@@ -347,7 +314,6 @@
 	.volume input {
 		flex: 1;
 		min-width: 0;
-		accent-color: var(--z-accent);
 	}
 	/* A toggle that is on is pressed: one step darker, as a pressed segment is. */
 	.on,

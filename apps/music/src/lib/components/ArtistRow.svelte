@@ -1,20 +1,21 @@
 <script lang="ts">
 	import type { RelatedArtist } from '#lib/types';
+	import Shelf from './Shelf.svelte';
 	import Icon from './Icon.svelte';
 
 	/**
 	 * A shelf of artists: one the library has opens its page, any other a search with its albums to add.
 	 * A person's picture is round and a record's is square (DESIGN.md's one content shape): the shape says which.
 	 */
-	let { artists }: { artists: RelatedArtist[] } = $props();
+	let { title, artists }: { title: string; artists: RelatedArtist[] } = $props();
 
 	const caption = (a: RelatedArtist) =>
 		a.id ? 'In the library' : a.like?.length ? `Like ${a.like.slice(0, 2).join(' and ')}` : 'To add';
 </script>
 
-<div class="album-row">
+<Shelf {title}>
 	{#each artists as artist (artist.name)}
-		<a class="artist" href={artist.id ? `/artist/${artist.id}` : `/search?q=${encodeURIComponent(artist.name)}`}>
+		<a class="artist" title={artist.name} href={artist.id ? `/artist/${artist.id}` : `/search?q=${encodeURIComponent(artist.name)}`}>
 			<span class="picture">
 				{#if artist.picture}
 					<img src={artist.picture} alt="" loading="lazy" decoding="async" />
@@ -26,7 +27,7 @@
 			<span class="by">{caption(artist)}</span>
 		</a>
 	{/each}
-</div>
+</Shelf>
 
 <style>
 	.artist {

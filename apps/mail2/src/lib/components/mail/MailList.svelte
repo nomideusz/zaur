@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { MediaQuery } from 'svelte/reactivity';
 	import { online } from 'svelte/reactivity/window';
 	import { Menu } from '@ark-ui/svelte/menu';
 	import { Portal } from '@ark-ui/svelte/portal';
@@ -107,6 +108,13 @@
 
 	let listContainer = $state<HTMLDivElement | undefined>();
 
+	// There is no hover to reveal a checkbox on touch. Select exposes the
+	// boxes before the first tap. Replacing the selection (including a folder
+	// change or clearing the last tick) hands control back to the count.
+	const touchList = new MediaQuery('(max-width: 767px), (hover: none), (pointer: coarse)');
+	let selecting = $derived(selection.size > 0);
+	const tapToSelect = $derived(touchList.current && selecting);
+
 	const flatRows = $derived((groups ?? []).flatMap((group) => group.rows));
 	const selectedRows = $derived(flatRows.filter((row) => selection.has(row.threadId)));
 	/** Toggles act on the majority state: all-read selection → "Mark unread". */
@@ -186,7 +194,12 @@
 
 	// An empty label is not an empty folder: "Inbox zero" over a filtered inbox would lie.
 	const emptyCopy = $derived(
-		filter === 'attachment'
+		filter === 'unseen'
+			? {
+					title: 'No unread messages',
+					hint: `You’re caught up in ${mailbox?.name ?? 'this folder'}.`
+				}
+			: filter === 'attachment'
 			? {
 					title: 'Nothing with an attachment',
 					hint: `No message in ${mailbox?.name ?? 'this folder'} has a file attached.`
@@ -246,7 +259,7 @@
 		can be done with the ticked ones. The two swap in place, the same height,
 		so the rows never move under the pointer that ticked them. Nothing else
 		lives here: the folder is named in the sidebar, the filter sits on the
-		first day's line, and a message's own actions are in the reader and on the keys.
+		sticky date line, and a message's own actions are in the reader and on the keys.
 		A phone has PhoneMailBar for both.
 	-->
 	{#if selection.size > 0}
@@ -337,12 +350,15 @@
 						onclick={() => {
 							draft = '';
 							onSearch('');
+							searchEl?.focus();
 						}}
 					>
 						<svg class="size-3" viewBox="0 0 16 16" fill="none" aria-hidden="true">
 							<path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
 						</svg>
 					</button>
+				{:else}
+					<kbd class="z-kbd shrink-0" aria-hidden="true">/</kbd>
 				{/if}
 			</label>
 			<NewAction site="head" />
@@ -352,8 +368,8 @@
 	<!-- Scrollable list -->
 	<div
 		bind:this={listContainer}
-		class="min-h-0 flex-1 overflow-y-auto pb-3 [scroll-padding-top:40px] overscroll-contain"
-		data-selecting={selection.size > 0 ? 'true' : undefined}
+		class="min-h-0 flex-1 overflow-y-auto pb-3 [scroll-padding-top:44px] overscroll-contain"
+		data-selecting={selection.size || tapToSelect ? 'true' : undefined}
 	>
 		{#if error}
 			<div class="z-list-state" role="alert">
@@ -423,20 +439,27 @@
 					</div>
 				</div>
 			{/if}
-			{#each groups as group, at (group.label)}
-				<!-- The day: stays put while its own rows scroll under it. The first one
-				     carries the filter: what the list is showing of the folder. -->
-				<div class="z-list-day">
-					<span aria-hidden="true">{group.label}</span>
-					{#if at === 0 && !searchQuery}
-						<!-- A phone's bar has the same menu. -->
-						<span class="inline-flex max-md:hidden">
-							<FilterMenu {filter} {onFilter} {counts} unseen={mailbox?.unread ?? 0} />
-						</span>
-					{/if}
-				</div>
-
+			<!-- One sticky set of controls shared by every day, including after scrolling. -->
+			<div class="z-list-tools">
+				{#if touchList.current && !selection.size}
+					<button
+						type="button"
+						class="z-select-mode"
+						aria-pressed={tapToSelect}
+						onclick={() => (selecting = !selecting)}
+					>
+						{tapToSelect ? 'Cancel' : 'Select'}
+					</button>
+				{/if}
+				{#if !searchQuery}
+					<span class="inline-flex max-md:hidden">
+						<FilterMenu {filter} {onFilter} {counts} unseen={mailbox?.unread ?? 0} />
+					</span>
+				{/if}
+			</div>
+			{#each groups as group (group.label)}
 				<div role="list" aria-label={group.label}>
+					<div class="z-list-day" aria-hidden="true">{group.label}</div>
 					{#each group.rows as row (row.threadId)}
 						{@const isCursor = row.threadId === cursorId}
 						{@const isOpen = row.threadId === openThreadId}
@@ -446,7 +469,7 @@
 							selection step; open sits one step lighter, edge to edge, the same
 							ground as the reading panel it opened into; the keyboard cursor is the
 							focus ring over whatever the row already wears; rest is the ground.
-							Unread is a dot and weight. The row takes a click anywhere on it; the
+							Unread is a dot. The row takes a click anywhere on it; the
 							keyboard and a screen reader have the button laid over it.
 						-->
 						<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
@@ -455,8 +478,8 @@
 							data-state={isSelected ? 'selected' : isOpen ? 'open' : isCursor ? 'cursor' : 'rest'}
 							data-unread={row.unread ? 'true' : 'false'}
 							class="z-row"
-							onclick={() => onOpen(row.threadId)}
-							draggable={viewport.compact ? undefined : true}
+							onclick={() => tapToSelect ? onToggleSelect(row.threadId) : onOpen(row.threadId)}
+							draggable={viewport.compact || tapToSelect ? undefined : true}
 							ondragstart={(event) => event.dataTransfer?.setData('text/x-zaur-thread', row.threadId)}
 							role="listitem"
 						>
@@ -464,7 +487,8 @@
 								type="button"
 								class="z-row-open"
 								tabindex={row.threadId === focusId ? 0 : -1}
-								aria-label={rowLabel(row)}
+								aria-label={tapToSelect ? `Select ${rowLabel(row)}` : rowLabel(row)}
+								aria-pressed={tapToSelect ? isSelected : undefined}
 								aria-current={isOpen ? 'true' : undefined}
 							></button>
 
@@ -500,9 +524,9 @@
 									<span class="z-row-preview truncate">{row.preview}</span>
 								{/if}
 								{#if row.hasAttachment || row.important || row.starred}
-									<span class="z-row-marks" class:z-row-marks-clip={!row.important && !row.starred}>
+									<span class="z-row-marks">
 										{#if row.hasAttachment}
-											<NavIcon name="clip" class="z-row-clip size-[14px] text-[var(--z-soft)]" />
+											<NavIcon name="clip" class="size-[14px] text-[var(--z-soft)]" />
 										{/if}
 										{#if row.important}
 											<NavIcon name="important" class="size-[14px] text-[var(--z-ch-needs-stroke)]" />
@@ -540,15 +564,56 @@
 		padding: 13px 14px 0;
 	}
 
+	/* The tools sit on the same baseline as the date, without taking a row. */
+	.z-list-tools {
+		position: sticky;
+		top: 0;
+		z-index: calc(var(--z-splitter) + 1);
+		display: flex;
+		align-items: baseline;
+		gap: 16px;
+		width: fit-content;
+		height: 0;
+		margin-left: auto;
+		padding-right: 14px;
+		line-height: 20px;
+	}
+
+	.z-list-tools > span,
+	.z-select-mode {
+		margin-top: 15px;
+	}
+
+	.z-select-mode {
+		position: relative;
+		font-size: 13px;
+		font-weight: 500;
+		color: var(--z-muted);
+	}
+
+	@media (min-width: 768px) {
+		.z-select-mode + span {
+			padding-left: 14px;
+			border-left: 1px solid var(--z-line);
+		}
+	}
+
+	.z-select-mode::after {
+		content: '';
+		position: absolute;
+		inset: -13px -7px -9px;
+	}
+
+	.z-select-mode[aria-pressed='true'] {
+		color: var(--z-ink);
+		font-weight: 600;
+	}
+
 	/* The day heading. More room above it than below: it belongs to the rows under it. */
 	.z-list-day {
 		position: sticky;
 		top: 0;
-		z-index: 5;
-		display: flex;
-		align-items: baseline;
-		justify-content: space-between;
-		gap: 12px;
+		z-index: var(--z-splitter);
 		padding: 15px 14px 7px;
 		background: var(--z-canvas);
 		font-size: 14px;
@@ -575,6 +640,7 @@
 		line-height: 1.5;
 		color: var(--z-muted);
 		max-width: 34em;
+		overflow-wrap: anywhere;
 	}
 
 	.z-list-state-title {
@@ -645,7 +711,9 @@
 
 	.z-row-check {
 		position: absolute;
-		inset: -9px auto -9px -6px;
+		inset: 50% auto auto -6px;
+		height: 35px;
+		transform: translateY(-50%);
 		display: flex;
 		align-items: center;
 		width: 34px;
@@ -687,24 +755,9 @@
 		color: var(--z-soft);
 	}
 
-	/*
-	 * That a message carries a file is the reader's to say; the row says it only
-	 * where it has the width. A row whose only mark is that one has no marks
-	 * here at all, so its subject runs to the seam's end.
-	 */
-	.z-row-marks :global(.z-row-clip),
-	.z-row-marks.z-row-marks-clip {
-		display: none;
-	}
-
 	@container (min-width: 620px) {
-		.z-row-preview,
-		.z-row-marks :global(.z-row-clip) {
+		.z-row-preview {
 			display: block;
-		}
-
-		.z-row-marks.z-row-marks-clip {
-			display: flex;
 		}
 
 		.z-row-what > :first-child {
@@ -776,6 +829,17 @@
 		}
 	}
 
+	@media (pointer: coarse) {
+		.z-row {
+			min-height: 44px;
+			font-size: 14px;
+		}
+
+		.z-row:has(.z-row-open:active) {
+			background: var(--z-selected);
+		}
+	}
+
 	/* A phone: a fingertip's height, the sender over the subject, the time at the far end. */
 	@media (max-width: 767px) {
 		.z-row {
@@ -805,17 +869,10 @@
 			color: var(--z-muted);
 		}
 
-		/* Two lines leave the second one room for it. */
-		.z-row-marks :global(.z-row-clip) {
-			display: block;
-		}
-
-		.z-row-marks.z-row-marks-clip {
-			display: flex;
-		}
-
 		.z-row-check {
-			inset: -6px -10px -6px auto;
+			inset: 50% -10px auto auto;
+			/* The whole row toggles on touch. Centre the check on the time line. */
+			height: 34px;
 			justify-content: flex-end;
 			width: 44px;
 			padding: 0 10px 0 0;
@@ -829,6 +886,10 @@
 	}
 
 	@media (prefers-reduced-motion: no-preference) {
+		.z-row {
+			transition: background-color 100ms ease;
+		}
+
 		.z-bulk {
 			animation: z-bulk-in 160ms cubic-bezier(0.16, 1, 0.3, 1);
 		}

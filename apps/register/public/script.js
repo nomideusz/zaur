@@ -27,7 +27,10 @@ const registerTagline = document.getElementById('register-tagline');
 const applyIntro = document.getElementById('apply-intro');
 const applyPanel = document.getElementById('apply-panel');
 const applyForm = document.getElementById('apply-form');
-const applySelectedEmail = document.getElementById('apply-selected-email');
+const addressPicker = document.getElementById('address-picker');
+const addressChoice = document.getElementById('address-choice');
+const changeAddress = document.getElementById('change-address');
+const availability = document.getElementById('availability');
 const applyError = document.getElementById('apply-error');
 const applySuccess = document.getElementById('apply-success');
 const applyCaptchaQuestion = document.getElementById('apply-captcha-question');
@@ -42,12 +45,9 @@ let hasMagicLinkInvitation = false;
 let inviteToken = '';
 let inviteEmail = '';
 let debounceTimer = null;
-let currentUsername = '';
 let selectedResult = null;
 let checkAbortController = null;
 let cachedDomains = [];
-let availabilityMap = new Map();
-let mountedListUsername = '';
 
 const STRENGTH_LABELS = ['Weak', 'Fair', 'Good', 'Strong', 'Very strong'];
 
@@ -73,8 +73,9 @@ function getPasswordStrength(password) {
 
 function updateStrengthBar() {
   const { score, label } = getPasswordStrength(passwordInput.value);
-  strengthFill.dataset.score = passwordInput.value ? String(score) : '';
-  strengthLabel.textContent = passwordInput.value ? label : '';
+  const length = passwordInput.value.length;
+  strengthFill.dataset.score = !length ? '' : length < 8 ? '0' : String(score);
+  strengthLabel.textContent = length < 8 ? 'At least 8 characters' : `Password strength: ${label.toLowerCase()}`;
 }
 
 function showFormError(message) {
@@ -105,166 +106,41 @@ function validateLocalUsername(value) {
   return { valid: true, username: normalized };
 }
 
-function renderStatus(status, isSelected) {
-  if (status === 'checking') {
-    return '<span class="z-result-status" aria-label="Checking"><span class="z-spinner" aria-hidden="true"></span></span>';
-  }
-  if (status === 'available') {
-    return `<span class="z-result-status available">${isSelected ? 'Selected' : 'Available'}</span>`;
-  }
-  if (status === 'taken') {
-    return '<span class="z-result-status taken">Taken</span>';
-  }
-  return '';
-}
-
 function sortedDomains() {
   return [...cachedDomains].sort((a, b) => a.name.localeCompare(b.name));
 }
 
-function updateDomainPickLabel(statuses) {
-  const label = resultsContainer.querySelector('.z-domain-pick-label');
-  if (!label) return;
-  const availableCount = cachedDomains.filter((d) => statuses.get(d.id) === 'available').length;
-  label.textContent = availableCount
-    ? `${availableCount} of ${cachedDomains.length} free`
-    : 'Checking which are free…';
-}
-
-function domainOptionMarkup(d, query, status, isSelected) {
-  const isTaken = status === 'taken';
-  const isAvailable = status === 'available';
-  const safeQuery = escapeHtml(query);
-  const tag = isAvailable ? 'button' : 'div';
-
-  return `
-    <${tag} type="${isAvailable ? 'button' : undefined}" role="${isAvailable ? 'option' : 'presentation'}" aria-selected="${isSelected ? 'true' : 'false'}" class="z-domain-option ${isAvailable ? 'available' : ''} ${isTaken ? 'taken' : ''} ${isSelected ? 'selected' : ''}"
-         data-domain-id="${d.id}"
-         data-domain="${escapeHtml(d.name)}"
-         data-available="${isAvailable}">
-      <span class="z-domain-option__addr"><span class="z-result-name">${safeQuery}</span><span class="z-result-tld">@${escapeHtml(d.name)}</span></span>
-      <span class="z-domain-option__status">${renderStatus(status, isSelected)}</span>
-    </${tag}>`;
-}
-
-function bindDomainOptions(root = resultsContainer) {
-  root.querySelectorAll('.z-domain-option.available').forEach((option) => {
-    if (option.dataset.bound === 'true') return;
-    option.dataset.bound = 'true';
-    option.addEventListener('click', () => selectDomain(option));
-  });
-}
-
-function updateDomainOptionElement(option, query, status, isSelected) {
-  const isTaken = status === 'taken';
-  const isAvailable = status === 'available';
-  const wasAvailable = option.classList.contains('available');
-  const nameEl = option.querySelector('.z-result-name');
-  const statusEl = option.querySelector('.z-domain-option__status');
-
-  if (nameEl) nameEl.textContent = query;
-  if (statusEl) statusEl.innerHTML = renderStatus(status, isSelected);
-
-  option.classList.toggle('available', isAvailable);
-  option.classList.toggle('taken', isTaken);
-  option.classList.toggle('selected', isSelected);
-  option.dataset.available = String(isAvailable);
-  option.setAttribute('aria-selected', isSelected ? 'true' : 'false');
-
-  if (isAvailable && !wasAvailable) {
-    const replacement = document.createElement('button');
-    replacement.type = 'button';
-    replacement.className = option.className;
-    replacement.dataset.domainId = option.dataset.domainId;
-    replacement.dataset.domain = option.dataset.domain;
-    replacement.dataset.available = 'true';
-    replacement.setAttribute('role', 'option');
-    replacement.setAttribute('aria-selected', isSelected ? 'true' : 'false');
-    replacement.innerHTML = option.innerHTML;
-    option.replaceWith(replacement);
-    replacement.dataset.bound = 'true';
-    replacement.addEventListener('click', () => selectDomain(replacement));
-    return replacement;
-  }
-
-  if (!isAvailable && wasAvailable) {
-    const replacement = document.createElement('div');
-    replacement.className = option.className;
-    replacement.dataset.domainId = option.dataset.domainId;
-    replacement.dataset.domain = option.dataset.domain;
-    replacement.dataset.available = 'false';
-    replacement.setAttribute('role', 'presentation');
-    replacement.setAttribute('aria-selected', 'false');
-    replacement.innerHTML = option.innerHTML;
-    option.replaceWith(replacement);
-    return replacement;
-  }
-
-  return option;
-}
-
-function mountDomainList(query, statuses) {
-  const domains = sortedDomains();
-  resultsContainer.innerHTML = `
-    <p class="z-caption z-domain-pick-label mb-1.5"></p>
-    <div class="z-domain-pick-grid z-domain-pick" role="listbox" aria-label="Available addresses">${domains
-      .map((d) => {
-        const status = statuses.get(d.id) || 'pending';
-        const isSelected = selectedResult?.domainId === d.id;
-        return domainOptionMarkup(d, query, status, isSelected);
-      })
-      .join('')}</div>`;
-  mountedListUsername = query;
-  updateDomainPickLabel(statuses);
-  bindDomainOptions();
-}
-
-function patchDomainList(query, statuses) {
-  const list = resultsContainer.querySelector('.z-domain-pick');
-  if (!list) {
-    mountDomainList(query, statuses);
-    return;
-  }
-
-  updateDomainPickLabel(statuses);
-
-  for (const domain of sortedDomains()) {
-    const status = statuses.get(domain.id) || 'pending';
-    const isSelected = selectedResult?.domainId === domain.id;
-    let option = list.querySelector(`[data-domain-id="${domain.id}"]`);
-    if (!option) continue;
-    option = updateDomainOptionElement(option, query, status, isSelected);
-  }
-}
-
 function renderExtensionList() {
-  mountedListUsername = '';
-  if (!cachedDomains.length) {
-    resultsContainer.innerHTML = '<p class="z-caption">No domains available.</p>';
-    return;
-  }
-
+  availability.textContent = cachedDomains.length ? 'Type a name to check availability' : 'No domains available.';
   resultsContainer.innerHTML = `
-    <p class="z-caption mb-1.5">Type a name to see where it's free</p>
     <ul class="flex flex-wrap gap-1.5">${sortedDomains()
-      .map((d) => `<li class="rounded-[3px] border border-[var(--z-hairline)] bg-[var(--z-sunken)] px-2 py-0.5 font-mono text-[11px] text-[var(--z-soft)]">@${escapeHtml(d.name)}</li>`)
+      .map((d) => `<li class="rounded-[3px] border border-[var(--z-hairline)] px-2 py-0.5 font-mono text-[11px] text-[var(--z-muted)]">@${escapeHtml(d.name)}</li>`)
       .join('')}</ul>`;
 }
 
-function renderSearchResults(query, statuses) {
-  if (!cachedDomains.length) {
-    mountedListUsername = '';
-    resultsContainer.innerHTML = '<p class="z-caption">No domains available.</p>';
-    return;
+// One live status for the whole check. Keep the rows in place while typing,
+// but never offer an address until this exact name has been checked.
+function renderAddresses(username, results) {
+  const available = new Set(results?.filter((r) => r.available).map((r) => r.domainId));
+  const canChoose = !applyMode || applicationsEnabled;
+  availability.textContent = !results ? 'Checking availability…'
+    : !available.size ? 'All taken. Try another name.'
+    : `${available.size} of ${cachedDomains.length} available`;
+  const list = document.createElement('div');
+  list.className = 'z-domain-pick';
+  for (const domain of sortedDomains()) {
+    const free = available.has(domain.id);
+    const row = document.createElement('button');
+    row.type = 'button';
+    row.disabled = !free || !canChoose;
+    row.className = 'z-domain-option' + (!results ? '' : free ? ' available' : ' taken');
+    row.innerHTML = `
+      <span class="z-domain-option__addr"><span class="z-result-name">${escapeHtml(username)}</span><span class="z-result-tld">@${escapeHtml(domain.name)}</span></span>
+      <span class="z-result-status">${!results ? '' : free ? 'Available' : 'Taken'}</span>`;
+    if (!row.disabled) row.addEventListener('click', () => selectDomain(username, domain));
+    list.append(row);
   }
-
-  if (!resultsContainer.querySelector('.z-domain-pick')) {
-    mountDomainList(query, statuses);
-    return;
-  }
-
-  mountedListUsername = query;
-  patchDomainList(query, statuses);
+  resultsContainer.replaceChildren(list);
 }
 
 function applyInvitationUi() {
@@ -275,36 +151,20 @@ function applyInvitationUi() {
   }
 }
 
-function syncSelectedEmail() {
-  if (!selectedResult || !currentUsername) return;
-  const email = `${currentUsername}@${selectedResult.domain}`;
-  selectedEmailLabel.textContent = email;
-  applySelectedEmail.textContent = email;
-  if (loginEmailInput) loginEmailInput.value = email;
-}
-
-function hideCreatePanels() {
-  registerPanel.classList.remove('is-visible');
-  applyPanel.classList.remove('is-visible');
-}
-
 function configureFormForPasswordManagers() {
   const loginUrl = window.ZaurSite?.loginUrl(window.ZAUR_SITE) || 'https://mail.zaur.app/signin';
   registerForm.action = loginUrl;
   registerForm.method = 'post';
 }
 
-function selectDomain(row) {
-  document.querySelectorAll('.z-domain-option').forEach((r) => r.classList.remove('selected'));
-  row.classList.add('selected');
-
-  selectedResult = {
-    domainId: row.dataset.domainId,
-    domain: row.dataset.domain,
-  };
-
-  selectedDomainId.value = selectedResult.domainId;
-  syncSelectedEmail();
+function selectDomain(username, domain) {
+  selectedResult = { username, domainId: domain.id };
+  selectedDomainId.value = domain.id;
+  const email = `${username}@${domain.name}`;
+  selectedEmailLabel.textContent = email;
+  loginEmailInput.value = email;
+  addressPicker.classList.add('z-hidden');
+  addressChoice.classList.remove('z-hidden');
 
   const panel = applyMode ? applyPanel : registerPanel;
   panel.classList.add('is-visible');
@@ -315,105 +175,82 @@ function selectDomain(row) {
     applyForm.classList.remove('z-hidden');
     applySubmitBtn.disabled = false;
     applySubmitLabel.textContent = 'Send application';
+    document.getElementById('apply-captcha-answer').value = '';
     loadApplyCaptcha();
   } else {
     hideFormError();
     if (!hasMagicLinkInvitation) {
+      document.getElementById('captcha-answer').value = '';
       loadCaptcha();
     }
     applyInvitationUi();
   }
 
-  if (currentUsername) {
-    const statuses = new Map(
-      cachedDomains.map((d) => [d.id, availabilityMap.get(d.id) || 'pending']),
-    );
-    patchDomainList(currentUsername, statuses);
-  }
-  if (window.matchMedia('(max-width: 767px)').matches) {
-    panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-  }
-
-  if (applyMode) {
-    document.getElementById('apply-name').focus();
-  } else {
-    passwordInput.focus();
-  }
+  (applyMode ? document.getElementById('apply-name') : passwordInput).focus();
 }
 
-function updateView() {
-  const { valid, hint, username } = validateLocalUsername(usernameInput.value);
-  validationHint.textContent = hint;
+changeAddress.addEventListener('click', () => {
+  addressChoice.classList.add('z-hidden');
+  addressPicker.classList.remove('z-hidden');
+  registerPanel.classList.remove('is-visible');
+  applyPanel.classList.remove('is-visible');
+  selectedResult = null;
+  selectedDomainId.value = '';
+  loginEmailInput.value = '';
+  usernameInput.focus();
+  usernameInput.select();
+});
 
-  if (!username) {
-    hideCreatePanels();
-    selectedResult = null;
-    availabilityMap.clear();
-    mountedListUsername = '';
+function updateView() {
+  clearTimeout(debounceTimer);
+  checkAbortController?.abort();
+  const { valid, hint, username } = validateLocalUsername(usernameInput.value);
+  if (!cachedDomains.length) return;
+  validationHint.textContent = hint || '';
+  usernameInput.setAttribute('aria-invalid', String(!!hint));
+  if (!valid) {
     renderExtensionList();
     return;
   }
 
-  currentUsername = username;
-  if (selectedResult) syncSelectedEmail();
-
-  const statuses = new Map();
-  for (const d of cachedDomains) {
-    if (valid) {
-      statuses.set(d.id, availabilityMap.get(d.id) || 'checking');
-    } else {
-      statuses.set(d.id, 'pending');
-    }
-  }
-
-  renderSearchResults(username, statuses);
-
-  if (!valid) {
-    hideCreatePanels();
-    selectedResult = null;
-    return;
-  }
-
-  clearTimeout(debounceTimer);
+  renderAddresses(username);
   debounceTimer = setTimeout(() => checkAvailability(username), 250);
 }
 
 async function checkAvailability(username) {
-  if (checkAbortController) {
-    checkAbortController.abort();
-  }
   checkAbortController = new AbortController();
-
-  availabilityMap = new Map(cachedDomains.map((d) => [d.id, 'checking']));
-  renderSearchResults(username, availabilityMap);
-
+  const { signal } = checkAbortController;
   try {
     const res = await fetch('/api/check-username', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ username }),
-      signal: checkAbortController.signal,
+      signal,
     });
-
     const data = await res.json();
-
+    if (signal.aborted) return;
     if (!res.ok) {
-      validationHint.textContent = data.error || 'Check failed.';
-      availabilityMap.clear();
-      renderSearchResults(username, new Map(cachedDomains.map((d) => [d.id, 'pending'])));
+      showCheckError(data.error || 'Unable to check availability.');
       return;
     }
-
-    currentUsername = data.username;
-    availabilityMap = new Map(
-      data.results.map((r) => [r.domainId, r.available ? 'available' : 'taken']),
-    );
-    renderSearchResults(currentUsername, availabilityMap);
-  } catch (err) {
-    if (err.name !== 'AbortError') {
-      validationHint.textContent = 'Unable to check availability.';
-    }
+    renderAddresses(data.username, data.results);
+  } catch {
+    if (!signal.aborted) showCheckError('Unable to check availability.');
   }
+}
+
+function showCheckError(message, retryCheck = updateView) {
+  availability.textContent = '';
+  validationHint.textContent = message;
+  const retry = document.createElement('button');
+  retry.type = 'button';
+  retry.className = 'btn-tactile';
+  retry.textContent = 'Try again';
+  retry.onclick = () => {
+    usernameInput.focus();
+    retryCheck();
+  };
+  resultsContainer.replaceChildren(retry);
 }
 
 async function loadCaptcha() {
@@ -459,6 +296,7 @@ registerForm.addEventListener('submit', async (e) => {
     return;
   }
 
+  changeAddress.disabled = true;
   submitBtn.disabled = true;
   submitLabel.textContent = 'Creating account…';
 
@@ -467,8 +305,7 @@ registerForm.addEventListener('submit', async (e) => {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        username: currentUsername,
-        domainId: selectedResult.domainId,
+        ...selectedResult,
         inviteToken: inviteTokenInput.value,
         inviteEmail: inviteEmailInput.value,
         password: passwordInput.value,
@@ -521,6 +358,8 @@ registerForm.addEventListener('submit', async (e) => {
     showFormError('Network error. Please try again.');
     submitBtn.disabled = false;
     submitLabel.textContent = 'Create account';
+  } finally {
+    changeAddress.disabled = false;
   }
 });
 
@@ -538,6 +377,7 @@ applyForm?.addEventListener('submit', async (e) => {
   const message = document.getElementById('apply-message').value.trim();
   const captchaAnswer = document.getElementById('apply-captcha-answer').value;
 
+  changeAddress.disabled = true;
   applySubmitBtn.disabled = true;
   applySubmitLabel.textContent = 'Sending…';
 
@@ -546,8 +386,7 @@ applyForm?.addEventListener('submit', async (e) => {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        username: currentUsername,
-        domainId: selectedResult.domainId,
+        ...selectedResult,
         name,
         contactEmail,
         message,
@@ -578,6 +417,8 @@ applyForm?.addEventListener('submit', async (e) => {
     showApplyError('Network error. Please try again.');
     applySubmitBtn.disabled = false;
     applySubmitLabel.textContent = 'Send application';
+  } finally {
+    changeAddress.disabled = false;
   }
 });
 
@@ -590,7 +431,7 @@ function showRegisterFlow() {
 function enterApplyMode() {
   applyMode = true;
   invitationReady = true;
-  // Swap the password panel out of the split grid for the application panel.
+  // Without an invitation the picker leads to an application when requests are open.
   registerPanel.classList.add('z-hidden');
   applyPanel.classList.remove('z-hidden');
   if (registerTagline) registerTagline.textContent = 'Find your address';
@@ -599,7 +440,7 @@ function enterApplyMode() {
       const body = document.getElementById('apply-intro-body');
       if (body) {
         body.textContent =
-          'Registration is currently invite-only and applications are closed for now — check back soon.';
+          'Applications are closed. You can still check which addresses are available.';
       }
     }
     applyIntro.classList.remove('z-hidden');
@@ -664,23 +505,33 @@ async function init() {
     return;
   }
 
-  resultsContainer.innerHTML = '<p class="z-caption">Loading domains…</p>';
+  await loadDomains();
+}
+
+async function loadDomains() {
+  resultsContainer.replaceChildren();
+  validationHint.textContent = '';
+  availability.textContent = 'Loading domains…';
 
   try {
     const domainsRes = await fetch('/api/domains');
     const { domains } = await domainsRes.json();
+    if (!domainsRes.ok || !Array.isArray(domains)) {
+      showCheckError('Unable to load domains.', loadDomains);
+      return;
+    }
     cachedDomains = domains;
 
     const params = new URLSearchParams(window.location.search);
     const q = params.get('q');
-    if (q) {
-      usernameInput.value = q;
+    if (q && !usernameInput.value) usernameInput.value = q;
+    if (cachedDomains.length && usernameInput.value) {
       updateView();
     } else {
       renderExtensionList();
     }
   } catch {
-    resultsContainer.innerHTML = '<p class="z-caption">Unable to load domains.</p>';
+    showCheckError('Unable to load domains.', loadDomains);
   }
 }
 

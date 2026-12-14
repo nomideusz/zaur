@@ -13,8 +13,8 @@
 	let { title, children, below }: { title: string; children: Snippet; below?: Snippet } = $props();
 </script>
 
-<div class="z-screen flex w-full flex-col items-center justify-center gap-5 overflow-y-auto bg-[var(--z-canvas)] px-6 py-10 text-[var(--z-ink)]">
-	<div class="z-auth-card max-w-[380px]">
+<div class="z-screen flex w-full flex-col items-center justify-center-safe gap-5 overflow-y-auto bg-[var(--z-canvas)] px-4 py-6 sm:px-6 sm:py-10 text-[var(--z-ink)]">
+	<div class="z-auth-card max-w-[380px] shrink-0">
 
 		<div class="px-[22px] pt-6 pb-[22px]">
 			<div class="flex items-center gap-[9px]">
