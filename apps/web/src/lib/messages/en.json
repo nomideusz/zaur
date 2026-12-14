@@ -225,6 +225,7 @@
 	"site.kruk.specs.1.v": "Real-time and collaborative",
 	"site.kruk.specs.2.k": "Note",
 	"site.kruk.specs.2.v": "Phoenix LiveView experiment; the Elixir is written by Claude Code",
+	"sites.enlarge": "{name}: enlarge the picture",
 
 	"packages.heading": "Packages",
 	"packages.lede": "Shared by my products, published on npm as @nomideusz.",
@@ -330,6 +331,7 @@
 	"sky.city.krakow": "Kraków",
 	"sky.city.london": "London",
 	"sky.city.reykjavik": "Reykjavík",
+	"sky.city.longyearbyen": "Longyearbyen",
 	"sky.city.newyork": "New York",
 	"sky.city.rio": "Rio de Janeiro",
 	"sky.city.nairobi": "Nairobi",

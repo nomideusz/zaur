@@ -271,8 +271,8 @@ importers:
         specifier: ^1.0.0
         version: 1.0.0(svelte@5.57.2)
       '@nomideusz/zaur-world':
-        specifier: ^2.1.0
-        version: 2.1.0(react@19.2.3)
+        specifier: ^2.1.1
+        version: 2.1.1(react@19.2.3)
     devDependencies:
       '@nomideusz/svelte-media':
         specifier: ^1.0.0
@@ -1362,8 +1362,8 @@ packages:
       svelte:
         optional: true
 
-  '@nomideusz/zaur-world@2.1.0':
-    resolution: {integrity: sha512-bxkVZfwP97x+YM9S6al1tvGx5cXhdVMsaco3IddrVZJRmmPXVfoZwdwty5vo/R5IgjzEG+T3Id4GkZ9YpQEMAQ==}
+  '@nomideusz/zaur-world@2.1.1':
+    resolution: {integrity: sha512-5g9i+QvLjaFjeFwZIHQYCkxeqL+BfBpNQHWVy/qt/uVtJEcE6d+k2A975+7BPkfEQpXOq76rH0m53HaQ/zOT4Q==}
     peerDependencies:
       react: '>=18'
     peerDependenciesMeta:
@@ -5668,7 +5668,7 @@ snapshots:
     optionalDependencies:
       svelte: 5.57.2
 
-  '@nomideusz/zaur-world@2.1.0(react@19.2.3)':
+  '@nomideusz/zaur-world@2.1.1(react@19.2.3)':
     optionalDependencies:
       react: 19.2.3
 

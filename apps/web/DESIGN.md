@@ -259,7 +259,7 @@ Square everything: fields, bands, windows, cards and the fold toggle are sharp-c
 - **Touch:** toolbar controls are at least 2.25rem high.
 
 ### Site Row
-- **Style:** a 2px-framed capture, then title and a short description, then a Details fold flush right in its own column, holding the spec list. One ruled row each.
+- **Style:** a 2px-framed capture, then title and a short description, then a Details fold flush right in its own column, holding the spec list. One ruled row each. The picture opens the site, as the name does; where only its owner can sign in (Stats), it opens itself at 1920 wide instead, with the zoom cursor and the orange edge the panel screens have.
 
 ### Details Fold
 - **Style:** a native `<details>`: "Details" in 700 with a small square plus and minus (1.5rem), opened instantly. Under a case it sits on a 2px rule, its label left and the toggle at the far right; in a row both stand flush right.
@@ -287,7 +287,7 @@ At 900px and below the section folds what is secondary, by CSS alone so the firs
 
 ### Sky (`Sky.svelte`)
 - **Style:** zaur-world filling the rest of the poster's lilac column, flush to its edges, the poster's one non-flat picture because it is a window on the real sky, over an ink board: title with a link to the package, a clock, a 24-hour slider (paper rule, square orange handle), Now / Play 24 hours / weather looks, and Radio Bartek's tuner on one line. Measures in poster units above 900px; at 900px and below it follows the programme, the window at max(13rem, 30svh).
-- **Behaviour:** loads after first paint (the column's lilac stands in the window until then), pauses off-screen, and the now-playing line stops polling with it. It opens over Kraków, whose weather the station's DJ talks about. The title is a menu (a small chevron; the system's own list, so no picker of ours): the visitor's location first, then nine places picked for how much their skies differ. The location is asked for only on that choice, rounded to about 10 km, sent to the weather service alone and never stored; a refusal says so in one line and the sky stays where it was.
+- **Behaviour:** loads after first paint (the column's lilac stands in the window until then), pauses off-screen, and the now-playing line stops polling with it. It opens over Kraków, whose weather the station's DJ talks about. The title is a menu (a small chevron; the system's own list, so no picker of ours): the visitor's location first, then ten places picked for how much their skies differ. The location is asked for only on that choice, rounded to about 10 km, sent to the weather service alone and never stored; a refusal says so in one line and the sky stays where it was.
 
 ### Running On This Page
 - **Style:** a heading at case-title scale over three ruled cells (one column at 900px and below): zaur-world, svelte-search, svelte-i18n. Head, description, one ink button that shows the package at work (back up to the sky, open the palette, flip the page to its message keys), install line, "Used in". A cell reached by its anchor fills its head Chip White.

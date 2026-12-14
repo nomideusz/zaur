@@ -311,12 +311,12 @@
 	});
 	// Every smaller project renders as the same ruled row: a capture, then the facts.
 	// Live windows are kept for the flagships, so the page stays short.
-	type Card = { id: string; name: string; href: string; img?: string; desc: string; specs: [string, string][]; uses?: string[] };
+	type Card = { id: string; name: string; href: string; img?: string; full?: string; desc: string; specs: [string, string][]; uses?: string[] };
 	const others: Card[] = products
 		.filter((w) => !w.built)
 		.map((w) => ({ id: w.id, name: w.site ?? host(w.href), href: w.href, img: shot(w.id), desc: w.what, specs: w.proof ?? [], uses: w.uses }));
 	const siteCards = (basket: Site['basket']): Card[] =>
-		websites.filter((w) => w.basket === basket && !w.live).map((w) => ({ ...w, img: platesFor(w.id, w.name)?.frames[0].src }));
+		websites.filter((w) => w.basket === basket && !w.live).map((w) => ({ ...w, img: platesFor(w.id, w.name)?.frames[0].src, full: panelShots[`../lib/panels/${w.id}-1.webp`] }));
 	const clients = siteCards('client');
 	const side = siteCards('side');
 	const npmOf = (id: string) => pkgs.find((p) => p.id === id)?.npm;
@@ -510,9 +510,12 @@
 {#snippet card(c: Card)}
 	<li id={c.id}>
 		{#if c.img}
-			<a class="shot" href={c.href} tabindex="-1" aria-hidden="true">
-				{@render still(c.img)}
-			</a>
+			<!-- The picture goes where the name does, unless nobody else can open the site: then it opens itself, full size. -->
+			{#if c.full}
+				<a class="shot zoom" href={c.full} aria-label={t('sites.enlarge', { name: c.name })}>{@render still(c.img)}</a>
+			{:else}
+				<a class="shot" href={c.href} tabindex="-1" aria-hidden="true">{@render still(c.img)}</a>
+			{/if}
 		{/if}
 		<div class="site">
 			<h3><a href={c.href}>{c.name}</a></h3>
@@ -1897,6 +1900,12 @@
 		display: block;
 		overflow: hidden;
 		border: var(--rule) solid var(--ink);
+	}
+	.zoom {
+		cursor: zoom-in;
+	}
+	.zoom:hover {
+		border-color: var(--orange);
 	}
 	.sites img {
 		display: block;

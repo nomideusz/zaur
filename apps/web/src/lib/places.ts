@@ -1,11 +1,11 @@
 import { t } from './i18n';
 
-/** Where the sky on the first screen can stand: places whose light, weather or horizon differ most. Names in sky.city.*.
- * None inside the polar circles: zaur-world draws daylight through a polar night. */
+/** Where the sky on the first screen can stand: places whose light, weather or horizon differ most. Names in sky.city.*. */
 export const places = {
 	krakow: { lat: 50.0614, lon: 19.9366 },
 	london: { lat: 51.5074, lon: -0.1278 },
 	reykjavik: { lat: 64.1466, lon: -21.9426 },
+	longyearbyen: { lat: 78.2232, lon: 15.6267 },
 	newyork: { lat: 40.7128, lon: -74.006 },
 	rio: { lat: -22.9068, lon: -43.1729 },
 	nairobi: { lat: -1.2921, lon: 36.8219 },
