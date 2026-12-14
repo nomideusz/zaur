@@ -42,8 +42,11 @@ self.addEventListener('activate', (event) => {
 });
 
 // On mail.zaur.app these are Stalwart's pages (its sign-in, account and admin
-// apps), not ours: the browser loads them as if this worker were not here.
-const STALWART = /^\/(login|auth|api|account|admin|device|form|jmap|dav|scim|mail|calendar\/rsvp|\.well-known)(\/|$)/;
+// apps, and from 1.3 its public booking, poll, invitation-reply and video-join
+// pages), not ours: the browser loads them as if this worker were not here.
+// `calendar/rsvp` is the reply page before 1.3.
+const STALWART =
+	/^\/(login|auth|api|account|admin|device|form|jmap|dav|scim|mail|book|poll|rsvp|video|calendar\/rsvp|\.well-known)(\/|$)/;
 
 self.addEventListener('fetch', (event) => {
 	if (event.request.mode !== 'navigate') return;

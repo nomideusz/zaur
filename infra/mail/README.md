@@ -26,7 +26,9 @@ contabo's `/etc/dokploy/traefik/dynamic/migrated.yml`, router
 metrics paths, `/robots.txt` and `/ui-<hash>.css|js`. It also sends all of
 `autoconfig.` and `autodiscover.`. `mig-mail-webmail-websecure` (priority 100)
 sends everything else to mail2. A new first path segment in a Stalwart release
-needs adding there. To undo the split, restore `/root/migrated.yml.pre-mail-split-2026-11-12`.
+needs adding there, and to the `STALWART` list in mail2's service worker
+(`apps/mail2/src/service-worker/index.ts`), which otherwise answers navigations to
+it with mail2. To undo the split, restore `/root/migrated.yml.pre-mail-split-2026-11-12`.
 See the mail2 README, "One host with Stalwart".
 
 (The old CapRover nginx redirect of `/` to webmail is gone.)
@@ -209,6 +211,53 @@ The sign-in probe passed for both redirect URIs. The compose as it was before is
 `/root/mail-compose-v1.2.1.yml` (mode 600). Because of the configuration migration, going back
 means that compose and the copied store together, and mail received since the copy is lost.
 Remove `/root/mail-backup-pre-v1.2.4` once v1.2.4 has proved itself.
+
+### v1.3.0 (planned, not yet applied)
+
+Released 2026-12-14: booking pages, meeting polls and video-meeting providers, plus security
+fixes. Held for a few days in case a v1.3.1 follows, as it did after 1.1.0 and 1.2.0. Checked
+against production on 2026-12-14 (read-only):
+
+- Nothing here uses what 1.3.0 removed: there is no OpenID Connect directory (`trustedProvider`),
+  `CalendarScheduling.httpRsvpUrl` is empty, and mail2's `/api/auth` calls come from its server as
+  JSON with no `Origin` header, so the new refusal of cross-origin sign-ins does not touch them.
+  mail2 frames no Stalwart page (the new `X-Frame-Options: DENY`), does not read `smtpReply`, and
+  takes changes over the event stream, not the WebSocket that now closes when its token expires.
+- RSVP links in invitations sent before the upgrade (`/calendar/rsvp?i=…`) stop working; new
+  ones are `/rsvp#i=…`. Links last 90 days (`httpRsvpLinkExpiry`).
+- New ACME keys are ECDSA P-384 (P-256 now). The domain's DNS is `Automatic` with `tlsa`
+  published through Cloudflare, so Stalwart republishes the `3 1 1` record at the next renewal
+  (the current certificate runs to 2027-02-16); the `2 1 1` records on Let's Encrypt's
+  intermediates cover the change. Check `dig TLSA _25._tcp.mail.zaur.app` after it.
+- No `STALWART_PUBLIC_URL` is set, so links in booking, poll and RSVP emails start with
+  `https://<defaultHostname>`.
+
+The public pages live under `/book/`, `/poll/`, `/rsvp` and `/video/`, call `/api/…` (already
+routed), and load scripts, fonts and translations from `/ui-…`. Neither the four prefixes nor
+anything under `/ui-` but `<hash>.css|js` reaches Stalwart in the split above. mail2's service worker
+already leaves the four prefixes alone. Steps, after the 03:30 backup:
+
+1. Save the compose to `/root/mail-compose-v1.2.4.yml` (mode 600). `docker stop mail`, then
+   `cp -a --reflink=auto` both volumes to `/root/mail-backup-pre-v1.3.0`.
+2. Change the tag to `v1.3.0` in the on-disk compose and in Dokploy's stored copy, as for v1.2.1.
+3. Start once with `STALWART_UPDATE_ROLE_PERMISSIONS=true` (booking, poll and video-provider
+   permissions), check System Administrator holds them with `x:Role/get`, remove the variable
+   and recreate.
+4. `Action/UpdateApps` for WebUI 2.3.0, then `stalwart-cli query Application`.
+5. Copy `migrated.yml`, then in `mig-mail-admin-websecure` add
+   ``PathRegexp(`^/(book|poll|rsvp|video)(/|$)`)`` and replace the `/ui-` regex with
+   ``PathPrefix(`/ui-`)`` (mail2 has no `/ui-` paths). Keep `/calendar/rsvp` while old links
+   are in circulation.
+6. The sign-in probe below for both redirect URIs; mail2 sign-in, send and receive; IMAP and
+   SMTP from a client; `/rsvp` and a `/book/zaur.app/…` page through Traefik; the log for
+   configuration-migration errors.
+
+Going back is the v1.2.4 compose with the copied store; mail received after the copy is lost.
+
+Not decided yet: whether every account gets booking pages and polls (the role update in step 3
+gives them to the default user role), and whether Zaur Meet becomes the server's default video
+provider, as a `Link template` with `https://mail.zaur.app/meet/{room}`. That needs Stalwart's
+random room names to fit mail2's `MEET_GROUP_RE`, and `/video` routed.
 
 The sign-in probe after an upgrade, from contabo (answers 200 with the client's name and scope
 descriptions when the sign-in would be accepted, and 200 with an `error` when not):

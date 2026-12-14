@@ -361,6 +361,9 @@ Stalwart's first path segments are `jmap`, `dav`, `.well-known`, `auth`,
 `scim`, `api`, `mail`, `calendar/rsvp`, `form`, `login`, `device`, `healthz`,
 `live`, `ready`, `metrics` and `robots.txt`. It also serves its web apps at
 `/account` and `/admin`, and the hosted sign-in page's assets at `/ui-<hash>.css|js`.
+From Stalwart 1.3, `book`, `poll`, `rsvp` and `video` hold its public booking,
+poll, invitation-reply and video-join pages (the reply page was `calendar/rsvp`
+before), and those pages load more assets (fonts, translations) under `/ui-`.
 Mail's own routes clashed on three of them, so they moved:
 
 | Was | Now |
