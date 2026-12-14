@@ -2,6 +2,13 @@
 
 Each version's section becomes its GitHub release. See "Releases" in the README.
 
+## 2.6.1
+
+- Messages open smoothly: no grey placeholder and no jump once the mail has loaded. Who it is from, the subject and the buttons are there at once, and the text fades in at its final size without waiting for its images. A slow one shows a thin moving line under the subject
+- The messages next to the open one, and the one you point at, are loaded ahead, and the ones you just read are kept, so going from one to the next takes a moment
+- Reply, Reply all and Forward can be pressed while a message is still loading
+- A conversation that fails to refresh stays on screen instead of giving way to an error
+
 ## 2.6.0
 
 - A new look: light graphite panels split by thin seams, with colour kept for state (Important, Flagged, categories). Mail, Contacts, Calendar, Files and Settings share one frame, with each section's places on the left and its New button at the head of the list
