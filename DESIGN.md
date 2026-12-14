@@ -279,7 +279,7 @@ Ink and graphite do the work. A hue appears only as a small mark that says what 
 A cool graphite neutral ramp carries the interface; six hues exist only to mark state.
 
 ### Primary
-- **Graphite** (accent): the one filled control on a surface (New message, Reply, Send, Sign in), the focus ring, a ticked box. Its text is white (12.8:1). In dark it turns to porcelain (dark-accent) with graphite text.
+- **Graphite** (accent): the one filled control on a surface (New message, Send, Sign in), the focus ring, a ticked box. Its text is white (12.8:1). In dark it turns to porcelain (dark-accent) with graphite text.
 - **Pressed Graphite** (accent-edge): the filled control's border, and its fill under the pointer or pressed.
 - **Selection Tint** (accent-tint): a ticked message row.
 - **Ink Link** (link, link-hover): a link in running text is ink, semibold and underlined. The underline says "link"; no colour does.
@@ -421,7 +421,7 @@ Controls are outlines on whatever ground they stand on. One control per surface 
 - **Row (`z-nav-row`):** 29px (44px in a phone drawer), a 19px line glyph in strong, the name at 14px, the count at the far end in the mono. Hover is a 5% ink tint.
 - **A calendar's row** is a navigation row whose glyph is its switch: a 16px checkbox in the calendar's colour. Its settings (`⋯`) appear on hover and are always shown on touch.
 - **Where you are:** the open folder sits on the selected step at 600. The current section (Mail, Contacts) is bold with no ground.
-- **Marks:** a folder's glyph is graphite. Junk's glyph and count are red. The Zaur wordmark keeps its coloured bird in both Mail and Music. Standalone navigation glyphs remain monochrome.
+- **Marks:** a folder's glyph is graphite. Junk's glyph and count are red. The Zaur bird uses two tones per app. Mail uses blue (`#2867cd`, `#64b1fa`), Music violet (`#8154cf`, `#bb98fd`) and Register teal (`#038475`, `#4bcfb1`). The upper wing, eye and beak use the lighter tone. The wordmark text and standalone navigation glyphs stay neutral. [Logo studies](docs/brand/studies/README.md) are archived separately.
 - **Seam (`z-seam`):** the 1px hairline between groups: folders, shared mailboxes, sections.
 - **Account row:** the signed-in address at the sidebar's foot, in the mono at 12px, muted.
 - **Phone tab row:** an 18px glyph over a 12px/600 label; the current section's glyph sits in a 48 by 28px pill on the selected step.
@@ -445,8 +445,8 @@ The open message, with nothing around it.
 - **HTML mail:** a mail with a layout of its own (a fixed-width wrapper, or content wider than the measure such as a table) gets the mail column, 640px (`--z-mail-width`), instead of the text measure; everything else keeps the measure. In dark there are three cases, decided by the sanitizer. A mail that paints no background anywhere is correspondence: it stands on the dark page in the dark palette, and only text too dark to read there (under about 3:1) loses its colour. A mail designed dark stands on the page as it is. A mail designed for a light page keeps one: a card in the light theme's surface (`#f4f6fa`, 5px radius), flush to its edges when the mail draws its own margins. Its colours are never adapted. On the dark page, a see-through picture that is dark where it is not (a black logo, a diagram's lines) gets a light plate behind it, as does a picture from another server, whose pixels cannot be read. A mail wider than its column scrolls sideways on a thin bar in the control-outline colour. Style blocks are not kept: a mail is shown by its inline styles alone.
 - **Attachment:** an outlined box (248px, 48px min, 5px radius) with the clip, and its name and size in the mono.
 - **Notes and folds:** a line of 14px context between seams (images held back, earlier messages), never a card.
-- **Actions** follow the same order for one conversation and a selection. Archive, Read or Unread, Flag, Important, Move and Spam sit under the subject or along the bottom of a phone. The flag and importance marks fill with their row colours when set. In Junk, Not spam returns mail to the inbox.
-- **Reply** is filled, followed by Reply all and Forward. Those two share More in narrow reader panes. Delete stands apart in a dashed red outline at the far end of the row or opposite Back on a phone.
+- **Actions** follow the same order for one conversation and a selection. Archive, Read or Unread, Flag, Important, Move and Spam sit at the foot of the reader, with Delete set apart at the end. The reader uses muted icons with accessible names and tooltips. Bulk selection keeps the labels. The flag and importance marks fill with their row colours when set. In Junk, Not spam returns mail to the inbox.
+- **Reply, Reply all and Forward** are three arrows at the start of the reader footer. On phones they sit opposite Back. Touch targets are at least 44px square. The letter scrolls independently so controls never cover the text.
 
 ### Inputs / Fields
 - **Style (`z-field`):** 34px, 5px radius, a line border on a transparent ground, 13px text, soft placeholder.

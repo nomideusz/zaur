@@ -247,28 +247,20 @@
 	);
 
 	const inTrash = $derived(source?.kind === 'trash');
-	const phoneDelete = $derived(!!onBack && !notice);
 </script>
 
-{#snippet deleteButton()}
-	{#if onAction}
-		<button
-			type="button"
-			class="btn-tactile btn-danger z-letter-act ml-auto max-md:mr-1.5 max-md:!h-11 max-md:!px-3"
-			disabled={busy}
-			title={inTrash ? 'Delete forever (#)' : 'Delete (#)'}
-			onclick={() => onAction('delete')}
-		>
-			<NavIcon name="trash" class="size-[17px]" />
-			<span>{inTrash ? 'Delete forever' : 'Delete'}</span>
+{#snippet replies()}
+	<div class="z-replies" role="group" aria-label="Message actions">
+		<button type="button" class="z-icon-btn" aria-label="Reply" title="Reply (r)" onclick={() => latest && onCompose('reply', latest)}>
+			<NavIcon name="reply" class="size-5" />
 		</button>
-	{/if}
-{/snippet}
-
-{#snippet tools()}
-	{#if onAction}
-		<MessageTools {mailboxes} {source} {starred} {important} {unread} {onAction} disabled={busy} />
-	{/if}
+		<button type="button" class="z-icon-btn" aria-label="Reply all" title="Reply all (a)" onclick={() => latest && onCompose('replyAll', latest)}>
+			<NavIcon name="reply-all" class="size-5" />
+		</button>
+		<button type="button" class="z-icon-btn" aria-label="Forward" title="Forward (f)" onclick={() => latest && onCompose('forward', latest)}>
+			<NavIcon name="forward" class="size-5" />
+		</button>
+	</div>
 {/snippet}
 
 <section
@@ -287,8 +279,8 @@
 			<div class="flex min-w-0 flex-1 items-center justify-center" role="status">
 				{@render arrivedPill()}
 			</div>
-			{#if latest && !error && phoneDelete}
-				{@render deleteButton()}
+			{#if latest && !error && rendered}
+				{@render replies()}
 			{/if}
 		</div>
 	{/if}
@@ -319,13 +311,6 @@
 				{/if}
 			</div>
 			<div class="z-skeleton">
-				{#if !onBack}
-					<div class="flex h-14 items-center justify-around border-b border-[var(--z-hairline)]">
-						{#each [1,2,3,4,5,6] as i (i)}
-							<div class="placeholder h-3 w-[10%]"></div>
-						{/each}
-					</div>
-				{/if}
 				<div class="z-letter-body max-w-[30em] space-y-3.5">
 					<div class="placeholder h-3 w-1/3"></div>
 					<div class="placeholder mt-6 h-3 w-full"></div>
@@ -405,8 +390,6 @@
 				     rather than widening the column it heads. -->
 				<h1 class="z-letter-subject">{latest.subject || '(no subject)'}</h1>
 			</header>
-
-			{#if !onBack}{@render tools()}{/if}
 
 			<div class="z-letter-body">
 				<!--
@@ -499,32 +482,29 @@
 					</div>
 				{/if}
 			</div>
-
-			<!-- Keep replies in reach at the foot of a long letter. -->
-			<div class="z-letter-acts" role="group" aria-label="Message actions">
-				<button type="button" class="btn-tactile btn-primary z-letter-act" title="Reply (r)" onclick={() => latest && onCompose('reply', latest)}>
-					<NavIcon name="reply" class="size-5" />
-					<span>Reply</span>
-				</button>
-				<button type="button" class="z-text-btn z-letter-more {phoneDelete ? '' : '@max-[480px]:hidden'}" onclick={() => latest && onCompose('replyAll', latest)}>Reply all</button>
-				<button type="button" class="z-text-btn z-letter-more {phoneDelete ? '' : '@max-[480px]:hidden'}" onclick={() => latest && onCompose('forward', latest)}>Forward</button>
-				<Menu.Root positioning={{ placement: 'top-start', gutter: 8, overflowPadding: 12 }} lazyMount unmountOnExit>
-					<Menu.Trigger class="z-text-btn z-letter-more {phoneDelete ? 'hidden' : '@min-[480px]:hidden'}" aria-label="More reply options">More</Menu.Trigger>
-					<Portal>
-						<Menu.Positioner>
-							<Menu.Content class="z-menu z-40 max-h-[var(--available-height)] w-56 overflow-y-auto overscroll-contain max-md:[&_.z-menu-item]:min-h-11">
-								<Menu.Item value="reply-all" class="z-menu-item" onSelect={() => latest && onCompose('replyAll', latest)}>Reply all</Menu.Item>
-								<Menu.Item value="forward" class="z-menu-item" onSelect={() => latest && onCompose('forward', latest)}>Forward</Menu.Item>
-							</Menu.Content>
-						</Menu.Positioner>
-					</Portal>
-				</Menu.Root>
-
-				{#if !phoneDelete}{@render deleteButton()}{/if}
-			</div>
 		</div>
 
-		{#if onBack}{@render tools()}{/if}
+		<!-- Keep controls out of the letter, even when the body scrolls. -->
+		<div class="z-reader-foot">
+			<div class="z-letter-acts">
+				{#if !onBack}{@render replies()}{/if}
+				{#if onAction}
+					<div class="z-organize">
+						<MessageTools {mailboxes} {source} {starred} {important} {unread} {onAction} disabled={busy} />
+						<button
+							type="button"
+							class="z-icon-btn z-delete"
+							disabled={busy}
+							aria-label={inTrash ? 'Delete forever' : 'Delete'}
+							title={inTrash ? 'Delete forever (#)' : 'Delete (#)'}
+							onclick={() => onAction?.('delete')}
+						>
+							<NavIcon name="trash" class="size-[19px]" />
+						</button>
+					</div>
+				{/if}
+			</div>
+		</div>
 
 		{#if previewLayer.open && previewAt !== null && previewable.length > 0}
 			<AttachmentPreview items={previewable} account={shared?.id} bind:index={previewAt} onClose={closePreview} />
@@ -645,6 +625,7 @@
 	 */
 	@container (min-width: 800px) {
 		.z-letter,
+		.z-reader-foot,
 		.z-reader-state {
 			--z-measure: var(--z-measure-wide);
 			--z-letter-width: var(--z-letter-width-wide);
@@ -869,30 +850,80 @@
 		background: color-mix(in oklab, var(--z-ink) 4%, transparent);
 	}
 
-	.z-letter-acts {
-		position: sticky;
-		bottom: 0;
-		display: flex;
+	/* Ten targets, two gaps and the letter gutters must fit the narrowest split. */
+	.z-reader-foot {
+		--reader-target: clamp(32px, 10cqi - 6px, 38px);
 		flex-shrink: 0;
+		padding: 0 22px 0 25px;
+	}
+
+	.z-letter-acts {
+		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
-		gap: 6px;
-		padding: 27px 0 24px;
+		justify-content: space-between;
+		gap: 2px 12px;
+		max-width: var(--z-letter-width);
+		margin-inline: auto;
+		padding: 8px 0;
 		border-top: 1px solid var(--z-hairline);
-		background: var(--z-surface);
 	}
 
-	.z-letter-act {
-		height: 40px;
-		gap: 9px;
-		padding: 0 19px 0 15px;
-		font-size: 15px;
-		font-weight: 600;
+	.z-replies,
+	.z-organize {
+		display: flex;
+		align-items: center;
 	}
 
-	:global(.z-letter-more) {
-		height: 40px !important;
-		padding: 0 12px !important;
-		font-size: 15px !important;
+	.z-organize {
+		margin-left: auto;
+	}
+
+	.z-replies .z-icon-btn,
+	.z-delete {
+		width: var(--reader-target);
+		height: var(--reader-target);
+	}
+
+	.z-delete {
+		margin-left: 10px;
+	}
+
+	.z-delete:is(:hover, :focus-visible):enabled {
+		color: var(--z-danger);
+	}
+
+	@media (pointer: coarse), (max-width: 767px) {
+		.z-reader-foot,
+		.z-replies {
+			--reader-target: 44px;
+		}
+
+		@container (max-width: 510px) {
+			.z-organize {
+				width: 100%;
+			}
+		}
+	}
+
+	@media (max-width: 767px) {
+		.z-reader .z-reader-foot {
+			padding: 0 6px;
+			border-top: 1px solid var(--z-hairline);
+		}
+
+		.z-letter-acts {
+			padding: 4px 0 max(4px, env(safe-area-inset-bottom));
+			border: 0;
+		}
+
+		.z-organize {
+			flex: 1;
+		}
+
+		.z-delete {
+			margin-left: clamp(0px, 100vw - 320px, 12px);
+		}
 	}
 
 	/* No message open, a thread that failed to load: words at the head of the panel, where a letter would start. */
@@ -920,7 +951,8 @@
 
 	/* A narrow panel (a phone, a tablet's second pane): tighter edges, a smaller head. */
 	@container (max-width: 28rem) {
-		.z-letter {
+		.z-letter,
+		.z-reader-foot {
 			padding: 0 16px;
 		}
 
@@ -936,21 +968,6 @@
 
 		.z-letter-subject {
 			font-size: 22px;
-		}
-
-		.z-letter-acts {
-			padding: 14px 0;
-		}
-
-		.z-letter-act {
-			height: 44px;
-			padding-inline: 10px;
-			gap: 6px;
-		}
-
-		:global(.z-letter-more) {
-			height: 44px !important;
-			padding-inline: 6px !important;
 		}
 
 		.z-letter-file {

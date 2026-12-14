@@ -10,10 +10,9 @@ transparency, 1024 x 1024. It is drawn two ways:
 - resampled from the source for every bitmap: favicons, PWA and Apple icons, the
   push badge (its silhouette), the Android launcher icons and splash screens.
 
-The suite's other front doors wear it too: zaur.app (apps/web/static), Music
-(apps/music/static, and its inline mark from apps/music/src/lib/bird.ts) and
-Register (apps/register/public, its cards' marks between `<!-- bird N -->`
-markers, N pixels wide).
+The landing page keeps the original. Mail (including Android), Music and
+Register each use two tones of their own. Register's static cards embed
+the bird between `<!-- bird N -->` markers, N pixels wide.
 
     python scripts/zaur-bird.py      # needs Pillow, numpy, opencv-python-headless
 
@@ -38,6 +37,11 @@ MOBILE_ASSETS = APP.parent / "mobile" / "assets"
 SOURCE = Image.open(HERE / "zaur-bird.png").convert("RGBA")
 # The bird's seven flat colours; anything else in the source is an edge's blend.
 PALETTE = ["#ff6b5a", "#7657d6", "#a48ff2", "#8b70e6", "#5f43c2", "#e04a48", "#b9a8f7"]
+# Body and folded wing. Each pair works on both graphite and light surfaces.
+MAIL = ("#2867cd", "#64b1fa")
+MUSIC = ("#8154cf", "#bb98fd")
+REGISTER = ("#038475", "#4bcfb1")
+
 # Android's own dark splash colour, as before.
 NIGHT = (28, 28, 30)
 
@@ -46,9 +50,9 @@ def rgb(hex_colour: str) -> tuple[int, int, int]:
     return tuple(int(hex_colour[i : i + 2], 16) for i in (1, 3, 5))
 
 
-def bird() -> Image.Image:
+def bird(source: Image.Image) -> Image.Image:
     """The source cropped to the bird."""
-    return SOURCE.crop(SOURCE.getchannel("A").getbbox())
+    return source.crop(source.getchannel("A").getbbox())
 
 
 # ---------------------------------------------------------------- tracing
@@ -69,7 +73,7 @@ def path(mask: np.ndarray, origin: tuple[int, int], epsilon: float) -> str:
     return "".join(parts)
 
 
-def trace() -> dict:
+def trace() -> tuple[dict, Image.Image, str]:
     pixels = np.array(SOURCE)
     alpha = pixels[:, :, 3]
     solid = alpha >= 128
@@ -84,12 +88,26 @@ def trace() -> dict:
         d = path(mask, (left, top), 1.4)
         if d:
             shapes.append([colour, d])
+    # Merge the two upper wing facets with the coral feather, beak and eye.
+    # Trace the combined area once so there are no seams inside the lighter tone.
+    highlight = np.isin(nearest, [0, 2, 6])
+    wing_path = path((solid & highlight).astype(np.uint8) * 255, (left, top), 1.4)
     return {
         "width": right - left,
         "height": bottom - top,
         "shapes": shapes,
         "silhouette": path(solid.astype(np.uint8) * 255, (left, top), 1.4),
-    }
+    }, Image.fromarray(highlight), wing_path
+
+
+def duotone(traced: dict, highlight: Image.Image, wing_path: str, palette: tuple[str, str]) -> tuple[dict, Image.Image]:
+    """The same two layers for inline SVGs, favicons and installed apps."""
+    body, wing = palette
+    shapes = [[body, traced["silhouette"]], [wing, wing_path]]
+    art = Image.new("RGBA", SOURCE.size, body)
+    art.paste(wing, (0, 0, *SOURCE.size), highlight)
+    art.putalpha(SOURCE.getchannel("A"))
+    return {**traced, "shapes": shapes}, art
 
 
 def svg(traced: dict, square: bool) -> str:
@@ -108,9 +126,8 @@ def svg(traced: dict, square: bool) -> str:
 # ---------------------------------------------------------------- bitmaps
 
 
-def placed(size: tuple[int, int], width_share: float, background=None, art: Image.Image | None = None) -> Image.Image:
+def placed(art: Image.Image, size: tuple[int, int], width_share: float, background=None) -> Image.Image:
     """The bird `width_share` of the canvas wide, centred, on `background` (transparent if None)."""
-    art = art or bird()
     canvas = Image.new("RGBA", size, (*background, 255) if background else (0, 0, 0, 0))
     width = max(1, round(min(size) * width_share))
     height = max(1, round(width * art.height / art.width))
@@ -121,7 +138,7 @@ def placed(size: tuple[int, int], width_share: float, background=None, art: Imag
 
 def silhouette() -> Image.Image:
     """White where the bird is: Android draws a notification badge from alpha alone."""
-    art = bird()
+    art = bird(SOURCE)
     white = Image.new("RGBA", art.size, (255, 255, 255, 255))
     white.putalpha(art.getchannel("A"))
     return white
@@ -137,20 +154,17 @@ def rounded(image: Image.Image, radius_share: float) -> Image.Image:
     return out
 
 
-def web(traced: dict) -> None:
-    STATIC.mkdir(parents=True, exist_ok=True)
-    (STATIC / "favicon.svg").write_text(svg(traced, square=True), encoding="utf-8")
-    # Favicon: the bird alone, nearly edge to edge, so it reads at 16px.
-    small = placed((48, 48), 0.98)
-    small.save(STATIC / "favicon.png", optimize=True)
-    small.save(STATIC / "favicon.ico", sizes=[(16, 16), (32, 32), (48, 48)])
-    # PWA icons serve as "maskable" too: the bird stays inside the central safe circle
-    # (radius 40%), on white, which the bird's colours were drawn against.
+def web(folder: Path, traced: dict, art: Image.Image) -> None:
+    """The two installable apps share sizes and safe areas."""
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "favicon.svg").write_text(svg(traced, square=True), encoding="utf-8")
+    small = placed(art, (48, 48), 0.98)
+    small.save(folder / "favicon.png", optimize=True)
+    small.save(folder / "favicon.ico", sizes=[(16, 16), (32, 32), (48, 48)])
+    # Keep the bird in the maskable icon's central safe circle.
     for size in (192, 512):
-        placed((size, size), 0.62, (255, 255, 255)).save(STATIC / f"icon-{size}.png", optimize=True)
-    # iOS rounds the corners itself and wants no transparency.
-    placed((180, 180), 0.7, (255, 255, 255)).convert("RGB").save(STATIC / "apple-touch-icon.png", optimize=True)
-    placed((96, 96), 0.94, art=silhouette()).save(STATIC / "badge.png", optimize=True)
+        placed(art, (size, size), 0.62, (255, 255, 255)).save(folder / f"icon-{size}.png", optimize=True)
+    placed(art, (180, 180), 0.7, (255, 255, 255)).convert("RGB").save(folder / "apple-touch-icon.png", optimize=True)
 
 
 def status_icon(traced: dict) -> None:
@@ -173,18 +187,19 @@ def status_icon(traced: dict) -> None:
     )
 
 
-def android(traced: dict) -> None:
+def android(traced: dict, source: Image.Image) -> None:
     if not ANDROID_RES.exists():
         return
     status_icon(traced)
+    art = bird(source)
     densities = {"ldpi": 0.75, "mdpi": 1, "hdpi": 1.5, "xhdpi": 2, "xxhdpi": 3, "xxxhdpi": 4}
     for name, scale in densities.items():
         folder = ANDROID_RES / f"mipmap-{name}"
         legacy = round(48 * scale)
         # Before Android 8: a white tile, square-ish and round.
-        square = placed((legacy, legacy), 0.7, (255, 255, 255))
+        square = placed(art, (legacy, legacy), 0.7, (255, 255, 255))
         rounded(square, 0.18).save(folder / "ic_launcher.png", optimize=True)
-        circle = placed((legacy, legacy), 0.66, (255, 255, 255))
+        circle = placed(art, (legacy, legacy), 0.66, (255, 255, 255))
         mask = Image.new("L", circle.size, 0)
         from PIL import ImageDraw
 
@@ -194,15 +209,15 @@ def android(traced: dict) -> None:
         # Adaptive (8+): mipmap-anydpi-v26 insets both layers 16.7%; the bird keeps inside
         # the launcher's 66dp safe circle of that inset area.
         layer = round(108 * scale)
-        placed((layer, layer), 0.68).save(folder / "ic_launcher_foreground.png", optimize=True)
+        placed(art, (layer, layer), 0.68).save(folder / "ic_launcher_foreground.png", optimize=True)
         Image.new("RGBA", (layer, layer), (255, 255, 255, 255)).save(folder / "ic_launcher_background.png", optimize=True)
     for splash in ANDROID_RES.glob("drawable*/splash.png"):
         size = Image.open(splash).size
         background = NIGHT if "night" in splash.parent.name else (255, 255, 255)
-        placed(size, 0.28, background).save(splash, optimize=True)
+        placed(art, size, 0.28, background).save(splash, optimize=True)
     if MOBILE_ASSETS.exists():
         # The source @capacitor/assets would generate from.
-        SOURCE.save(MOBILE_ASSETS / "logo.png", optimize=True)
+        source.save(MOBILE_ASSETS / "logo.png", optimize=True)
 
 
 def inline(traced: dict, width: int) -> str:
@@ -223,31 +238,38 @@ def module(traced: dict, out: Path) -> None:
     )
 
 
-def suite(traced: dict) -> None:
-    """zaur.app, Music and Register: the same favicon and app icons as webmail."""
-    square = svg(traced, square=True)
+def music_icons(original: dict, highlight: Image.Image, wing_path: str) -> None:
+    traced, source = duotone(original, highlight, wing_path, MUSIC)
+    web(APPS / "music" / "static", traced, bird(source))
+    module(traced, APPS / "music" / "src" / "lib" / "bird.ts")
+
+
+def suite(original: dict, highlight: Image.Image, wing_path: str) -> None:
+    traced, source = duotone(original, highlight, wing_path, MAIL)
+    module(traced, APP / "src" / "lib" / "bird.ts")
+    web(STATIC, traced, bird(source))
+    placed(silhouette(), (96, 96), 0.94).save(STATIC / "badge.png", optimize=True)
+    android(traced, source)
+
     white = (255, 255, 255)
     landing = APPS / "web" / "static"
     if landing.exists():
-        (landing / "favicon.svg").write_text(square, encoding="utf-8")
-        placed((48, 48), 0.98).save(landing / "favicon.ico", sizes=[(16, 16), (32, 32), (48, 48)])
-        placed((180, 180), 0.7, white).convert("RGB").save(landing / "apple-touch-icon.png", optimize=True)
-        placed((512, 512), 0.62, white).convert("RGB").save(landing / "icon-512.png", optimize=True)
-    music = APPS / "music" / "static"
-    if music.exists():
-        (music / "favicon.svg").write_text(square, encoding="utf-8")
-        small = placed((48, 48), 0.98)
-        small.save(music / "favicon.png", optimize=True)
-        small.save(music / "favicon.ico", sizes=[(16, 16), (32, 32), (48, 48)])
-        placed((180, 180), 0.7, white).convert("RGB").save(music / "apple-touch-icon.png", optimize=True)
-        for size in (192, 512):
-            placed((size, size), 0.62, white).save(music / f"icon-{size}.png", optimize=True)
-        module(traced, APPS / "music" / "src" / "lib" / "bird.ts")
+        art = bird(SOURCE)
+        (landing / "favicon.svg").write_text(svg(original, square=True), encoding="utf-8")
+        placed(art, (48, 48), 0.98).save(landing / "favicon.ico", sizes=[(16, 16), (32, 32), (48, 48)])
+        placed(art, (180, 180), 0.7, white).convert("RGB").save(landing / "apple-touch-icon.png", optimize=True)
+        placed(art, (512, 512), 0.62, white).convert("RGB").save(landing / "icon-512.png", optimize=True)
+
+    if (APPS / "music" / "static").exists():
+        music_icons(original, highlight, wing_path)
+
     register = APPS / "register" / "public"
     if register.exists():
-        (register / "favicon.svg").write_text(square, encoding="utf-8")
-        placed((48, 48), 0.98).save(register / "favicon.png", optimize=True)
-        placed((180, 180), 0.7, white).convert("RGB").save(register / "apple-touch-icon.png", optimize=True)
+        traced, source = duotone(original, highlight, wing_path, REGISTER)
+        art = bird(source)
+        (register / "favicon.svg").write_text(svg(traced, square=True), encoding="utf-8")
+        placed(art, (48, 48), 0.98).save(register / "favicon.png", optimize=True)
+        placed(art, (180, 180), 0.7, white).convert("RGB").save(register / "apple-touch-icon.png", optimize=True)
         # Its pages are static HTML: the bird goes between `<!-- bird N … -->` and `<!-- /bird -->`.
         marker = re.compile(r"(<!-- bird (\d+)[^>]*-->).*?(<!-- /bird -->)", re.S)
         for page in register.glob("*.html"):
@@ -258,13 +280,7 @@ def suite(traced: dict) -> None:
 
 
 def main() -> None:
-    traced = trace()
-    module(traced, APP / "src" / "lib" / "bird.ts")
-    web(traced)
-    android(traced)
-    suite(traced)
-    size = sum(len(d) for _, d in traced["shapes"])
-    print(f"traced {len(traced['shapes'])} colours, {size} chars; wrote webmail, Android, zaur.app, Music and Register")
+    suite(*trace())
 
 
 if __name__ == "__main__":

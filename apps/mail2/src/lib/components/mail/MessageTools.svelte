@@ -32,35 +32,35 @@
 
 <div class="z-tools" data-bulk={bulk} role="group" aria-label={bulk ? 'Selection actions' : 'Organize conversation'}>
 	{#if archive}
-		<button class="z-tool" type="button" {disabled} title="Archive (e)" onclick={() => onAction('move', archive.id)}>
+		<button class="z-tool" type="button" {disabled} aria-label="Archive" title="Archive (e)" onclick={() => onAction('move', archive.id)}>
 			<ActionIcon name="archive" class="size-[18px]" />
-			Archive
+			{#if bulk}Archive{/if}
 		</button>
 	{/if}
 	<button class="z-tool" type="button" {disabled} aria-label={unread ? 'Mark read' : 'Mark unread'}
 		title={unread ? 'Mark read (u)' : 'Mark unread (u)'} onclick={() => onAction(unread ? 'read' : 'unread')}>
 		<ActionIcon name={unread ? 'mail-open' : 'mail'} class="size-[18px]" />
-		{unread ? 'Read' : 'Unread'}
+		{#if bulk}{unread ? 'Read' : 'Unread'}{/if}
 	</button>
-	<button class="z-tool" type="button" {disabled} aria-pressed={starred} title={starred ? 'Remove flag (s)' : 'Flag (s)'}
+	<button class="z-tool" type="button" {disabled} aria-label="Flag" aria-pressed={starred} title={starred ? 'Remove flag (s)' : 'Flag (s)'}
 		onclick={() => onAction(starred ? 'unstar' : 'star')}>
 		<ActionIcon name={starred ? 'flag-filled' : 'flag'} class="size-[18px] {starred ? 'text-[var(--z-ch-flagged-stroke)]' : ''}" />
-		Flag
+		{#if bulk}Flag{/if}
 	</button>
-	<button class="z-tool" type="button" {disabled} aria-pressed={important} title={important ? 'Not important (i)' : 'Mark important (i)'}
+	<button class="z-tool" type="button" {disabled} aria-label="Important" aria-pressed={important} title={important ? 'Not important (i)' : 'Mark important (i)'}
 		onclick={() => onAction(important ? 'unimportant' : 'important')}>
 		{#if important}
 			<NavIcon name="important" class="size-[18px] text-[var(--z-ch-needs-stroke)]" />
 		{:else}
 			<ActionIcon name="important" class="size-[18px]" />
 		{/if}
-		Important
+		{#if bulk}Important{/if}
 	</button>
 	{#if folders.length}
-		<Menu.Root positioning={{ placement: 'bottom-end', gutter: 6, overflowPadding: 12 }} lazyMount unmountOnExit>
+		<Menu.Root positioning={{ placement: bulk ? 'bottom-end' : 'top-end', gutter: 6, overflowPadding: 12 }} lazyMount unmountOnExit>
 			<Menu.Trigger class="z-tool" {disabled} aria-label="Move to" title="Move to">
 				<NavIcon name="folder" class="size-[18px]" />
-				Move
+				{#if bulk}Move{/if}
 			</Menu.Trigger>
 			<Portal>
 				<Menu.Positioner>
@@ -81,7 +81,7 @@
 		<button class="z-tool" type="button" {disabled} aria-label={junk ? 'Not spam' : 'Mark as spam'}
 			title={junk ? 'Not spam' : 'Mark as spam'} onclick={() => onAction('move', spam.id)}>
 			<ActionIcon name={junk ? 'not-spam' : 'spam'} class="size-[18px]" />
-			{junk ? 'Not spam' : 'Spam'}
+			{#if bulk}{junk ? 'Not spam' : 'Spam'}{/if}
 		</button>
 	{/if}
 </div>
@@ -90,6 +90,10 @@
 	.z-tools {
 		display: flex;
 		align-items: center;
+		user-select: none;
+	}
+
+	.z-tools[data-bulk='true'] {
 		min-height: 56px;
 		flex-shrink: 0;
 		background: var(--z-surface);
@@ -97,19 +101,24 @@
 		padding: 0 5px;
 		gap: 2px;
 		container-type: inline-size;
-		user-select: none;
 	}
 
 	.z-tools :global(.z-tool) {
 		display: flex;
 		align-items: center;
 		justify-content: center;
+		min-width: var(--reader-target, 38px);
+		height: var(--reader-target, 38px);
+		border-radius: 5px;
+		color: var(--z-muted);
+	}
+
+	.z-tools[data-bulk='true'] :global(.z-tool) {
 		flex-direction: column;
 		flex: 1 0 auto;
 		min-width: 44px;
 		gap: 3px;
 		height: 46px;
-		border-radius: 5px;
 		font-weight: 500;
 		font-size: clamp(11px, 3.3cqw, 13px);
 		line-height: 1.25;
@@ -142,16 +151,20 @@
 		}
 	}
 
-	@media (min-width: 768px) {
+	@media (pointer: coarse), (max-width: 767px) {
 		.z-tools[data-bulk='false'] {
-			border-top: 0;
-			border-bottom: 1px solid var(--z-hairline);
-			padding: 0;
+			flex: 1;
+		}
+
+		.z-tools[data-bulk='false'] :global(.z-tool) {
+			flex: 1;
+			min-width: 44px;
+			height: 44px;
 		}
 	}
 
 	@container (min-width: 540px) {
-		.z-tools :global(.z-tool) {
+		.z-tools[data-bulk='true'] :global(.z-tool) {
 			flex-direction: row;
 			gap: 6px;
 			height: 44px;

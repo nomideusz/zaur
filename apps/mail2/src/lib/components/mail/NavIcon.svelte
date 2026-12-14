@@ -19,6 +19,8 @@
 		| 'account'
 		| 'search'
 		| 'reply'
+		| 'reply-all'
+		| 'forward'
 		| 'clip'
 		| 'plus'
 		| 'upload'
@@ -111,6 +113,12 @@
 			{:else if name === 'reply'}
 				<path d="M6 3.5L1.8 7.7 6 11.9" />
 				<path d="M1.8 7.7h7.7a4 4 0 0 1 4 4v.8" />
+			{:else if name === 'reply-all'}
+				<path d="M5.5 3.8 1.6 7.7l3.9 3.9M9.3 3.8 5.4 7.7l3.9 3.9" />
+				<path d="M5.4 7.7h5a4 4 0 0 1 4 4v.8" />
+			{:else if name === 'forward'}
+				<path d="m10 3.5 4.2 4.2-4.2 4.2" />
+				<path d="M14.2 7.7H6.5a4 4 0 0 0-4 4v.8" />
 			{:else if name === 'plus'}
 				<path d="M8 3v10M3 8h10" />
 			{:else if name === 'upload'}
