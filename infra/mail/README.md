@@ -254,10 +254,20 @@ already leaves the four prefixes alone. Steps, after the 03:30 backup:
 
 Going back is the v1.2.4 compose with the copied store; mail received after the copy is lost.
 
-Not decided yet: whether every account gets booking pages and polls (the role update in step 3
-gives them to the default user role), and whether Zaur Meet becomes the server's default video
-provider, as a `Link template` with `https://mail.zaur.app/meet/{room}`. That needs Stalwart's
-random room names to fit mail2's `MEET_GROUP_RE`, and `/video` routed.
+Decided 2026-12-14, to apply after step 6:
+
+- **Booking pages and polls stay on for every account** (the default roles hold the
+  permissions after step 3), but `CalendarScheduling.pollMaxInvitationsPerDay` goes from 100 to
+  20. Registration is open, and poll invitations go to any address from `polls@zaur.app` under
+  our DKIM. Open-link polls send nothing unasked and are not capped. Not announced to users until
+  mail2 links to them; until then they live in the WebUI at `/account`.
+- **Zaur Meet is the server's default video provider**: a `VideoProvider` of type `Link template`
+  with `template` `https://mail.zaur.app/meet/{room}`, a letter `roomPrefix` and
+  `roomNameLength` 20, so the name fits mail2's `MEET_GROUP_RE` and is hard to guess. Make it
+  `CalendarScheduling.defaultVideoProviderId` only after one test booking: its `/video/<token>`
+  link opened from the host email and from the invitation reaches a Meet lobby. Rooms have no
+  host rights, as in Meet today. Follow-up in mail2: show a `/video/<token>` location as a Join
+  button, as it does `/meet/{room}`.
 
 The sign-in probe after an upgrade, from contabo (answers 200 with the client's name and scope
 descriptions when the sign-in would be accepted, and 200 with an `error` when not):

@@ -2,6 +2,20 @@
 
 Each version's section becomes its GitHub release. See "Releases" in the README.
 
+## 2.6.0
+
+- A new look: light graphite panels split by thin seams, with colour kept for state (Important, Flagged, categories). Mail, Contacts, Calendar, Files and Settings share one frame, with each section's places on the left and its New button at the head of the list
+- The list is denser, and one menu at its head filters a folder: All, Unseen, Important, Flagged, Attachments (new), and the categories the folder holds
+- Select several conversations with their boxes, Shift for a range, or Select on a phone. Archive, read, flag, important, move and spam act on all of them from one bar that stays put while you scroll. The same tools sit above an open letter, not inside it
+- The letter is held to a readable column, and HTML mail follows the dark theme where its design allows
+- Compose: the subject goes in the window's title bar, Focus replaces Maximize, and formatting is a row of its own behind Aa. Tab runs To, Subject, message, then Send. Send asks before going without a subject or a mentioned attachment. The signature is not spell-checked
+- Files takes uploads up to 512 MB, and shows how far an upload has got, then that it is being saved. The image's `BODY_SIZE_LIMIT` is 512M; the server's own upload limit still applies
+- Video and audio attachments stream: they start playing before they have arrived and seek straight to a point. Needs Stalwart 1.2.2 or later; older servers send the whole file first
+- Files updates live, and a new reply to the open conversation is announced with a pill that loads it when asked
+- Notifications for mail that arrived while Mail was restarting are no longer lost. Only the last 24 hours are announced
+- Links to the mail server's booking, poll, invitation-reply and video-join pages (Stalwart 1.3) open those pages, not Mail, when both share a host
+- SvelteKit 3.5.2 and DOMPurify 3.5.1, for their security fixes
+
 ## 2.5.0
 
 - Rules and the auto-reply no longer switch each other off. On Stalwart 1.2 they were separate scripts and only one could run, so turning the auto-reply on stopped your rules, and saving rules turned the auto-reply off. Rules are now kept as the mail server's own mail rules, next to the auto-reply. Needs Stalwart 1.2 or later
