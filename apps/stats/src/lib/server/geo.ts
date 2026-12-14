@@ -2,7 +2,7 @@
  * An address to a place and a network, without asking anyone: DB-IP's free city
  * and ASN databases, downloaded to the volume and read in memory (CC BY 4.0, so
  * the dashboard's footer names them). Until they arrive a view simply has no
- * place. zaur.app alone also asks ipapi.is, as it did before this app existed.
+ * place.
  */
 import { createWriteStream, existsSync, mkdirSync, readFileSync, renameSync, statSync } from 'node:fs';
 import { join } from 'node:path';
@@ -79,46 +79,4 @@ export function offlinePlace(ip: string): Place {
 	} catch {
 		return {};
 	}
-}
-
-// What an address says at ipapi.is: the network's owner (a company on an office
-// network, else the ISP) and the place. Without IPAPI_KEY the free tier answers
-// flat strings; with one it nests them and adds the owner's kind and the
-// data-centre, VPN and mobile flags. A flat company is sometimes a kind ("cloud")
-// or a netblock's name, never a spaced company name; then the owner comes from
-// "AS8075 Microsoft Corporation".
-const text = (v: unknown, max: number) => (typeof v === 'string' && v ? v.slice(0, max) : undefined);
-export function network(d: Record<string, any>): Place {
-	const flat = typeof d.company === 'string' && !/\s/.test(d.company) && typeof d.asn === 'string' ? d.asn.replace(/^AS\d+\s+/, '') : d.company;
-	const company = typeof d.company === 'object' ? d.company : { name: flat };
-	const loc = typeof d.location === 'object' ? d.location : d;
-	return {
-		org: text(company?.name, 80),
-		orgType: text(company?.type, 20),
-		city: text(loc.city, 60),
-		region: text(loc.region ?? loc.state, 60),
-		country: text(loc.country, 60),
-		hosting: d.is_datacenter || company?.type === 'hosting' ? 1 : undefined,
-		vpn: d.is_vpn || d.is_proxy || d.is_tor ? 1 : undefined,
-		mobile: d.is_mobile ? 1 : undefined
-	};
-}
-
-const lookups = new Map<string, { at: number; value: Promise<Place> }>();
-export function ipapiPlace(ip: string): Promise<Place> {
-	if (!ip || PRIVATE.test(ip)) return Promise.resolve({});
-	const hit = lookups.get(ip);
-	if (hit && Date.now() - hit.at < 86_400_000) return hit.value;
-	if (lookups.size > 5000) lookups.clear();
-	const key = process.env.IPAPI_KEY ? `&key=${encodeURIComponent(process.env.IPAPI_KEY)}` : '';
-	const value = fetch(`https://api.ipapi.is/?q=${encodeURIComponent(ip)}${key}`, { signal: AbortSignal.timeout(3000) })
-		.then((res) => (res.ok ? res.json() : Promise.reject(new Error(`ipapi ${res.status}`))))
-		.then(network)
-		.catch((err) => {
-			console.error('[geo]', (err as Error).message);
-			lookups.delete(ip);
-			return {};
-		});
-	lookups.set(ip, { at: Date.now(), value });
-	return value;
 }

@@ -22,8 +22,6 @@ export interface Site {
 	detail?: boolean;
 	/** Days a view is kept. Default 90; null keeps it (zaur.app's tagged links read from all time). */
 	keepDays?: number | null;
-	/** zaur.app alone sends an address to ipapi.is, as it always has. Everyone else stays on the offline database. */
-	lookup?: 'ipapi';
 	/**
 	 * Parts of the site read apart as well as together: each is the page at a path and
 	 * every page under it. `title` heads their list on the site's report.
@@ -32,7 +30,7 @@ export interface Site {
 }
 
 export const SITES: Site[] = [
-	{ id: 'zaur', name: 'zaur.app', hosts: ['zaur.app'], keepDays: null, lookup: 'ipapi' },
+	{ id: 'zaur', name: 'zaur.app', hosts: ['zaur.app'], keepDays: null },
 	{
 		id: 'yoga',
 		name: 'szkolyjogi.pl',

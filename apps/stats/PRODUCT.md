@@ -47,7 +47,7 @@ Success means the owner can answer "what happened on my sites?" here, without a 
 - **What a row holds:** a page opened, with its path, source, referrer host, time zone, language, window and screen size, dark mode, device, browser and OS names, how long it stayed in view and how far it was read, plus a city, region, country and network. Never the address itself. Sites with detail on also keep the tag, the hash, clicks and the time each section was in view.
 - **Secrets in addresses:** paths that hold a secret or belong to an owner's panel are skipped by the tag (`data-skip`) and again by the server (`skip`). `mask` keeps a page but hides what it names, such as Music's albums and playlists.
 - **Signed-in apps report less:** Mail, Music and Register run with `detail: false`, because a click's label or link could be somebody's mail. They serve their own copy of `s.js`, so a compromise of Stats can't run code on their origins.
-- **The one third-party exception:** zaur.app alone sends addresses to ipapi.is (`lookup` in `sites.ts`). Every other site stays on the offline databases.
+- **No third party sees an address.** Places and networks come from the offline databases on every site. zaur.app's addresses went to ipapi.is until 2026-12-14; what it answered stays on those rows.
 - **The owner's arrangement:** the overview's order, and the column it's ranked by, is the one thing kept about the owner rather than the visits, in a `prefs` row against their address.
 - **Terminology:**
   - *Pages opened* is the count; it does not claim to count people.

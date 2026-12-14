@@ -4,7 +4,6 @@ import { test } from 'node:test';
 import { openDb } from '#lib/server/db';
 import { markAgainAll, memory } from '#lib/server/visits';
 import { dayOf, isOwnerIp, markOwnerIp, overLimit, recordHit, source, sweep } from '#lib/server/ingest';
-import { network } from '#lib/server/geo';
 import { liveSnapshot, overview, report } from '#lib/server/report';
 import { cleanPath, siteById, siteForHost } from '#lib/sites';
 
@@ -93,11 +92,6 @@ test('where a visit came from', () => {
 	assert.equal(source({ ref: 'kurcz.pl', site: yoga }), 'own');
 	assert.equal(source({ ref: 'festivals.zaur.app', site: site('zaur') }), 'own');
 	assert.equal(source({ internal: true, ref: '/krakow' }), 'internal');
-});
-
-test('the old lookup still reads both shapes', () => {
-	assert.equal(network({ company: 'cloud', asn: 'AS8075 Microsoft Corporation' }).org, 'Microsoft Corporation');
-	assert.equal(network({ company: { name: 'Acme', type: 'business' }, location: { city: 'Kraków' }, is_vpn: true }).vpn, 1);
 });
 
 test('a report tells others from the owner, and compares only a whole period', () => {

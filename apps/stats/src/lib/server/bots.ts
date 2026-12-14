@@ -30,8 +30,8 @@ export interface BotFacts {
 
 // Clouds a person rarely browses from. Not Cloudflare or Akamai, which carry
 // WARP and iCloud Private Relay, and not the small hosts a VPN rents: their
-// people come with their own clocks and read. "cloud" is ipapi.is naming a
-// netblock instead of its owner (Azure's, on 2026-10-27).
+// people come with their own clocks and read. "cloud" is how
+// ipapi.is, asked for zaur.app until 2026-12-14, named Azure's netblocks; its rows are still here.
 const CLOUDS = /^(amazon|google llc|microsoft|facebook|meta platforms|shenzhen tencent|tencent|alibaba|byteplus|bytedance|hetzner|ovh|digitalocean|cloud$)/i;
 
 // The countries each time zone's clocks are kept in (scripts/zones.mjs), and the

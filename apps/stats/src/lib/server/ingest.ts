@@ -100,13 +100,9 @@ const ID = /^[a-z0-9-]{8,32}$/;
 
 export interface Place {
 	org?: string;
-	orgType?: string;
 	city?: string;
 	region?: string;
 	country?: string;
-	hosting?: number;
-	vpn?: number;
-	mobile?: number;
 }
 
 const OWNER_IP_DAYS = 60;
@@ -199,8 +195,8 @@ export function recordHit(db: DatabaseSync, raw: unknown, ctx: HitContext): 'vie
 	const done = db
 		.prepare(
 			`INSERT INTO views (site, id, t, day, hour, host, path, source, ref, tag, hash, tz, lang, w, h, screen, dpr, dark, device, browser, os,
-				city, region, country, org, org_type, hosting, vpn, mobile, me, agent, again)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+				city, region, country, org, me, agent, again)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 			ON CONFLICT (site, id) DO NOTHING`
 		)
 		.run(
@@ -229,10 +225,6 @@ export function recordHit(db: DatabaseSync, raw: unknown, ctx: HitContext): 'vie
 			place.region ?? null,
 			place.country ?? null,
 			place.org ?? null,
-			place.orgType ?? null,
-			place.hosting ?? null,
-			place.vpn ?? null,
-			place.mobile ?? null,
 			me,
 			agent,
 			back ? 1 : null
@@ -240,29 +232,6 @@ export function recordHit(db: DatabaseSync, raw: unknown, ctx: HitContext): 'vie
 	if (!done.changes) return false;
 	rejudge(db, site.id, b.id);
 	return 'view';
-}
-
-/** What a slower lookup learned about a view already written. */
-export function fillPlace(db: DatabaseSync, site: string, id: string, place: Place): void {
-	db.prepare(
-		`UPDATE views SET city = COALESCE(?, city), region = COALESCE(?, region), country = COALESCE(?, country), org = COALESCE(?, org),
-			org_type = COALESCE(?, org_type), hosting = COALESCE(?, hosting), vpn = COALESCE(?, vpn), mobile = COALESCE(?, mobile),
-			me = CASE WHEN ? THEN 1 ELSE me END
-		WHERE site = ? AND id = ?`
-	).run(
-		place.city ?? null,
-		place.region ?? null,
-		place.country ?? null,
-		place.org ?? null,
-		place.orgType ?? null,
-		place.hosting ?? null,
-		place.vpn ?? null,
-		place.mobile ?? null,
-		place.org && ownNetworks().has(place.org) ? 1 : 0,
-		site,
-		id
-	);
-	rejudge(db, site, id);
 }
 
 /** Past their site's keepDays; no site, no keeping. */

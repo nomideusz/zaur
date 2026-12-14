@@ -27,7 +27,7 @@ The headline figure everywhere is **visits**: arrivals from outside the site, by
 
 ## What is kept
 
-A row is a page opened: path, source, referrer host, language, screen, browser and OS names, and how long it stayed in view. Places and networks come from DB-IP's free databases, downloaded to `GEO_DIR` (about 140 MB, held in memory; CC BY 4.0, credited in the footer). The address itself is never stored. zaur.app alone also sends addresses to ipapi.is (`lookup` in `sites.ts`), as it did before this app. Rows are kept for 90 days, except zaur.app's.
+A row is a page opened: path, source, referrer host, language, screen, browser and OS names, and how long it stayed in view. Places and networks come from DB-IP's free databases, downloaded to `GEO_DIR` (about 140 MB, held in memory; CC BY 4.0, credited in the footer). The address itself is never stored. No address is sent to anyone: zaur.app's used to go to ipapi.is, until 2026-12-14, and what it answered stays on those rows. Rows are kept for 90 days, except zaur.app's.
 
 **Mine** is decided when a view arrives: `?stats=me` on the site, a site's own owner cookie (`data-me-cookie`), an address an admin opened this dashboard from in the last 60 days (held as a keyed hash), or a network in `OWN_NETWORKS`.
 
