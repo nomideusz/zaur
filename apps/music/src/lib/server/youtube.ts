@@ -13,11 +13,12 @@
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { createWriteStream } from 'node:fs';
-import { copyFile, mkdir, mkdtemp, readdir, rm } from 'node:fs/promises';
+import { copyFile, mkdir, mkdtemp, readdir, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
+import { setTimeout as sleep } from 'node:timers/promises';
 import type { ReadableStream } from 'node:stream/web';
 import type { AddJob, YouTubeResult } from '#lib/types';
 import { adminSub } from '#lib/server/navidrome';
@@ -140,77 +141,116 @@ function strip({ by: _, track: __, ...job }: Job): AddJob {
 	return job;
 }
 
+// YouTube walls a server's addresses on and off: one request gets through, the
+// next is asked to sign in or gets only thumbnails (Yattee passes yt-dlp's words
+// on). Such a refusal is tried again after a pause; anything else fails at once.
+const REFUSED =
+	/not a bot|Sign in to confirm|Requested format is not available|Only images are available|HTTP Error 403|Download failed \((?:403|429|5\d\d)\)|sent an empty file|Could not convert the audio/i;
+
+/** The pauses before each retry, in ms: "45000,120000" unless YOUTUBE_RETRY_DELAYS_MS says otherwise. */
+const retryDelays = () =>
+	(process.env.YOUTUBE_RETRY_DELAYS_MS ?? '45000,120000')
+		.split(',')
+		.map((ms) => Number(ms.trim()))
+		.filter((ms) => Number.isFinite(ms) && ms >= 0);
+
+const lastLine = (error: unknown) => (error instanceof Error ? (error.message.split('\n').at(-1) ?? '') : '');
+
 async function run(job: Job): Promise<void> {
-	const work = await mkdtemp(join(tmpdir(), 'zaur-music-'));
-	try {
-		job.status = 'downloading';
-		if (!job.videoId && job.track) {
-			const upload = await findUpload(job.track);
-			if (!upload) throw new Error('Not found on YouTube (not this take of it, anyway).');
-			job.videoId = upload.videoId;
-		}
-		const existing = await findInLibrary(job.videoId!);
-		if (existing) {
-			Object.assign(job, { status: 'done', title: existing, error: 'Already in the library' });
+	const delays = retryDelays();
+	for (let attempt = 0; ; attempt++) {
+		const work = await mkdtemp(join(tmpdir(), 'zaur-music-'));
+		try {
+			await attemptAdd(job, work);
 			return;
+		} catch (error) {
+			const message = lastLine(error);
+			if (attempt < delays.length && REFUSED.test(message)) {
+				console.warn(`[add] ${job.videoId ?? job.title}: ${message.slice(0, 200)}; trying again in ${Math.round(delays[attempt] / 1000)} s`);
+				job.progress = 0;
+				await sleep(delays[attempt]);
+				continue;
+			}
+			console.error('[add] failed', job.videoId, error);
+			job.status = 'failed';
+			job.error = /not a bot|Sign in to confirm/.test(message)
+				? `YouTube wants this server to sign in first. Adding needs fresh YouTube cookies (${yatteeUrl() ? "Yattee's credentials" : 'YTDLP_COOKIES'}).`
+				: message.slice(0, 300) || 'Failed';
+			return;
+		} finally {
+			await rm(work, { recursive: true, force: true });
 		}
-		const info = await download(job, work);
-		const tags = job.track ?? tagsFor(info);
-		Object.assign(job, { title: tags.title, artist: tags.artist });
-		if (tags.cover) await save(tags.cover, join(work, 'cover-album.jpg')).catch((error) => console.warn('[add] no album cover', error));
-
-		const files = await readdir(work);
-		const audio = files.find((f) => f.startsWith('audio.') && /\.(m4a|mp4|aac|mp3|opus|ogg|webm)$/.test(f));
-		const thumb = files.find((f) => f === 'cover-album.jpg') ?? files.find((f) => f.startsWith('audio.') && /\.(webp|jpe?g|png)$/.test(f));
-		if (!audio) throw new Error('yt-dlp left no audio file');
-
-		const input = ['-i', join(work, audio)];
-		const art: string[] = [];
-		if (thumb) {
-			// YouTube thumbnails are 16:9; album art is square. Topic uploads carry the
-			// square cover centred in the frame, so a centre crop finds it.
-			await ffmpeg(['-i', join(work, thumb), '-vf', "crop='min(iw,ih)':'min(iw,ih)',scale=600:600", join(work, 'cover.jpg')]);
-			input.push('-i', join(work, 'cover.jpg'));
-			art.push('-map', '1:v', '-disposition:v:0', 'attached_pic');
-		}
-		const meta = {
-			title: tags.title,
-			artist: tags.artist,
-			album_artist: tags.albumArtist ?? tags.artist,
-			album: tags.album,
-			date: tags.year,
-			track: tags.track,
-			disc: tags.disc,
-			comment: `https://youtu.be/${info.id}`
-		};
-		const tagged = join(work, 'tagged.m4a');
-		await ffmpeg([
-			...input,
-			'-map', '0:a', ...art, '-c', 'copy',
-			...Object.entries(meta).flatMap(([key, value]) => (value ? ['-metadata', `${key}=${value}`] : [])),
-			tagged
-		]);
-
-		// An album's tracks go together, in order: YouTube/<album artist>/<album>/03 Title [id].m4a.
-		const folder = job.track
-			? join(youtubeDir(), safeName(tags.albumArtist ?? tags.artist), safeName(tags.album))
-			: join(youtubeDir(), safeName(tags.artist));
-		const number = job.track && tags.track ? `${tags.disc ? `${tags.disc}-` : ''}${String(tags.track).padStart(2, '0')} ` : '';
-		await mkdir(folder, { recursive: true });
-		// Copy, not rename: the temp dir may sit on another filesystem.
-		await copyFile(tagged, join(folder, `${number}${safeName(tags.title)} [${info.id}].m4a`));
-		await adminSub('startScan').catch((error) => console.warn('[add] scan request failed', error));
-		job.status = 'done';
-	} catch (error) {
-		console.error('[add] failed', job.videoId, error);
-		job.status = 'failed';
-		const message = error instanceof Error ? error.message.split('\n').at(-1) ?? '' : '';
-		job.error = /not a bot|Sign in to confirm/.test(message)
-			? 'YouTube wants this server to sign in first. Adding needs YouTube cookies set up (YTDLP_COOKIES).'
-			: message.slice(0, 300) || 'Failed';
-	} finally {
-		await rm(work, { recursive: true, force: true });
 	}
+}
+
+/** One try at adding the song: find it, download it, tag it, file it. */
+async function attemptAdd(job: Job, work: string): Promise<void> {
+	job.status = 'downloading';
+	if (!job.videoId && job.track) {
+		const upload = await findUpload(job.track);
+		if (!upload) throw new Error('Not found on YouTube (not this take of it, anyway).');
+		job.videoId = upload.videoId;
+	}
+	const existing = await findInLibrary(job.videoId!);
+	if (existing) {
+		Object.assign(job, { status: 'done', title: existing, error: 'Already in the library' });
+		return;
+	}
+	const info = await download(job, work);
+	const tags = job.track ?? tagsFor(info);
+	Object.assign(job, { title: tags.title, artist: tags.artist });
+	if (tags.cover) await save(tags.cover, join(work, 'cover-album.jpg')).catch((error) => console.warn('[add] no album cover', error));
+
+	const files = await readdir(work);
+	const audio = files.find((f) => f.startsWith('audio.') && /\.(m4a|mp4|aac|mp3|opus|ogg|webm)$/.test(f));
+	const thumb = files.find((f) => f === 'cover-album.jpg') ?? files.find((f) => f.startsWith('audio.') && /\.(webp|jpe?g|png)$/.test(f));
+	if (!audio) throw new Error('yt-dlp left no audio file');
+	// A download YouTube cut off at the start leaves a few bytes, which ffmpeg can't read.
+	if ((await stat(join(work, audio))).size < 32 * 1024) throw new Error('YouTube sent an empty file');
+
+	const input = ['-i', join(work, audio)];
+	const art: string[] = [];
+	// YouTube thumbnails are 16:9; album art is square. Topic uploads carry the
+	// square cover centred in the frame, so a centre crop finds it. A thumbnail
+	// ffmpeg can't read costs the cover, not the song.
+	const cover = thumb
+		? await ffmpeg(['-i', join(work, thumb), '-vf', "crop='min(iw,ih)':'min(iw,ih)',scale=600:600", join(work, 'cover.jpg')]).then(
+				() => true,
+				(error) => (console.warn('[add] no cover', lastLine(error)), false)
+			)
+		: false;
+	if (cover) {
+		input.push('-i', join(work, 'cover.jpg'));
+		art.push('-map', '1:v', '-disposition:v:0', 'attached_pic');
+	}
+	const meta = {
+		title: tags.title,
+		artist: tags.artist,
+		album_artist: tags.albumArtist ?? tags.artist,
+		album: tags.album,
+		date: tags.year,
+		track: tags.track,
+		disc: tags.disc,
+		comment: `https://youtu.be/${info.id}`
+	};
+	const tagged = join(work, 'tagged.m4a');
+	await ffmpeg([
+		...input,
+		'-map', '0:a', ...art, '-c', 'copy',
+		...Object.entries(meta).flatMap(([key, value]) => (value ? ['-metadata', `${key}=${value}`] : [])),
+		tagged
+	]);
+
+	// An album's tracks go together, in order: YouTube/<album artist>/<album>/03 Title [id].m4a.
+	const folder = job.track
+		? join(youtubeDir(), safeName(tags.albumArtist ?? tags.artist), safeName(tags.album))
+		: join(youtubeDir(), safeName(tags.artist));
+	const number = job.track && tags.track ? `${tags.disc ? `${tags.disc}-` : ''}${String(tags.track).padStart(2, '0')} ` : '';
+	await mkdir(folder, { recursive: true });
+	// Copy, not rename: the temp dir may sit on another filesystem.
+	await copyFile(tagged, join(folder, `${number}${safeName(tags.title)} [${info.id}].m4a`));
+	await adminSub('startScan').catch((error) => console.warn('[add] scan request failed', error));
+	job.status = 'done';
 }
 
 async function findInLibrary(videoId: string): Promise<string | null> {
@@ -319,10 +359,12 @@ async function save(url: string, file: string, job?: Job, size = 0): Promise<voi
 	await pipeline(body, createWriteStream(file));
 }
 
-// ffmpeg's own words ("Error opening output files: Invalid argument") go to the log as the cause.
+// ffmpeg's own last words ("moov atom not found") go into the message, so a
+// failed row says why; all of its stderr stays on the cause, for the log.
 const ffmpeg = (args: string[]) =>
 	tool('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', ...args], 120_000).catch((cause) => {
-		throw new Error('Could not convert the audio.', { cause });
+		const why = lastLine(cause).replace(/^\S+:\s*/, '').slice(0, 160);
+		throw new Error(why ? `Could not convert the audio (${why}).` : 'Could not convert the audio.', { cause });
 	});
 
 /** Run a tool; resolves on exit 0, rejects with the tail of stderr otherwise. */

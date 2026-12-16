@@ -85,3 +85,32 @@ test('a failed add says why in plain words, and a retry replaces its row', async
 	delete process.env.YATTEE_URL;
 	delete process.env.MUSIC_DIR;
 });
+
+test("YouTube's refusal is tried again before the row fails; other errors are not", async (t) => {
+	process.env.YATTEE_URL = 'https://yattee.test/';
+	process.env.MUSIC_DIR = '/nonexistent-music-dir';
+	process.env.YOUTUBE_RETRY_DELAYS_MS = '1,1';
+	let calls = 0;
+	const refusal = { detail: 'Video not found: yt-dlp failed: ERROR: [youtube] x: Requested format is not available.' };
+	t.mock.method(globalThis, 'fetch', async () => (calls++, Response.json(refusal, { status: 404 })));
+	t.mock.method(console, 'error', () => {});
+	t.mock.method(console, 'warn', () => {});
+	const me = 'refused@zaur.test';
+	const failed = async () => {
+		while (jobsFor(me)[0].status !== 'failed') await sleep(5);
+		return jobsFor(me)[0];
+	};
+
+	addJob('dQw4w9WgXcQ', me);
+	assert.match((await failed()).error!, /Requested format is not available/);
+	assert.equal(calls, 3, 'the first try and two retries');
+
+	calls = 0;
+	t.mock.method(globalThis, 'fetch', async () => (calls++, Response.json({ error: 'This video is unavailable' }, { status: 500 })));
+	addJob('dQw4w9WgXcQ', me);
+	assert.equal((await failed()).error, 'This video is unavailable');
+	assert.equal(calls, 1, 'not tried again');
+	delete process.env.YATTEE_URL;
+	delete process.env.MUSIC_DIR;
+	delete process.env.YOUTUBE_RETRY_DELAYS_MS;
+});
