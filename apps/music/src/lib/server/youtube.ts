@@ -236,7 +236,8 @@ async function attemptAdd(job: Job, work: string): Promise<void> {
 	const tagged = join(work, 'tagged.m4a');
 	await ffmpeg([
 		...input,
-		'-map', '0:a', ...art, '-c', 'copy',
+		// AAC is copied; anything else (opus from a webm) is encoded, since an .m4a can't hold it.
+		'-map', '0:a', ...art, '-c:v', 'copy', ...(/\.(?:m4a|mp4|aac)$/.test(audio) ? ['-c:a', 'copy'] : ['-c:a', 'aac', '-b:a', '192k']),
 		...Object.entries(meta).flatMap(([key, value]) => (value ? ['-metadata', `${key}=${value}`] : [])),
 		tagged
 	]);
@@ -337,8 +338,9 @@ export async function searchYouTube(query: string): Promise<YouTubeResult[]> {
  */
 async function downloadViaYattee(job: Job, work: string): Promise<VideoInfo> {
 	const video = await yattee<YatteeVideo>(`/api/v1/videos/${job.videoId}?proxy=true&proxy_mode=download`);
-	// AAC first: it goes into the .m4a without re-encoding.
-	const aac = (type: string) => Number(type.startsWith('audio/mp4'));
+	// AAC first: it goes into the .m4a without re-encoding. Yattee calls it
+	// audio/m4a (codecs="mp4a.40.2"), Invidious audio/mp4.
+	const aac = (type: string) => Number(/^audio\/(?:mp4|m4a)\b/.test(type) || /mp4a/.test(type));
 	const audio = video.adaptiveFormats
 		?.filter((f) => f.type.startsWith('audio/'))
 		.sort((a, b) => aac(b.type) - aac(a.type) || Number(b.bitrate ?? 0) - Number(a.bitrate ?? 0))[0];
