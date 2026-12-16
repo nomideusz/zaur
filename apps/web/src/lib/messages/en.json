@@ -415,10 +415,13 @@
 	"live.click": "Click to use it here",
 	"live.tap": "Tap to use it here",
 
+	"radio.view": "Radio",
+	"radio.sky": "Sky",
+	"radio.volume": "Volume",
 	"radio.pause": "Pause",
 	"radio.tuning": "Tuning in…",
 	"radio.listen": "Listen live",
 	"radio.offline": "The stream is offline right now.",
 	"radio.idle": "Radio Bartek, from Kraków",
-	"radio.dj": " · DJ {name}"
+	"radio.dj": "DJ {name}"
 }

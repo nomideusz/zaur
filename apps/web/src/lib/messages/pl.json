@@ -415,10 +415,13 @@
 	"live.click": "Kliknij, aby użyć tutaj",
 	"live.tap": "Dotknij, aby użyć tutaj",
 
+	"radio.view": "Radio",
+	"radio.sky": "Niebo",
+	"radio.volume": "Głośność",
 	"radio.pause": "Pauza",
 	"radio.tuning": "Dostrajam…",
 	"radio.listen": "Słuchaj na żywo",
 	"radio.offline": "Stream jest teraz niedostępny.",
 	"radio.idle": "Radio Bartek, z Krakowa",
-	"radio.dj": " · DJ {name}"
+	"radio.dj": "DJ {name}"
 }

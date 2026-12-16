@@ -415,10 +415,13 @@
 	"live.click": "Клацніть, щоб користуватися тут",
 	"live.tap": "Торкніться, щоб користуватися тут",
 
+	"radio.view": "Радіо",
+	"radio.sky": "Небо",
+	"radio.volume": "Гучність",
 	"radio.pause": "Пауза",
 	"radio.tuning": "Налаштовую…",
 	"radio.listen": "Слухати наживо",
 	"radio.offline": "Трансляція зараз недоступна.",
 	"radio.idle": "Радіо Бартек, з Кракова",
-	"radio.dj": " · DJ {name}"
+	"radio.dj": "DJ {name}"
 }

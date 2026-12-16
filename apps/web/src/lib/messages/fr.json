@@ -415,10 +415,13 @@
 	"live.click": "Cliquez pour l’utiliser ici",
 	"live.tap": "Touchez pour l’utiliser ici",
 
+	"radio.view": "Radio",
+	"radio.sky": "Ciel",
+	"radio.volume": "Volume",
 	"radio.pause": "Pause",
 	"radio.tuning": "Connexion…",
 	"radio.listen": "Écouter en direct",
 	"radio.offline": "Le flux est hors ligne pour le moment.",
 	"radio.idle": "Radio Bartek, depuis Cracovie",
-	"radio.dj": " · DJ {name}"
+	"radio.dj": "DJ {name}"
 }

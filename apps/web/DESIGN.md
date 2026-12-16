@@ -148,7 +148,7 @@ Everything shown is real. Windows run the live site for the flagships (a capture
 A signal-orange and lilac poster on warm grey, held together by near-black ink.
 
 ### Primary
-- **Signal Orange** (orange): the programme field, the closing row and the sky's slider handle. Also the hover colour of bar links, the count after a section name, the current month in a growth chart, and the radio's play button.
+- **Signal Orange** (orange): the programme field and closing row. Also used for bar links on hover, section counts and the current month in growth charts.
 - **Burnt Orange** (orange-lit): the lit programme row and the hovered closing row, always paired with Paper text.
 - **Ember Rule** (orange-rule): the 2px rules between rows on orange; near-black with an orange cast so it reads as ink on orange without going dead grey.
 
@@ -186,7 +186,7 @@ A signal-orange and lilac poster on warm grey, held together by near-black ink.
 - **Title** (800, max(1.5rem, 2.2vw), -0.035em; 1.375rem on mobile): site row names; package names in the table run 700 at max(1.25rem, 1.8vw).
 - **Wordmark** (800, 2.24vw, -0.01em): the name in the bar, above 900px only.
 - **Body** (500, 1rem / 1.45): descriptions, capped at 52–66ch; a case's lead line runs at max(1rem, 1.1vw), section ledes at max(1.125rem, 1.45vw).
-- **Label** (500, max(13px, 0.95 poster units), tabular numerals): chips, the sky's board, versions, tabs (1.2vw), programme "kind" (1.53vw).
+- **Label** (500, max(13px, 0.95 poster units), tabular numerals): chips, versions, tabs (1.2vw), programme "kind" (1.53vw).
 - **Caption** (500, 0.8125–0.875rem): the small text below the poster: meta lines, spec lists, window toolbars, figure captions, chart values, install lines. 0.8125rem for chart figures, 0.9375rem for spec lists and the footer, 0.875rem for the rest.
 
 ### Named Rules
@@ -286,7 +286,8 @@ At 900px and below the section folds what is secondary, by CSS alone so the firs
 - **Bring your own:** drop, paste or choose a photo, kept in the tab. `validateImageFile` checks it, `fitShapes` runs in a worker loaded on first need, presets refit. The weight in kB is the one large number. The svelte-media list shows the package's sizes, qualities and keys, encoded by the browser and saved by clicking; the copy says the server does this with sharp, because `processAndStore` cannot run here.
 
 ### Sky (`Sky.svelte`)
-- **Style:** zaur-world filling the rest of the poster's lilac column, flush to its edges, the poster's one non-flat picture because it is a window on the real sky, over an ink board: title with a link to the package, a clock, a 24-hour slider (paper rule, square orange handle), Now / Play 24 hours / weather looks, and Radio Bartek's tuner on one line. Measures in poster units above 900px; at 900px and below it follows the programme, the window at max(13rem, 30svh).
+- The sky fills the intro column. Radio and Sky share one stream and one world. The compact Radio Bartek skin uses the demo’s system type, translucent surfaces and an accent taken from the sky. Radio shows the sleeve, song, volume and the track’s path over the hills. The station name links to the full player for requests. Sky keeps a small play control beside the 24-hour tour, time slider and weather previews.
+- When the listener starts playback, the local audio analyser drives the light curtains, sparks and Zaur’s jumps. Reduced motion keeps the sprite still and disables the music effects. iOS keeps native audio playback.
 - **Behaviour:** loads after first paint (the column's lilac stands in the window until then), pauses off-screen, and the now-playing line stops polling with it. It opens over Kraków, whose weather the station's DJ talks about. The title is a menu (a small chevron; the system's own list, so no picker of ours): the visitor's location first, then ten places picked for how much their skies differ. The location is asked for only on that choice, rounded to about 10 km, sent to the weather service alone and never stored; a refusal says so in one line and the sky stays where it was.
 
 ### Running On This Page
