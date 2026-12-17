@@ -273,14 +273,25 @@ Decided 2026-12-14, for after the upgrade:
   2026-12-17, with `Action/ReloadSettings`). Registration is open, and poll invitations go to any address from `polls@zaur.app` under
   our DKIM. Open-link polls send nothing unasked and are not capped. Not announced to users until
   mail2 links to them; until then they live in the WebUI at `/account`.
-- **Zaur Meet is the server's default video provider**: a `VideoProvider` of type `Link template`
-  with `template` `https://mail.zaur.app/meet/{room}`, a letter `roomPrefix` and
-  `roomNameLength` 20, so the name fits mail2's `MEET_GROUP_RE` and is hard to guess. **Not done
-  yet** (2026-12-17): it needs the test booking below, which sends real invitations. Make it
-  `CalendarScheduling.defaultVideoProviderId` only after one test booking: its `/video/<token>`
-  link opened from the host email and from the invitation reaches a Meet lobby. Rooms have no
-  host rights, as in Meet today. Follow-up in mail2: show a `/video/<token>` location as a Join
-  button, as it does `/meet/{room}`.
+- **Zaur Meet is the server's default video provider** (done 2026-12-17): `VideoProvider`
+  `jtyqhcg1abab`, type `UrlTemplate` ("Link template"), described "Zaur Meet", `template`
+  `https://mail.zaur.app/meet/{room}`, `roomPrefix` `z`, `roomNameLength` 20 (so a room such as
+  `z288m7lfp8c1w935019aa` fits mail2's `MEET_GROUP_RE` and is hard to guess), no tenant, set as
+  `CalendarScheduling.defaultVideoProviderId`. It is only the fallback: an account's or tenant's own
+  provider wins, and only booking pages and polls that ask for a video room use it.
+  It was made the default after one test booking. A throwaway account (`meet-test-…@zaur.app`,
+  made with Register's `createAccount`, deleted after) got a booking page with a `Video` location
+  naming the provider, and a host-made booking with `notifyBooker`. The booking's `conference` held
+  `url` (the `/meet/` room), `joinUrl` and `hostUrl` (two `/video/<token>` links). The guest's
+  invitation carried the join link and the host's "new booking" email the host link, and both,
+  opened signed out, redirect to the same room's Meet lobby, where a guest joins with a name. Rooms
+  have no host rights, as in Meet today. Follow-up in mail2: show a `/video/<token>` location as a
+  Join button, as it does `/meet/{room}`.
+
+  Registry objects over JMAP take a `list<…>` as an object keyed `"0"`, `"1"`, … (an array is
+  refused with `invalidPatch` on the property), and a duration as milliseconds: a booking page is
+  `durations: {"0": {"length": 1800000}}`, `locations: {"0": {"@type": "Video", "key": "video",
+  "conference": {"@type": "Provider", "providerId": "…"}}}`.
 
 The sign-in probe after an upgrade, from contabo (answers 200 with the client's name and scope
 descriptions when the sign-in would be accepted, and 200 with an `error` when not):
