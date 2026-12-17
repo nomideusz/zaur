@@ -82,6 +82,13 @@ function firstLocation(event: JMAPCalendarEvent): string | undefined {
 	return undefined;
 }
 
+/** The first web link among the event's virtual locations, preferring one marked for video. */
+function firstConference(event: JMAPCalendarEvent): string | undefined {
+	const links = Object.values(event.virtualLocations ?? {}).filter((place) => /^https?:\/\//i.test(place.uri?.trim() ?? ''));
+	const pick = links.find((place) => place.features?.video) ?? links[0];
+	return pick?.uri?.trim();
+}
+
 function parseRecurrenceRule(event: JMAPCalendarEvent): JmapRecurrenceRule | undefined {
 	if (event.recurrenceRule) return event.recurrenceRule;
 	return event.recurrenceRules?.[0];
@@ -117,6 +124,7 @@ export function mapCalendarEvent(
 		start,
 		end,
 		allDay: !!event.showWithoutTime,
-		location: firstLocation(event)
+		location: firstLocation(event),
+		conference: firstConference(event)
 	};
 }

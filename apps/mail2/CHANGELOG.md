@@ -2,6 +2,11 @@
 
 Each version's section becomes its GitHub release. See "Releases" in the README.
 
+## 2.8.4
+
+- An event booked through a booking page or settled by a poll on Zaur's server shows its video call with a Join button, in the event and in the line at the foot of Calendar, as a call made in Mail does. A booking's link had shown as plain text, and a poll's not at all
+- So does an invitation from another calendar app that carries its call apart from the place (a conference link), and the place still shows under Where
+
 ## 2.8.3
 
 - A big upload to Files no longer fails file after file once the server's hourly allowance is used (1 GB or 1000 files an hour on mail.zaur.app). It waits, says when it carries on, and does by itself, with the count where it was. Compose's attachments say why too, rather than "Upload failed"

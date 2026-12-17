@@ -72,4 +72,6 @@ export interface JMAPCalendarEvent {
 	utcStart?: string;
 	utcEnd?: string;
 	locations?: Record<string, { name?: string; description?: string }>;
+	/** RFC 8984 §4.2.6: where to join online (iCalendar's CONFERENCE). */
+	virtualLocations?: Record<string, { uri?: string; name?: string; features?: Record<string, boolean> }> | null;
 }

@@ -2,7 +2,7 @@
 	import type { Calendar, CalendarEvent } from '@zaur/mail-core';
 	import { calendarKey, isRecurringInstance, recurrenceFrom } from '@zaur/mail-core';
 	import { formatEventTime } from '@zaur/mail-core/utils/dates';
-	import { extractMeetingGroup } from '@zaur/mail-core/utils/meet';
+	import { meetingJoinHref } from '@zaur/mail-core/utils/meet';
 	import { describeRepeat } from '#lib/calendar/schedule';
 	import { isHolidays } from '#lib/calendar/holidays';
 	import { isFeed } from '#lib/calendar/feeds';
@@ -47,7 +47,11 @@
 		const first = medium.format(event.start);
 		return `${last.toDateString() === event.start.toDateString() ? first : `${first} – ${medium.format(last)}`} · All day`;
 	});
-	const meeting = $derived(extractMeetingGroup(event.location));
+	// The call is in the location text (Mail's own, a booking's), or only in the
+	// event's virtual location (a poll's, an invitation from elsewhere): then a
+	// typed place still shows under Where.
+	const inPlace = $derived(meetingJoinHref(event.location) !== null);
+	const meeting = $derived(meetingJoinHref(event.location, event.conference));
 	const repeats = $derived(
 		describeRepeat(recurrenceFrom(event.recurrenceRule, event.start), event.start) ??
 			(isRecurringInstance(event) ? 'Repeats' : null)
@@ -141,11 +145,12 @@
 					</span>
 					<span class="min-w-0 flex-1">
 						<span class="block text-[13.5px] font-semibold">Video call</span>
-						<span class="z-mono block truncate text-[11.5px] opacity-85">{event.location}</span>
+						<span class="z-mono block truncate text-[11.5px] opacity-85">{inPlace ? event.location : event.conference}</span>
 					</span>
-					<a class="btn-tactile btn-primary !h-[30px] shrink-0" href="/meet/{meeting}" target="_blank" rel="noopener">Join</a>
+					<a class="btn-tactile btn-primary !h-[30px] shrink-0" href={meeting} target="_blank" rel="noopener">Join</a>
 				</div>
-			{:else if event.location}
+			{/if}
+			{#if event.location && !inPlace}
 				<div>
 					<h3 class={label}>Where</h3>
 					<p class="text-[13.5px] text-[var(--z-body)]">{event.location}</p>

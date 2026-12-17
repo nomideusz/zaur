@@ -1945,7 +1945,17 @@ to the right one.
 event: the editor's **Video call** switch writes a join link into the
 location (`createMeetingUrl`, shared with 1.0 from
 `@zaur/mail-core/utils/meet`), and the day's agenda shows **Join** on it.
-Links from either app join the same room from the other.
+Links from either app join the same room from the other. A booking or poll
+made on Stalwart's own pages (`/book`, `/poll`) puts its call in the location
+as `{server}/video/{token}` instead, a signed link that redirects to the room
+(`/meet/{room}`, as Zaur Meet is the server's default video provider) while the
+call is on; `meetingJoinHref` gives Join that link as it is, since the room is
+not in the event. A poll keeps its place as the location and writes the link
+as iCalendar `CONFERENCE`, which JMAP gives as a virtual location:
+`mapCalendarEvent` puts the first web link there (one marked for video first)
+in `conference`, and Join falls back on it, as it does for a conference link
+in an invitation from another app. The editor's switch still reads only the
+location.
 
 - **Outside the `(app)` gate.** A guest with the link has no account: the
   lobby asks for a name, and `joinCall` (`meet.remote.ts`) mints a token as

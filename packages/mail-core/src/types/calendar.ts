@@ -42,6 +42,12 @@ export interface CalendarEvent {
 	end: Date;
 	allDay: boolean;
 	location?: string;
+	/**
+	 * The call's link, from the event's virtual locations (iCalendar CONFERENCE),
+	 * where it is not in `location`: a Stalwart poll's `/video/` link, or a
+	 * Google Meet or Zoom link in an invitation from elsewhere.
+	 */
+	conference?: string;
 }
 
 /**

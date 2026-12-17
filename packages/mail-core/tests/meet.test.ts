@@ -3,7 +3,9 @@ import { describe, it } from 'node:test';
 import {
 	createMeetingUrl,
 	extractMeetingGroup,
+	extractVideoLink,
 	isMeetGroupId,
+	meetingJoinHref,
 	isMeetingUrl,
 	meetingJoinPath,
 	normalizeMeetBaseUrl
@@ -56,5 +58,42 @@ describe('meet helpers', () => {
 		const group = extractMeetingGroup(url);
 		assert.ok(group);
 		assert.equal(meetingJoinPath(group), `/meet/${group}`);
+	});
+
+	it("finds Stalwart's booking and poll /video/ links", () => {
+		const token = 'AbC_d-0123456789xyzXYZ0123456789abcdEFGH';
+		const link = `https://mail.zaur.app/video/${token}`;
+		assert.equal(extractVideoLink(link), link);
+		assert.equal(extractVideoLink(` ${link} `), link);
+		assert.equal(extractVideoLink(`Call: ${link}, see you`), link);
+		assert.equal(extractVideoLink('https://mail.zaur.app/video/short'), null);
+		assert.equal(extractVideoLink('https://example.com/video/cats-and-dogs'), null);
+		assert.equal(extractVideoLink(`https://mail.zaur.app/videos/${token}`), null);
+		assert.equal(extractVideoLink(`javascript:alert(1)//x/video/${token}`), null);
+		assert.equal(extractVideoLink('Studio A'), null);
+		assert.equal(extractVideoLink(undefined), null);
+		// Not a room of ours: Join goes to the link, not to /meet/.
+		assert.equal(extractMeetingGroup(link), null);
+	});
+
+	it('joins a Meet link in Meet and a /video/ link as it is', () => {
+		const token = 'AbC_d-0123456789xyzXYZ0123456789abcdEFGH';
+		assert.equal(meetingJoinHref('https://mail.zaur.app/meet/z288m7lfp8c1w935019aa'), '/meet/z288m7lfp8c1w935019aa');
+		assert.equal(meetingJoinHref(`https://mail.zaur.app/video/${token}`), `https://mail.zaur.app/video/${token}`);
+		assert.equal(meetingJoinHref('Studio A'), null);
+		assert.equal(meetingJoinHref(''), null);
+	});
+
+	it("falls back on the event's conference link when the location has no call", () => {
+		const token = 'AbC_d-0123456789xyzXYZ0123456789abcdEFGH';
+		const poll = `https://mail.zaur.app/video/${token}`;
+		assert.equal(meetingJoinHref('Café Rio', poll), poll);
+		assert.equal(meetingJoinHref(undefined, 'https://mail.zaur.app/meet/z288m7lfp8c1w935019aa'), '/meet/z288m7lfp8c1w935019aa');
+		assert.equal(meetingJoinHref(undefined, 'https://call.example.com/r/abc'), 'https://call.example.com/r/abc');
+		// The location's own call wins.
+		assert.equal(meetingJoinHref('https://mail.zaur.app/meet/zaur-room1', poll), '/meet/zaur-room1');
+		assert.equal(meetingJoinHref(undefined, 'tel:+48123456789'), null);
+		assert.equal(meetingJoinHref(undefined, 'javascript:alert(1)'), null);
+		assert.equal(meetingJoinHref('Studio A', ''), null);
 	});
 });

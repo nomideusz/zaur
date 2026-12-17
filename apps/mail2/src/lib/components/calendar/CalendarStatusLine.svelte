@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { CalendarEvent } from '@zaur/mail-core';
-	import { extractMeetingGroup } from '@zaur/mail-core/utils/meet';
+	import { meetingJoinHref } from '@zaur/mail-core/utils/meet';
 	import { span, type DayVoice } from '#lib/calendar/day-shape';
 	import KeysSheet from '../ui/KeysSheet.svelte';
 
@@ -45,7 +45,7 @@
 		tomorrow.setDate(tomorrow.getDate() + 1);
 		return date.toDateString() === tomorrow.toDateString() ? 'Tomorrow' : date.toLocaleDateString(undefined, { weekday: 'long' });
 	};
-	const meeting = $derived(voice?.kind === 'now' ? extractMeetingGroup(voice.event.location) : voice && voice.kind !== 'clear' && voice.kind !== 'later' ? extractMeetingGroup(voice.next.location) : null);
+	const meeting = $derived(voice?.kind === 'now' ? meetingJoinHref(voice.event.location, voice.event.conference) : voice && voice.kind !== 'clear' && voice.kind !== 'later' ? meetingJoinHref(voice.next.location, voice.next.conference) : null);
 	// A call is worth a button from ten minutes before it starts.
 	const joinable = $derived(meeting && (voice?.kind === 'now' || (voice?.kind === 'free' && voice.minutes <= 10)));
 </script>
@@ -90,7 +90,7 @@
 			<span>Nothing in the next seven days</span>
 		{/if}
 		{#if joinable}
-			<a class="btn-tactile btn-primary !h-[24px] shrink-0 !px-2 text-[12px]" href="/meet/{meeting}" target="_blank" rel="noopener">Join</a>
+			<a class="btn-tactile btn-primary !h-[24px] shrink-0 !px-2 text-[12px]" href={meeting} target="_blank" rel="noopener">Join</a>
 		{/if}
 	</div>
 {/snippet}

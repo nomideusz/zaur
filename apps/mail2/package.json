@@ -2,7 +2,7 @@
 	"name": "@zaur/mail2",
 	"private": true,
 	"license": "AGPL-3.0-only",
-	"version": "2.8.3",
+	"version": "2.8.4",
 	"type": "module",
 	"imports": {
 		"#lib/*": "./src/lib/*"

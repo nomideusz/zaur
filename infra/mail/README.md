@@ -285,8 +285,9 @@ Decided 2026-12-14, for after the upgrade:
   `url` (the `/meet/` room), `joinUrl` and `hostUrl` (two `/video/<token>` links). The guest's
   invitation carried the join link and the host's "new booking" email the host link, and both,
   opened signed out, redirect to the same room's Meet lobby, where a guest joins with a name. Rooms
-  have no host rights, as in Meet today. Follow-up in mail2: show a `/video/<token>` location as a
-  Join button, as it does `/meet/{room}`.
+  have no host rights, as in Meet today. mail2 2.8.4 shows Join on these events: a booking's
+  `/video/<token>` link is its location, and a poll's is iCalendar `CONFERENCE` (JMAP
+  `virtualLocations`), with the place kept as the location.
 
   Registry objects over JMAP take a `list<…>` as an object keyed `"0"`, `"1"`, … (an array is
   refused with `invalidPatch` on the property), and a duration as milliseconds: a booking page is

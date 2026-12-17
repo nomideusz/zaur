@@ -81,6 +81,47 @@ export function extractMeetingGroup(value: string | null | undefined): string | 
 	return galeneMatch && isMeetGroupId(galeneMatch[1]) ? galeneMatch[1] : null;
 }
 
+/**
+ * Stalwart's booking pages and polls put a call in the event's location as
+ * `{server}/video/{token}`, a signed base64url token that redirects to the
+ * room (Zaur Meet's `/meet/{room}` when that is the provider) while the call
+ * is on. The room itself is not in the event, so the link is joined as it is.
+ */
+const VIDEO_LINK_RE = /https?:\/\/[^\s/?#]+\/video\/[A-Za-z0-9_-]{32,}(?![A-Za-z0-9_-])/i;
+
+/** The `/video/{token}` link in location text, or null. */
+export function extractVideoLink(value: string | null | undefined): string | null {
+	const match = value?.match(VIDEO_LINK_RE);
+	if (!match) return null;
+	try {
+		return new URL(match[0]).toString();
+	} catch {
+		return null;
+	}
+}
+
+/**
+ * Where a Join button for this location goes: `/meet/{room}` for a Meet link,
+ * the link itself for a Stalwart `/video/` one, null when it holds no call.
+ * `conference`, the event's own call link (its virtual location), comes in
+ * when the location text has none: a Meet room still opens in Meet, and any
+ * other web link is joined as it is.
+ */
+export function meetingJoinHref(value: string | null | undefined, conference?: string | null): string | null {
+	const group = extractMeetingGroup(value);
+	if (group) return meetingJoinPath(group);
+	const video = extractVideoLink(value);
+	if (video || !conference) return video;
+	const room = extractMeetingGroup(conference);
+	if (room) return meetingJoinPath(room);
+	try {
+		const url = new URL(conference.trim());
+		return url.protocol === 'https:' || url.protocol === 'http:' ? url.toString() : null;
+	} catch {
+		return null;
+	}
+}
+
 function roomSlug(): string {
 	const alphabet = 'abcdefghijklmnopqrstuvwxyz0123456789';
 	const bytes = new Uint8Array(12);

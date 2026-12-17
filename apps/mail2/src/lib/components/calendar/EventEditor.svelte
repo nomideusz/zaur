@@ -3,7 +3,7 @@
 	import { untrack } from 'svelte';
 	import type { Calendar, CalendarEvent, EventRecurrence } from '@zaur/mail-core';
 	import { calendarKey, isRecurringInstance, recurrenceFrom } from '@zaur/mail-core';
-	import { createMeetingUrl, extractMeetingGroup } from '@zaur/mail-core/utils/meet';
+	import { createMeetingUrl, meetingJoinHref } from '@zaur/mail-core/utils/meet';
 	import RepeatPanel from './RepeatPanel.svelte';
 	import MeetIcon from '../meet/MeetIcon.svelte';
 	import {
@@ -141,7 +141,7 @@
 	 * every calendar app shows it and either app joins it. Switching it off
 	 * gives back whatever place was typed before.
 	 */
-	const meeting = $derived(extractMeetingGroup(location));
+	const meeting = $derived(meetingJoinHref(location));
 	let placeBefore = '';
 	let copied = $state(false);
 
@@ -345,7 +345,7 @@
 								<MeetIcon name={copied ? 'check' : 'copy'} class="size-3.5" />
 								{copied ? 'Copied' : 'Copy'}
 							</button>
-							<a class="btn-tactile !h-6 !px-2 !text-[12px]" href="/meet/{meeting}" target="_blank" rel="noopener">Join</a>
+							<a class="btn-tactile !h-6 !px-2 !text-[12px]" href={meeting} target="_blank" rel="noopener">Join</a>
 						</div>
 						<p class="mt-2 text-[12px] leading-normal">
 							The link goes in the event's location, so any calendar app shows it. Guests join from it with a name;

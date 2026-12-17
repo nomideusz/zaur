@@ -160,6 +160,7 @@ const CALENDAR_EVENT_PROPERTIES = [
 	'utcStart',
 	'utcEnd',
 	'locations',
+	'virtualLocations',
 	'recurrenceRule',
 	'recurrenceRules'
 ] as const;

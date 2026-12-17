@@ -463,7 +463,11 @@ const events = new Map([
 	['e6', { id: 'e6', uid: 'urn:uuid:e6', calendarIds: { cal2: true }, title: 'Standup', start: slot(0, 9, 0), duration: 'PT15M', timeZone: 'Europe/Warsaw', showWithoutTime: false }],
 	['e7', { id: 'e7', uid: 'urn:uuid:e7', calendarIds: { cal1: true }, title: 'Pick up the kids', start: slot(1, 15, 30), duration: 'PT45M', timeZone: 'Europe/Warsaw', showWithoutTime: false }],
 	['e8', { id: 'e8', uid: 'urn:uuid:e8', calendarIds: { cal2: true }, title: 'Deploy window', start: slot(-1, 22, 0), duration: 'PT5H', timeZone: 'Europe/Warsaw', showWithoutTime: false }],
-	['e9', { id: 'e9', uid: 'urn:uuid:e9', calendarIds: { cal3: true }, title: 'Independence Day', start: slot(2, 0, 0), duration: 'P1D', timeZone: 'Europe/Warsaw', showWithoutTime: true }]
+	['e9', { id: 'e9', uid: 'urn:uuid:e9', calendarIds: { cal3: true }, title: 'Independence Day', start: slot(2, 0, 0), duration: 'P1D', timeZone: 'Europe/Warsaw', showWithoutTime: true }],
+	// A booking made on a Stalwart booking page: the call is a signed /video/ link, not a /meet/ room.
+	['e10', { id: 'e10', uid: 'urn:uuid:e10', calendarIds: { cal1: true }, title: 'Intro call: Ewa Zielińska', start: slot(1, 11, 0), duration: 'PT30M', timeZone: 'Europe/Warsaw', showWithoutTime: false, locations: { l1: { name: 'https://mail.zaur.app/video/AbC_d-0123456789xyzXYZ0123456789abcdEFGH' } } }],
+	// A poll settled on Stalwart: the place stays the location, the call is a virtual location (iCalendar CONFERENCE).
+	['e11', { id: 'e11', uid: 'urn:uuid:e11', calendarIds: { cal1: true }, title: 'Team lunch', start: slot(1, 13, 0), duration: 'PT1H', timeZone: 'Europe/Warsaw', showWithoutTime: false, locations: { l1: { name: 'Café Rio' } }, virtualLocations: { v1: { '@type': 'VirtualLocation', uri: 'https://mail.zaur.app/video/ZyX_w-9876543210abcABC9876543210zyxwVUTS', features: { audio: true, video: true } } } }]
 ]);
 
 let totpUrl = null;
