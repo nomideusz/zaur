@@ -5,6 +5,7 @@
 	import { offered } from '#lib/features';
 	import { getShell } from '#lib/shell.svelte.ts';
 	import { storageMeter } from '#lib/storage';
+	import { uploads } from '#lib/uploads.svelte.ts';
 	import { quota } from '../../../routes/mail.remote';
 	import { whoami } from '../../../routes/session.remote';
 	import AccountMenu from './AccountMenu.svelte';
@@ -88,6 +89,15 @@
 			<p class="z-side-note text-[var(--z-ch-needs-ink)]" role="status" title="{waiting === 1 ? 'It goes' : 'They go'} out when the server can be reached">
 				<span class="z-mono">{waiting}</span>&nbsp;waiting to send
 			</p>
+		{:else if uploads.active && page.url.pathname !== '/files'}
+			<!-- Files' uploads go on while you are elsewhere; this is where they say so. -->
+			<p class="z-side-note" role="status">
+				<a href="/files" class="z-side-note-link" title="Uploads go on while you are elsewhere in Zaur. Closing the tab stops them">
+					{uploads.status}{#if uploads.current?.percent != null}<span class="z-mono">&nbsp;{uploads.current.percent}%</span>{/if}
+				</a>
+			</p>
+		{:else if uploads.summary && page.url.pathname !== '/files'}
+			<p class="z-side-note" role="status"><a href="/files" class="z-side-note-link">{uploads.summary}</a></p>
 		{:else if updated.current}
 			<button type="button" class="z-side-note z-side-note-act" onclick={() => location.reload()}>
 				A new version is ready. Reload
@@ -216,6 +226,19 @@
 
 	.z-storage[data-tone='full'] .z-storage-fill {
 		background: var(--z-ch-discard-solid);
+	}
+
+	.z-side-note-link {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	@media (hover: hover) {
+		.z-side-note-link:hover {
+			color: var(--z-ink);
+		}
 	}
 
 	.z-side-note-act {

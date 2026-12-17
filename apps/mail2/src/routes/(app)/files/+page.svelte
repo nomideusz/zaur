@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { Menu } from '@ark-ui/svelte/menu';
 	import { Portal } from '@ark-ui/svelte/portal';
-	import { ask } from '#lib/confirm.svelte.ts';
-	import { goto } from '$app/navigation';
+	import { ask, choose } from '#lib/confirm.svelte.ts';
+	import { beforeNavigate, goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { fileRoleLabel, type FileNode, type FileShareRole } from '@zaur/mail-core';
 	import NavIcon from '#lib/components/mail/NavIcon.svelte';
@@ -12,7 +12,8 @@
 	import { messageOf } from '#lib/errors';
 	import { backLayer } from '#lib/back-layer.svelte.ts';
 	import { getShell } from '#lib/shell.svelte.ts';
-	import { attachmentKind, uploadFile } from '#lib/compose/attachments';
+	import { attachmentKind } from '#lib/compose/attachments';
+	import { uploads, type UploadJob } from '#lib/uploads.svelte.ts';
 	import { attachmentBadge } from '#lib/mail/colors';
 	import { withoutBranch } from '#lib/mail/folders';
 	import { attachmentUrl, formatBytes, previewKind } from '#lib/mail/rows';
@@ -21,7 +22,6 @@
 	import { whoami } from '../../session.remote';
 	import { quota } from '../../mail.remote';
 	import {
-		addFile,
 		createFileFolder,
 		deleteFile,
 		deleteFiles,
@@ -98,9 +98,6 @@
 	let shareRole = $state<FileShareRole>('read');
 	let newFolder = $state<string | null>(null);
 	let busy = $state(false);
-	let uploading = $state<string | null>(null);
-	/** How much of the file being uploaded has left the browser, in percent; null when nothing is on its way. */
-	let uploadPercent = $state<number | null>(null);
 	let notice = $state<string | null>(null);
 	let dragging = $state(false);
 	let previewAt = $state<number | null>(null);
@@ -230,46 +227,57 @@
 
 	// ponytail: one upload a file, so the server's maxSizeUpload (512 MiB on mail.zaur.app) is the ceiling;
 	// bigger means Blob/upload chunking, which Stalwart caps at 7.5 MB a blob, or WebDAV.
+	/**
+	 * Hand files to the app's upload queue (`#lib/uploads`), which carries on if
+	 * you leave. A name already in the folder, or already on its way there, is
+	 * asked about first: Replace puts the new file in place of the old one (the
+	 * same file, so where it is and who it is shared with stay), Keep both gives
+	 * the new one the next free name. Nothing is overwritten without asking.
+	 */
 	async function upload(files: File[]) {
 		const into = folderId;
 		const account = accountId;
 		const max = view?.maxUpload ?? Infinity;
-		// A name already in the folder is kept, and the new file takes the next free one: nothing is overwritten.
-		const taken = new Set(
-			(searching ? [] : (view?.items ?? [])).filter((node) => node.accountId === account).map((node) => node.name.toLowerCase())
-		);
-		const renamed: string[] = [];
-		let done = 0;
-		for (const file of files) {
-			const what = files.length > 1 ? `${done + 1} of ${files.length}` : `“${file.name}”`;
-			uploading = `Uploading ${what}…`;
-			uploadPercent = null;
-			try {
-				if (file.size > max) throw new Error(`“${file.name}” is over ${formatBytes(max)}`);
-				const blob = await uploadFile(file, (sent, total) => {
-					if (total > 0 && sent < total) {
-						uploadPercent = Math.floor((sent / total) * 100);
-					} else {
-						uploadPercent = null;
-						uploading = `Saving ${what}…`;
-					}
-				});
-				const name = unclaimed(file.name, taken);
-				await addFile({ parentId: into, account, blobId: blob.blobId, name, type: blob.type });
-				if (name !== file.name) renamed.push(name);
-				done += 1;
-			} catch (cause) {
-				say(messageOf(cause, `“${file.name}” could not be uploaded.`));
-			}
+		const lower = (name: string) => name.toLowerCase();
+		const here = (searching ? [] : (view?.items ?? [])).filter((node) => node.accountId === account);
+		const existing = new Map(here.map((node) => [lower(node.name), node]));
+		const coming = new Set(uploads.pendingNames(into, account).map(lower));
+		const clashes = files.filter((file) => existing.has(lower(file.name)) || coming.has(lower(file.name)));
+		let replace = false;
+		if (clashes.length) {
+			const one = clashes.length === 1;
+			const choice = await choose({
+				title: one ? `“${clashes[0]!.name}” is already here` : `${clashes.length} of these files are already here`,
+				body: `Replace puts the new ${one ? 'file' : 'ones'} in place of what is there, which cannot be undone. Keep both gives the new ${one ? 'one' : 'ones'} a name of ${one ? 'its' : 'their'} own, such as “${unclaimed(clashes[0]!.name, new Set([lower(clashes[0]!.name)]))}”.`,
+				action: 'Replace',
+				alternative: 'Keep both'
+			});
+			if (choice === 'cancel') return;
+			replace = choice === 'action';
 		}
-		uploading = null;
-		uploadPercent = null;
-		// The meter at the foot of the left column, at once rather than when the push comes.
-		if (done) void quota().refresh();
-		if (done < files.length) return;
-		if (done === 1) say(renamed.length ? `“${files[0]!.name}” was taken here, so it is “${renamed[0]}”` : `Uploaded “${files[0]!.name}”`);
-		else say(`Uploaded ${done} files${renamed.length ? `; ${renamed.length} renamed, as their names were taken` : ''}`);
+		const taken = new Set([...existing.keys(), ...coming]);
+		const jobs: UploadJob[] = files.map((file) => {
+			const old = existing.get(lower(file.name));
+			// A folder of that name, a file you may not change, or one still on its way cannot be replaced: both are kept.
+			if (replace && old && !isFolder(old) && old.myRights.mayModifyContent) {
+				return { file, parentId: into, account, name: old.name, replace: old.id, max };
+			}
+			return { file, parentId: into, account, name: unclaimed(file.name, taken), max };
+		});
+		notice = null;
+		uploads.add(jobs);
 	}
+
+	// Leaving Files while files are uploading asks first. They carry on elsewhere in Zaur; closing the tab stops them,
+	// and that the queue asks about itself (the browser's own words).
+	beforeNavigate((navigation) => {
+		if (!uploads.active || navigation.willUnload || navigation.to?.url.pathname === navigation.from?.url.pathname) return;
+		const left = uploads.left;
+		const going = `${left} ${left === 1 ? 'file is' : 'files are'} still uploading`;
+		if (!confirm(`${going}. Leave Files anyway?\n\nThey carry on while you are elsewhere in Zaur, but closing or reloading the tab stops them.`)) {
+			navigation.cancel();
+		}
+	});
 
 	/** The order, kept on this device: by name until a column's heading says otherwise. */
 	const SORT_KEY = 'zaur:files-sort';
@@ -879,7 +887,7 @@
 <SectionShell
 	title="Files"
 	{side}
-	create={() => ({ label: 'Upload', icon: 'upload', disabled: !canAdd || !!uploading, run: () => picker?.click() })}
+	create={() => ({ label: 'Upload', icon: 'upload', disabled: !canAdd, run: () => picker?.click() })}
 >
 	<input
 		bind:this={picker}
@@ -964,11 +972,18 @@
 							</nav>
 						{/if}
 						<span class="flex min-w-0 items-center gap-3">
-							{#if uploading || notice}
+							{#if uploads.status || notice || uploads.summary}
 								<!-- A phone gives it the width: an error cut to "is alread…" says nothing. -->
-								<span class="min-w-0 truncate text-[13px] font-normal text-[var(--z-muted)] max-md:whitespace-normal" role="status">{uploading ?? notice}</span>
-								{#if uploading && uploadPercent !== null}
-									<span class="shrink-0 text-[13px] font-normal tabular-nums text-[var(--z-muted)]" aria-hidden="true">{uploadPercent}%</span>
+								<span class="min-w-0 truncate text-[13px] font-normal text-[var(--z-muted)] max-md:whitespace-normal" role="status" title={uploads.current?.job.name}>
+									{uploads.status ?? notice ?? uploads.summary}
+								</span>
+								{#if uploads.current?.percent != null}
+									<span class="shrink-0 text-[13px] font-normal tabular-nums text-[var(--z-muted)]" aria-hidden="true">{uploads.current.percent}%</span>
+								{/if}
+								{#if uploads.left > 1}
+									<button type="button" class="z-head-word pointer-coarse:min-h-10" title="The file on its way finishes; the rest are not sent" onclick={() => uploads.stop()}>
+										Stop
+									</button>
 								{/if}
 							{/if}
 							{#if shown.length && view?.supported}

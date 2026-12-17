@@ -19,22 +19,35 @@ export interface Confirmation {
 	action: string;
 	/** `danger` (the default) takes the discard channel and starts on Cancel. */
 	tone?: 'danger' | 'neutral';
+	/** A second way forward, between Cancel and the action: "Keep both" beside "Replace". See `choose`. */
+	alternative?: string;
 }
 
-type Open = Confirmation & { settle: (ok: boolean) => void };
+type Answer = boolean | 'alternative';
+type Open = Confirmation & { settle: (answer: Answer) => void };
 
 export const confirmation = $state<{ open: Open | null }>({ open: null });
 
-export function ask(request: Confirmation): Promise<boolean> {
+function put(request: Confirmation): Promise<Answer> {
 	// A second question replaces the first, which counts as a Cancel.
 	confirmation.open?.settle(false);
 	return new Promise((resolve) => {
 		confirmation.open = {
 			...request,
-			settle: (ok) => {
+			settle: (answer) => {
 				confirmation.open = null;
-				resolve(ok);
+				resolve(answer);
 			}
 		};
 	});
+}
+
+export async function ask(request: Confirmation): Promise<boolean> {
+	return (await put({ ...request, alternative: undefined })) === true;
+}
+
+/** A question with two ways forward: `action`, `alternative`, or `cancel` for Cancel, Escape or a click outside. */
+export async function choose(request: Confirmation & { alternative: string }): Promise<'action' | 'alternative' | 'cancel'> {
+	const answer = await put(request);
+	return answer === true ? 'action' : answer === 'alternative' ? 'alternative' : 'cancel';
 }

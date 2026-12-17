@@ -2,6 +2,11 @@
 
 Each version's section becomes its GitHub release. See "Releases" in the README.
 
+## 2.8.2
+
+- Uploads to Files carry on when you leave Files, and the count goes on where it was rather than starting again. Leaving while they run asks first, the foot of the left column shows how far they have got, and closing the tab asks too
+- A file whose name is already in the folder asks before anything happens: Replace it (the same file, so where it is and who it is shared with stay), keep both, or cancel. Stop leaves the rest of a batch unsent
+
 ## 2.8.1
 
 - The space left in your account shows for every account on Zaur's server. Stalwart only reports the quota when asked together with the mail and files it counts, so 2.8.0's meter, and the storage line in Settings and at the foot of Mail, stayed empty there

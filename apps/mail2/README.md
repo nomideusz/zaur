@@ -2033,8 +2033,20 @@ Keys: `m` mic, `v` camera, `h` hand, `p` people. Env: `LIVEKIT_URL`,
   `Not included.txt` at the end, since the download has begun by then. A
   folder's heading has Download for the folder itself.
 - **Sorting** is by name, date or size from the columns' headings, folders
-  first, and kept in `localStorage`. **An upload whose name is taken** keeps
-  both: the new file becomes "name (2).ext", and the notice says so.
+  first, and kept in `localStorage`. **An upload whose name is taken** (in the
+  folder, or by a file still on its way there) asks first: Replace puts the new
+  content into the old file with `FileNode/set` `blobId` (`replaceFile`; the same
+  node, so its place and its shares stay, and Stalwart checks
+  `mayModifyContent`), Keep both files it as "name (2).ext", Cancel sends nothing.
+  A folder of that name, or a file you may not change, is kept beside rather
+  than replaced.
+- **Uploads outlast the page.** They are one queue for the app
+  (`#lib/uploads.svelte.ts`), files one at a time and a later batch joining the
+  count, so leaving Files does not stop them or start the count again. Leaving
+  Files while they run asks first; elsewhere the left column's foot says how far
+  they have got, linking back; closing or reloading the tab, which would stop
+  them, gets the browser's own question. Stop leaves the rest unsent once the
+  file on its way is in.
 - **A file's preview fills a phone's screen**, so there it is a Back layer (see
   [Back closes the layer on top](#back-closes-the-layer-on-top)).
 - **Video and audio play from the server**, by range request (see

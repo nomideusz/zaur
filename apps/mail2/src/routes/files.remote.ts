@@ -232,6 +232,26 @@ export const addFile = command(
 	}
 );
 
+/**
+ * Put an uploaded blob in place of a file's content: the same file, so its
+ * place, its name and who it is shared with stay. Stalwart checks the right
+ * to change the content (`mayModifyContent`).
+ */
+export const replaceFile = command(
+	schema<{ id: string; account: string | null; blobId: string; type: string }>(),
+	async ({ id, account, blobId, type }): Promise<void> => {
+		const client = await connect();
+		const accountId = fileAccount(client, account);
+		const target = await node(client, id, accountId);
+		if (target.nodeType === 'directory') error(400, 'A folder cannot be replaced by a file');
+		if (!target.myRights.mayModifyContent) error(403, `You cannot change “${target.name}”`);
+		await client
+			.updateFileNode(target.id, { blobId: String(blobId), type: String(type || 'application/octet-stream'), accountId })
+			.catch(refuse);
+		await refreshAround(target.parentId, accountId);
+	}
+);
+
 /** Rename and/or move (`parentId: null` for the top level), within its own account. */
 export const updateFile = command(
 	schema<{ id: string; account: string | null; name: string; parentId: string | null }>(),

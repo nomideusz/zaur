@@ -56,6 +56,11 @@
 				<button type="button" data-cancel class="btn-tactile !h-8 max-md:!h-11" onclick={() => request.settle(false)}>
 					Cancel
 				</button>
+				{#if request.alternative}
+					<button type="button" class="btn-tactile !h-8 max-md:!h-11" onclick={() => request.settle('alternative')}>
+						{request.alternative}
+					</button>
+				{/if}
 				<button
 					type="button"
 					data-action

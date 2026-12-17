@@ -591,6 +591,7 @@ function handle([name, args, callId], using = []) {
 				if (!node) { notUpdated[id] = { type: 'notFound' }; continue; }
 				if (clash(patch.parentId === undefined ? node.parentId : patch.parentId, patch.name ?? node.name, id)) { notUpdated[id] = { type: 'alreadyExists', description: 'Something by that name is already there' }; continue; }
 				Object.assign(node, patch, { modified: new Date().toISOString() });
+				if (patch.blobId) node.size = blobs[patch.blobId]?.[1].length ?? 0;
 				updated[id] = null;
 				log('FileNode updated', id, JSON.stringify(patch));
 			}
