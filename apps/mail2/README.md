@@ -2049,7 +2049,7 @@ Keys: `m` mic, `v` camera, `h` hand, `p` people. Env: `LIVEKIT_URL`,
   file on its way is in.
 - **The server's hourly allowance is waited out, not failed.** Stalwart takes
   only so much from one account in a window (`uploadQuota`/`maxUploadCount` per
-  `uploadTtl`: 1 GiB or 1000 files an hour on mail.zaur.app, windows on the hour;
+  `uploadTtl`: 25 GiB or 1000 files an hour on mail.zaur.app, windows on the hour;
   a refused upload counts too). `/z/upload` turns its 429 into a sentence and a
   `retryAt`, the start of the next window (`UPLOAD_WINDOW_SECONDS`, 3600, should
   the ttl change), and the queue puts the file back first, says when it carries

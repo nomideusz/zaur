@@ -81,7 +81,7 @@ defaults). Four settings and two things outside Stalwart make that limit, and th
 | Where | Setting | Value |
 |-------|---------|-------|
 | `Jmap` | `maxUploadSize` | 512 MiB, what mail2 reads from the session and shows |
-| `Jmap` | `uploadQuota` | 1 GiB of uploads waiting to be filed, per account |
+| `Jmap` | `uploadQuota` | 25 GiB per account per `uploadTtl` (1 h, on the hour; refused uploads count too), the largest account quota, so one batch can fill an account. 1 GiB until 2026-12-17, when a 44-file batch to Files ran into it. `maxUploadCount` stays 1000 files an hour |
 | `FileStorage` | `maxSize` | 512 MiB |
 | `WebDav` | `maxRequestSize` | 512 MiB |
 | mail2's image | `BODY_SIZE_LIMIT` | `512M`, in `apps/mail2/Dockerfile` |

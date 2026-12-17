@@ -28,7 +28,7 @@ const clock = (at: number) => new Date(at).toISOString().slice(11, 16) + ' UTC';
  * `BODY_SIZE_LIMIT` (512M, matching Stalwart's 512 MiB): raise both together.
  *
  * Stalwart also caps how much one account uploads in a window of time
- * (its JMAP settings `uploadQuota`, `maxUploadCount`, `uploadTtl`: 1 GiB or
+ * (its JMAP settings `uploadQuota`, `maxUploadCount`, `uploadTtl`: 25 GiB or
  * 1000 files on mail.zaur.app, in Stalwart's default window of an hour),
  * counted in windows that start on whole multiples of the ttl since the
  * epoch, so every hour on the hour. A refused upload is counted too. Past it the
