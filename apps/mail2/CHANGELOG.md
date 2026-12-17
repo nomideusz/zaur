@@ -2,6 +2,10 @@
 
 Each version's section becomes its GitHub release. See "Releases" in the README.
 
+## 2.8.3
+
+- A big upload to Files no longer fails file after file once the server's hourly allowance is used (1 GB or 1000 files an hour on mail.zaur.app). It waits, says when it carries on, and does by itself, with the count where it was. Compose's attachments say why too, rather than "Upload failed"
+
 ## 2.8.2
 
 - Uploads to Files carry on when you leave Files, and the count goes on where it was rather than starting again. Leaving while they run asks first, the foot of the left column shows how far they have got, and closing the tab asks too

@@ -974,13 +974,13 @@
 						<span class="flex min-w-0 items-center gap-3">
 							{#if uploads.status || notice || uploads.summary}
 								<!-- A phone gives it the width: an error cut to "is alread…" says nothing. -->
-								<span class="min-w-0 truncate text-[13px] font-normal text-[var(--z-muted)] max-md:whitespace-normal" role="status" title={uploads.current?.job.name}>
+								<span class="min-w-0 truncate text-[13px] font-normal text-[var(--z-muted)] max-md:whitespace-normal" role="status" title={uploads.waitingWhy ?? uploads.current?.job.name}>
 									{uploads.status ?? notice ?? uploads.summary}
 								</span>
 								{#if uploads.current?.percent != null}
 									<span class="shrink-0 text-[13px] font-normal tabular-nums text-[var(--z-muted)]" aria-hidden="true">{uploads.current.percent}%</span>
 								{/if}
-								{#if uploads.left > 1}
+								{#if uploads.left > 1 || (uploads.waitingUntil !== null && uploads.left)}
 									<button type="button" class="z-head-word pointer-coarse:min-h-10" title="The file on its way finishes; the rest are not sent" onclick={() => uploads.stop()}>
 										Stop
 									</button>

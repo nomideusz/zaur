@@ -2047,6 +2047,14 @@ Keys: `m` mic, `v` camera, `h` hand, `p` people. Env: `LIVEKIT_URL`,
   they have got, linking back; closing or reloading the tab, which would stop
   them, gets the browser's own question. Stop leaves the rest unsent once the
   file on its way is in.
+- **The server's hourly allowance is waited out, not failed.** Stalwart takes
+  only so much from one account in a window (`uploadQuota`/`maxUploadCount` per
+  `uploadTtl`: 1 GiB or 1000 files an hour on mail.zaur.app, windows on the hour;
+  a refused upload counts too). `/z/upload` turns its 429 into a sentence and a
+  `retryAt`, the start of the next window (`UPLOAD_WINDOW_SECONDS`, 3600, should
+  the ttl change), and the queue puts the file back first, says when it carries
+  on, and does so by itself. The smoke server plays the allowance with
+  `FAKE_UPLOAD_QUOTA` (bytes) and `FAKE_UPLOAD_TTL` (seconds).
 - **A file's preview fills a phone's screen**, so there it is a Back layer (see
   [Back closes the layer on top](#back-closes-the-layer-on-top)).
 - **Video and audio play from the server**, by range request (see

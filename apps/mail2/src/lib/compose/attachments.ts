@@ -99,14 +99,17 @@ export async function uploadFile(file: File, onProgress?: UploadProgress): Promi
 				status: answer.status,
 				body: await answer.text()
 			}));
-	let payload: { blobId?: string; size?: number; type?: string; error?: string } = {};
+	let payload: { blobId?: string; size?: number; type?: string; error?: string; retryAt?: number } = {};
 	try {
 		payload = JSON.parse(response.body);
 	} catch {
 		// Not the endpoint's JSON: a proxy's page, or nothing at all. The status says the rest.
 	}
 	if (response.status < 200 || response.status >= 300 || !payload.blobId) {
-		throw new Error(payload.error ?? `Upload failed (${response.status})`);
+		// A 429 says when the server takes uploads again (see /z/upload): `retryAt`, in ms since the epoch.
+		throw Object.assign(new Error(payload.error ?? `Upload failed (${response.status})`), {
+			retryAt: response.status === 429 && typeof payload.retryAt === 'number' ? payload.retryAt : undefined
+		});
 	}
 	return {
 		blobId: payload.blobId,

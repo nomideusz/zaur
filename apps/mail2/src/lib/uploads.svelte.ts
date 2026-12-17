@@ -14,6 +14,11 @@ import { quota } from '../routes/mail.remote';
  * Files go one at a time, in the order given; a batch added while another is
  * going joins the end of it and the count, so "3 of 44" is always the place
  * in the whole run. A file that fails is counted and named, and the rest go on.
+ *
+ * The server takes only so much an hour (see /z/upload). Past that the file
+ * goes back to the front, the queue waits for the time the server named, and
+ * carries on by itself: nothing fails for it, and nothing has to be picked
+ * again.
  */
 
 export interface UploadJob {
@@ -42,10 +47,15 @@ class Uploads {
 	renamed = $state(0);
 	/** What the last run came to, for a while after it ends. */
 	summary = $state<string | null>(null);
+	/** When the server takes uploads again, while the queue waits for it (ms since the epoch). */
+	waitingUntil = $state<number | null>(null);
+	/** Why it waits, in the server's words. */
+	waitingWhy = $state<string | null>(null);
 	#running = false;
+	#wake: (() => void) | null = null;
 
 	get active(): boolean {
-		return this.current !== null || this.queue.length > 0;
+		return this.current !== null || this.queue.length > 0 || this.waitingUntil !== null;
 	}
 
 	/** Still to go, the one on its way included. */
@@ -55,6 +65,10 @@ class Uploads {
 
 	/** "Uploading 3 of 44…", "Saving “plan.pdf”…", or null when nothing is going. */
 	get status(): string | null {
+		if (this.waitingUntil !== null) {
+			const at = new Date(this.waitingUntil).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+			return `${this.left} waiting: the server takes more uploads at ${at}, and they carry on then`;
+		}
 		const now = this.current;
 		if (!now) return null;
 		const what = this.total > 1 ? `${Math.min(this.finished + 1, this.total)} of ${this.total}` : `“${now.job.name}”`;
@@ -86,6 +100,23 @@ class Uploads {
 	stop() {
 		this.total -= this.queue.length;
 		this.queue = [];
+		this.#wake?.();
+	}
+
+	/** Wait until `at`, or until Stop; then a few seconds more, as the server's clock and ours differ a little. */
+	#waitUntil(at: number, why: string): Promise<void> {
+		this.waitingUntil = at;
+		this.waitingWhy = why;
+		return new Promise<void>((resolve) => {
+			const timer = setTimeout(() => this.#wake?.(), Math.max(0, at - Date.now()) + 5_000);
+			this.#wake = () => {
+				clearTimeout(timer);
+				this.#wake = null;
+				this.waitingUntil = null;
+				this.waitingWhy = null;
+				resolve();
+			};
+		});
 	}
 
 	// Closing the tab asks first: the browser shows its own words.
@@ -118,6 +149,14 @@ class Uploads {
 						if (job.name !== job.file.name) this.renamed += 1;
 					}
 				} catch (cause) {
+					const retryAt = (cause as { retryAt?: number }).retryAt;
+					if (typeof retryAt === 'number') {
+						// Over the server's hourly allowance: this file goes first again once it opens.
+						this.current = null;
+						this.queue.unshift(job);
+						await this.#waitUntil(retryAt, messageOf(cause, 'The server takes no more uploads for now.'));
+						continue;
+					}
 					this.failed.push({ name: job.file.name, reason: messageOf(cause, `“${job.file.name}” could not be uploaded.`) });
 				}
 				this.finished += 1;

@@ -493,6 +493,8 @@ let refreshGeneration = 0;
 const ownMailboxes = mailboxes;
 const ownEmails = emails;
 
+const uploadWindow = { at: 0, bytes: 0 };
+
 function handle([name, args, callId], using = []) {
 	const ok = (data) => [name, { accountId: args.accountId ?? ACC, ...data }, callId];
 	const fail = (type, description) => ['error', { type, description }, callId];
@@ -1121,6 +1123,21 @@ http
 			const chunks = [];
 			req.on('data', (chunk) => chunks.push(chunk));
 			req.on('end', () => {
+				// As Stalwart's upload allowance (uploadQuota/maxUploadCount per uploadTtl window, windows on
+				// multiples of the ttl since the epoch; a refused upload counts too): off unless FAKE_UPLOAD_QUOTA
+				// (bytes) is set, the window FAKE_UPLOAD_TTL seconds (3600).
+				const quota = Number(process.env.FAKE_UPLOAD_QUOTA) || 0;
+				if (quota) {
+					const ttl = Number(process.env.FAKE_UPLOAD_TTL) || 3600;
+					const window = Math.floor(Date.now() / 1000 / ttl);
+					if (uploadWindow.at !== window) Object.assign(uploadWindow, { at: window, bytes: 0 });
+					uploadWindow.bytes += Buffer.concat(chunks).length;
+					if (uploadWindow.bytes > quota) {
+						log('upload refused: over the allowance');
+						res.writeHead(429, { 'Content-Type': 'application/problem+json' });
+						return res.end(JSON.stringify({ type: 'about:blank', status: 429, title: 'Quota exceeded', detail: `You have exceeded the blob upload quota of 1000 files or ${quota} bytes.` }));
+					}
+				}
 				const blobId = `blob-up-${randomUUID().slice(0, 6)}`;
 				const type = req.headers['content-type'] ?? 'application/octet-stream';
 				blobs[blobId] = [type, Buffer.concat(chunks)];
