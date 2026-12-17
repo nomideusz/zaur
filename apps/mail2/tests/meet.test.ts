@@ -90,5 +90,6 @@ test('mintJoinToken: one room, no admin, may set its own hand', async () => {
 		canPublishData: true,
 		canUpdateOwnMetadata: true
 	});
-	assert.equal(payload.exp - payload.nbf, 12 * 3600);
+	// The token library reads the clock once for nbf and once for exp: a second can turn between them.
+	assert.ok(Math.abs(payload.exp - payload.nbf - 12 * 3600) <= 1, `lives ${payload.exp - payload.nbf} s`);
 });
