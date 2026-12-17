@@ -23,7 +23,8 @@ contabo's `/etc/dokploy/traefik/dynamic/migrated.yml`, router
 `mig-mail-admin-websecure` (priority 200) sends Stalwart its own paths:
 `/jmap`, `/dav`, `/.well-known`, `/auth`, `/api`, `/scim`, `/login`, `/device`,
 `/form`, `/mail`, `/account`, `/admin`, `/calendar/rsvp`, the health and
-metrics paths, `/robots.txt` and `/ui-<hash>.css|js`. It also sends all of
+metrics paths, `/robots.txt`, everything under `/ui-`, and since v1.3.1 (2026-12-17)
+the public pages `/book`, `/poll`, `/rsvp` and `/video`. It also sends all of
 `autoconfig.` and `autodiscover.`. `mig-mail-webmail-websecure` (priority 100)
 sends everything else to mail2. A new first path segment in a Stalwart release
 needs adding there, and to the `STALWART` list in mail2's service worker
@@ -113,8 +114,9 @@ Both were recreated with `stalwart-cli create` (listener mirrors the 465 one wit
 
 ## Version and upgrades
 
-Production runs Stalwart v1.2.4 (v1.0.2 on 2026-11-03, moved from v0.16.27; v1.0.3 on 2026-11-05;
-v1.1.0 on 2026-11-11; v1.2.0 on 2026-11-24; v1.2.1 on 2026-11-26; v1.2.4 on 2026-12-11). The compose lives in Dokploy
+Production runs Stalwart v1.3.1 (v1.0.2 on 2026-11-03, moved from v0.16.27; v1.0.3 on 2026-11-05;
+v1.1.0 on 2026-11-11; v1.2.0 on 2026-11-24; v1.2.1 on 2026-11-26; v1.2.4 on 2026-12-11; v1.3.1 on
+2026-12-17, skipping v1.3.0). The compose lives in Dokploy
 (`mail`), on contabo at `/etc/dokploy/compose/compose-synthesize-primary-system-czuxfp/code/docker-compose.yml`.
 The container must stay named `mail` on `dokploy-network`, because mail2, register and
 the backup script all find it by that name.
@@ -212,58 +214,69 @@ The sign-in probe passed for both redirect URIs. The compose as it was before is
 means that compose and the copied store together, and mail received since the copy is lost.
 Remove `/root/mail-backup-pre-v1.2.4` once v1.2.4 has proved itself.
 
-### v1.3.0 (planned, not yet applied)
+### v1.3.1 (applied 2026-12-17)
 
-Released 2026-12-14: booking pages, meeting polls and video-meeting providers, plus security
-fixes. Held for a few days in case a v1.3.1 follows, as it did after 1.1.0 and 1.2.0. Checked
-against production on 2026-12-14 (read-only):
+v1.3.0 (2026-12-14: booking pages, meeting polls and video-meeting providers, plus security fixes)
+was held in case a v1.3.1 followed, as it did after 1.1.0 and 1.2.0. It did on 2026-12-16, and
+production went from v1.2.4 straight to v1.3.1. 1.3.1 asks for no steps of its own; it makes RSVP
+links from before 1.3.0 (`/calendar/rsvp?i=…`) work again until they expire (90 days,
+`httpRsvpLinkExpiry`) and open the new RSVP page, and its Docker image applies the distribution's
+pending security updates (1.3.0 shipped a glibc CVE). Checked against production beforehand
+(read-only, 2026-12-14):
 
 - Nothing here uses what 1.3.0 removed: there is no OpenID Connect directory (`trustedProvider`),
   `CalendarScheduling.httpRsvpUrl` is empty, and mail2's `/api/auth` calls come from its server as
   JSON with no `Origin` header, so the new refusal of cross-origin sign-ins does not touch them.
   mail2 frames no Stalwart page (the new `X-Frame-Options: DENY`), does not read `smtpReply`, and
   takes changes over the event stream, not the WebSocket that now closes when its token expires.
-- RSVP links in invitations sent before the upgrade (`/calendar/rsvp?i=…`) stop working; new
-  ones are `/rsvp#i=…`. Links last 90 days (`httpRsvpLinkExpiry`).
 - New ACME keys are ECDSA P-384 (P-256 now). The domain's DNS is `Automatic` with `tlsa`
   published through Cloudflare, so Stalwart republishes the `3 1 1` record at the next renewal
   (the current certificate runs to 2027-02-16); the `2 1 1` records on Let's Encrypt's
-  intermediates cover the change. Check `dig TLSA _25._tcp.mail.zaur.app` after it.
+  intermediates cover the change. **Check `dig TLSA _25._tcp.mail.zaur.app` after it.**
 - No `STALWART_PUBLIC_URL` is set, so links in booking, poll and RSVP emails start with
   `https://<defaultHostname>`.
+- 1.3.1 raises the calendar's default `maxAttendees` from 20 to 100, and CalDAV `PUT` now enforces
+  it. It is not set here, so 100 applies; mail2 does not read it.
 
-The public pages live under `/book/`, `/poll/`, `/rsvp` and `/video/`, call `/api/…` (already
-routed), and load scripts, fonts and translations from `/ui-…`. Neither the four prefixes nor
-anything under `/ui-` but `<hash>.css|js` reaches Stalwart in the split above. mail2's service worker
-already leaves the four prefixes alone. Steps, after the 03:30 backup:
+What was done, from the contabo shell, after the night's 03:30 backup had finished:
 
-1. Save the compose to `/root/mail-compose-v1.2.4.yml` (mode 600). `docker stop mail`, then
-   `cp -a --reflink=auto` both volumes to `/root/mail-backup-pre-v1.3.0`.
-2. Change the tag to `v1.3.0` in the on-disk compose and in Dokploy's stored copy, as for v1.2.1.
-3. Start once with `STALWART_UPDATE_ROLE_PERMISSIONS=true` (booking, poll and video-provider
-   permissions), check System Administrator holds them with `x:Role/get`, remove the variable
-   and recreate.
-4. `Action/UpdateApps` for WebUI 2.3.0, then `stalwart-cli query Application`.
-5. Copy `migrated.yml`, then in `mig-mail-admin-websecure` add
-   ``PathRegexp(`^/(book|poll|rsvp|video)(/|$)`)`` and replace the `/ui-` regex with
-   ``PathPrefix(`/ui-`)`` (mail2 has no `/ui-` paths). Keep `/calendar/rsvp` while old links
-   are in circulation.
-6. The sign-in probe below for both redirect URIs; mail2 sign-in, send and receive; IMAP and
-   SMTP from a client; `/rsvp` and a `/book/zaur.app/…` page through Traefik; the log for
-   configuration-migration errors.
+1. The compose saved to `/root/mail-compose-v1.2.4.yml` (mode 600). `docker stop mail`, then
+   `cp -a --reflink=auto` of both volumes' `_data` to `/root/mail-backup-pre-v1.3.1/{config,data}`
+   (12 GB, instant on XFS). Mail was down from 12:00:28 to 12:00:47 UTC.
+2. The tag changed to `v1.3.1` in the on-disk compose, which was recreated with
+   `STALWART_UPDATE_ROLE_PERMISSIONS: "true"`. The first start logged no configuration migration
+   and no warning. All four default roles then held the new booking, poll and video-provider
+   permissions (System Administrator 33, User and Group 29, Tenant Administrator 6, counted from
+   `stalwart-cli snapshot Role --allow-unresolved Tenant`). The variable was removed and the
+   container recreated, and the tag written into Dokploy's stored copy (`compose."composeFile"`
+   in `dokploy-postgres`).
+3. `Action/UpdateApps`: the WebUI comes from `webui/releases/latest`, which was v2.3.1 (1.3.0
+   needs 2.3.0 or later).
+4. In `migrated.yml` (copied first to `/root/migrated.yml.pre-stalwart-v1.3.1`),
+   `mig-mail-admin-websecure` gained ``PathRegexp(`^/(book|poll|rsvp|video)(/|$)`)``, and
+   ``PathPrefix(`/ui-`)`` replaced the `/ui-<hash>.css|js` regex (mail2 has no `/ui-` paths).
+   `/calendar/rsvp` stays while old links are in circulation; 1.3.1 says a later release drops it.
+5. Checked: the sign-in probe below passed for both redirect URIs; `/rsvp`, `/book/zaur.app/…` and
+   `/poll/…` answer with Stalwart's pages and their `/ui-…` assets with 200 through Traefik, `/`
+   still goes to mail2; IMAP 993, SMTP 465, 587 (STARTTLS) and 25 greet; sign-ins and incoming
+   SMTP carried on. mail2's only errors were its event streams failing to reach `mail` during the
+   recreate.
 
 Going back is the v1.2.4 compose with the copied store; mail received after the copy is lost.
+Remove `/root/mail-backup-pre-v1.3.1` once v1.3.1 has proved itself (and `/root/mail-backup-pre-v1.2.4`,
+if it reappears: it was gone by 2026-12-17).
 
-Decided 2026-12-14, to apply after step 6:
+Decided 2026-12-14, for after the upgrade:
 
 - **Booking pages and polls stay on for every account** (the default roles hold the
-  permissions after step 3), but `CalendarScheduling.pollMaxInvitationsPerDay` goes from 100 to
-  20. Registration is open, and poll invitations go to any address from `polls@zaur.app` under
+  permissions), but `CalendarScheduling.pollMaxInvitationsPerDay` goes from 100 to 20 (done
+  2026-12-17, with `Action/ReloadSettings`). Registration is open, and poll invitations go to any address from `polls@zaur.app` under
   our DKIM. Open-link polls send nothing unasked and are not capped. Not announced to users until
   mail2 links to them; until then they live in the WebUI at `/account`.
 - **Zaur Meet is the server's default video provider**: a `VideoProvider` of type `Link template`
   with `template` `https://mail.zaur.app/meet/{room}`, a letter `roomPrefix` and
-  `roomNameLength` 20, so the name fits mail2's `MEET_GROUP_RE` and is hard to guess. Make it
+  `roomNameLength` 20, so the name fits mail2's `MEET_GROUP_RE` and is hard to guess. **Not done
+  yet** (2026-12-17): it needs the test booking below, which sends real invitations. Make it
   `CalendarScheduling.defaultVideoProviderId` only after one test booking: its `/video/<token>`
   link opened from the host email and from the invitation reaches a Meet lobby. Rooms have no
   host rights, as in Meet today. Follow-up in mail2: show a `/video/<token>` location as a Join

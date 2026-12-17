@@ -364,6 +364,7 @@ Stalwart's first path segments are `jmap`, `dav`, `.well-known`, `auth`,
 From Stalwart 1.3, `book`, `poll`, `rsvp` and `video` hold its public booking,
 poll, invitation-reply and video-join pages (the reply page was `calendar/rsvp`
 before), and those pages load more assets (fonts, translations) under `/ui-`.
+Production routes all of these to Stalwart since its upgrade to 1.3.1 on 2026-12-17.
 Mail's own routes clashed on three of them, so they moved:
 
 | Was | Now |
