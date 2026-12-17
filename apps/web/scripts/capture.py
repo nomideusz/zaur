@@ -36,6 +36,8 @@ WINDOWS = {
     'kompi': 'https://kompi.pl',
     'festivals': 'https://festivals.zaur.app',
     'mail-demo': 'https://demo.zaur.app',
+    # The product is behind a sign-in; its open demo has a made-up person in it.
+    'jobs': 'https://jobs-demo.zaur.app',
 }
 # Sites kept out of a live window (fixtar is a client's shop): whole-page captures.
 PAGES = {'fixtar': 'https://fixtar.pl'}
