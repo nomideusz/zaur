@@ -40,7 +40,7 @@ parts (no design of its own yet).
   and your own folders — create, rename, move, delete, nested in the sidebar ‡
 - [x] Files pane (`/files`) over JMAP `FileNode`: folders, upload (button or
   drop, up to the server's 50 MB), preview, rename, move, delete, search, sharing,
-  and what others share with you — see [Files](#files) ‡
+  what others share with you, and several at once (tick, drag, zip) — see [Files](#files) ‡
 - [x] Installable app (PWA): icons from the mark, manifest, service worker — see
   [Installable app](#installable-app-pwa) §
 - [x] New-mail notifications (Web Push), closed tab included — see
@@ -1690,6 +1690,15 @@ as its tooltip. Below 768px the tabs leave the header and the drawer's row of
 sections (`SideSections`) is the map; it imports the same list, so
 the two cannot drift.
 
+`SideSections` is also the foot of every left column (Mail's sidebar, the other
+sections' rail, a phone's drawer), so the storage meter lives there, over the
+account: how much is free of the account's quota (`Quota/get`, the account-scope
+octets quota, which mail and files share), a bar that turns amber past 90% and
+red at 98%, and a link to Settings. It is read again a few seconds after a push
+says mail or files changed, and at once after Files uploads or deletes.
+Settings words it the same way (`#lib/storage`), in the same 1024-based units
+Files lists sizes in. A server without a storage limit shows no meter.
+
 ### One header, in the layout
 
 The header belongs to `(app)/+layout.svelte` (`ShellHeader`): the mark on the
@@ -2006,6 +2015,26 @@ Keys: `m` mic, `v` camera, `h` hand, `p` people. Env: `LIVEKIT_URL`,
   other half of the cap: raise both together. Past that means `Blob/upload`
   chunking (Stalwart takes 7.5 MB a piece, 10 MB a request) or WebDAV; neither
   is built.
+- **Several at once.** Rows tick as Mail's do: the box stands over the glyph
+  under the pointer, Shift ticks a range (`toggleSelection`), and Select ticks
+  on a touch screen. The bar that takes the heading's place downloads, moves
+  and deletes what is ticked: `moveFiles` and `deleteFiles` are one
+  `FileNode/set` each (mail-core's `setFileNodes`), which reports each refusal by
+  id rather than failing the lot. A selection that spans your own files and a
+  share does not move or download together; nothing moves between owners.
+  Ctrl/⌘ A ticks every row, Delete deletes, Esc lets go.
+- **Dragging moves.** A row (or every ticked row, when it is one of them) drops
+  onto a folder in the list, a crumb of the path or a place in the left column,
+  never into itself or its own branch (`moveTargets`).
+- **Zips are made as they go.** `/z/zip?ids=…&account=…&name=…` walks the
+  folders first (refusing past 3.9 GB or 65,000 entries: no ZIP64), then
+  streams each file from Stalwart through deflate (`#lib/server/zip`, Node's own
+  zlib) so nothing is held whole. A file Stalwart will not give is named in a
+  `Not included.txt` at the end, since the download has begun by then. A
+  folder's heading has Download for the folder itself.
+- **Sorting** is by name, date or size from the columns' headings, folders
+  first, and kept in `localStorage`. **An upload whose name is taken** keeps
+  both: the new file becomes "name (2).ext", and the notice says so.
 - **A file's preview fills a phone's screen**, so there it is a Back layer (see
   [Back closes the layer on top](#back-closes-the-layer-on-top)).
 - **Video and audio play from the server**, by range request (see
@@ -2453,10 +2482,10 @@ Two smaller notes:
   session id, so a refreshed OAuth token was never saved. Remote **forms** are used
   wherever a password crosses the wire: `_`-prefixed fields are never echoed
   back, and a form still works without JavaScript.
-- **Three things are plain endpoints instead**, because remote functions are
-  request/response over JSON and these are none of those: `/z/upload` and
-  `/z/download` move bytes (a command cannot carry a `File`), and
-  `/z/events` holds a stream open for hours. All three proxy Stalwart because
+- **Four things are plain endpoints instead**, because remote functions are
+  request/response over JSON and these are none of those: `/z/upload`,
+  `/z/download` and `/z/zip` move bytes (a command cannot carry a `File`), and
+  `/z/events` holds a stream open for hours. All four proxy Stalwart because
   the credentials they need stay on the server.
 - The offline outbox is a lightweight IndexedDB queue (`#lib/compose/outbox`)
   that looks after itself. The compose store tries it again every 20 s for as

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { whoami } from '../../session.remote';
 	import { quota } from '../../mail.remote';
+	import { storageMeter } from '#lib/storage';
 	import { signOutAll, signOutOf, switchTo } from '#lib/accounts';
 	import { identityStyle } from '#lib/mail/colors';
 	import { initials } from '#lib/mail/rows';
@@ -11,11 +12,10 @@
 	const quotaResource = $derived(session ? quota() : undefined);
 	let failed = $state<string | null>(null);
 
+	// The same words and units as the meter at the foot of the left column, so the two never disagree.
 	const storage = $derived.by(() => {
-		const q = quotaResource?.current;
-		if (!q || !q.limit) return null;
-		const gb = (bytes: number) => (bytes / 1_000_000_000).toFixed(2);
-		return { label: `${gb(q.used)} GB of ${gb(q.limit)} GB used`, pct: Math.min(100, Math.round((q.used / q.limit) * 100)) };
+		const meter = storageMeter(quotaResource?.current);
+		return meter && { label: `${meter.free} ${meter.of}`, pct: meter.percent };
 	});
 
 	async function use(key: string) {

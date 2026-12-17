@@ -1207,6 +1207,60 @@ export class JMAPClient {
 		this.throwFileNodeSetErrors(response, 'Could not delete file');
 	}
 
+	/**
+	 * Several moves or renames and deletes in one FileNode/set. What the server
+	 * refuses comes back by id with its reason, not thrown, so the rest still
+	 * count; only a failure of the whole method throws.
+	 */
+	async setFileNodes(input: {
+		update?: Record<string, { name?: string; parentId?: string | null }>;
+		destroy?: string[];
+		onDestroyRemoveChildren?: boolean;
+		accountId?: string | null;
+	}): Promise<{ notUpdated: Record<string, string>; notDestroyed: Record<string, string> }> {
+		if (!this.hasFileNode()) throw new Error('File storage is not supported');
+		const atType = usesAtType(this.getFileNodeCapability());
+		const update = Object.fromEntries(
+			Object.entries(input.update ?? {}).map(([id, patch]) => [id, fileNodeToServer({ ...patch }, atType)])
+		);
+		const destroy = input.destroy ?? [];
+		if (!Object.keys(update).length && !destroy.length) return { notUpdated: {}, notDestroyed: {} };
+
+		const response = await this.fileNodeRequest([
+			[
+				'FileNode/set',
+				{
+					accountId: this.fileNodeAccount(input.accountId),
+					...(Object.keys(update).length && { update }),
+					...(destroy.length && { destroy, onDestroyRemoveChildren: input.onDestroyRemoveChildren ?? false })
+				},
+				'fnb'
+			]
+		]);
+
+		const reasons = (bucket: unknown) =>
+			Object.fromEntries(
+				Object.entries((bucket ?? {}) as Record<string, { type?: string; description?: string }>).map(([id, failure]) => [
+					id,
+					failure?.description ?? failure?.type ?? 'refused'
+				])
+			);
+		for (const [methodName, result] of response.methodResponses ?? []) {
+			if (methodName === 'error' || methodName.endsWith('/error')) {
+				const failure = result as { type?: string; description?: string };
+				throw new JmapMethodError(failure.type ?? 'error', failure.description ?? failure.type ?? 'Could not change files');
+			}
+			if (methodName === 'FileNode/set') {
+				// A node already gone is what a delete wanted: a folder's child goes with the folder.
+				const notDestroyed = Object.fromEntries(
+					Object.entries((result.notDestroyed ?? {}) as Record<string, { type?: string }>).filter(([, failure]) => failure?.type !== 'notFound')
+				);
+				return { notUpdated: reasons(result.notUpdated), notDestroyed: reasons(notDestroyed) };
+			}
+		}
+		throw new Error('Could not change files');
+	}
+
 	private throwFileNodeSetErrors(response: JMAPResponse, fallbackMessage: string): void {
 		for (const [methodName, result] of response.methodResponses ?? []) {
 			if (methodName === 'error' || methodName.endsWith('/error')) {

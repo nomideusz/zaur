@@ -21,6 +21,7 @@ const VACATION = 'urn:ietf:params:jmap:vacationresponse';
 const FILENODE = 'urn:ietf:params:jmap:filenode';
 const STALWART = 'urn:stalwart:jmap';
 const PRINCIPALS = 'urn:ietf:params:jmap:principals';
+const QUOTA = 'urn:ietf:params:jmap:quota';
 
 const session = {
 	username: 'smoke@zaur.app',
@@ -38,14 +39,15 @@ const session = {
 		[VACATION]: {},
 		[FILENODE]: {},
 		[STALWART]: {},
-		[PRINCIPALS]: {}
+		[PRINCIPALS]: {},
+		[QUOTA]: {}
 	},
 	accounts: {
 		[ACC]: {
 			name: 'smoke@zaur.app',
 			isPersonal: true,
 			isReadOnly: false,
-			accountCapabilities: { [MAIL]: {}, [CONTACTS]: {}, [CALENDARS]: {}, [SIEVE]: {}, [VACATION]: {}, [FILENODE]: {}, [PRINCIPALS]: { currentUserPrincipalId: 'principal-smoke' } }
+			accountCapabilities: { [MAIL]: {}, [CONTACTS]: {}, [CALENDARS]: {}, [SIEVE]: {}, [VACATION]: {}, [FILENODE]: {}, [QUOTA]: {}, [PRINCIPALS]: { currentUserPrincipalId: 'principal-smoke' } }
 		},
 		// Anna's storage, of which she has shared a folder or two with you.
 		[ANNA]: { name: 'anna@zaur.app', isPersonal: false, isReadOnly: false, accountCapabilities: { [FILENODE]: {} } },
@@ -742,7 +744,8 @@ function handle([name, args, callId]) {
 		case 'Identity/get':
 			return ok({ state: 'i1', list: identities, notFound: [] });
 		case 'Quota/get':
-			return ok({ state: 'q', list: [{ id: 'q1', resourceType: 'octets', used: 123456789, hardLimit: 5000000000, scope: 'account', name: 'mail', types: ['Email'] }], notFound: [] });
+			// Mail and files share it, so what is in Files counts: an upload or a delete moves the meter.
+			return ok({ state: 'q', list: [{ id: 'q1', resourceType: 'octets', used: 123456789 + fileNodes.reduce((sum, node) => sum + (node.size ?? 0), 0), hardLimit: 5000000000, scope: 'account', name: 'mail', types: ['Email', 'FileNode'] }], notFound: [] });
 		case 'SieveScript/get':
 			return ok({ state: 's', list: sieveScripts, notFound: [] });
 		// A script containing "fail-validate" is refused, to exercise the error path.

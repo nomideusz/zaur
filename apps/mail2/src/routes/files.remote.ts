@@ -265,6 +265,66 @@ export const deleteFile = command(
 	}
 );
 
+/** What a batch did: how many went, and why the first refused one did not. */
+export interface BatchResult {
+	done: number;
+	failed: number;
+	reason: string | null;
+}
+
+/** Several ids at once, all from one account; 1000 at most, as a folder query gives. */
+function batchIds(raw: unknown): string[] {
+	const ids = [...new Set((Array.isArray(raw) ? raw : []).map(String).filter(Boolean))];
+	if (!ids.length) error(400, 'Nothing is selected');
+	if (ids.length > 1000) error(400, 'That is more than 1000 at once');
+	return ids;
+}
+
+/** Wherever a batch touched: the folders things left and arrived in, and the tree when a folder went. */
+async function refreshBatch(nodes: FileNode[], to: string | null | undefined, accountId: string | null) {
+	const parents = new Set(nodes.map((node) => node.parentId));
+	if (to !== undefined) parents.add(to);
+	await Promise.all([
+		...[...parents].map((parentId) => refreshAround(parentId, accountId)),
+		nodes.some((node) => node.nodeType === 'directory') && fileFolders({ account: accountId }).refresh()
+	]);
+}
+
+/** Move several files and folders into one folder (`parentId: null` for the top level), in one account. */
+export const moveFiles = command(
+	schema<{ ids: string[]; account: string | null; parentId: string | null }>(),
+	async ({ ids, account, parentId }): Promise<BatchResult> => {
+		const client = await connect();
+		const accountId = fileAccount(client, account);
+		const to = parent(parentId);
+		const nodes = (await client.getFileNodes(batchIds(ids), false, accountId)).map((node) => mapFileNode(node, accountId));
+		const moving = nodes.filter((node) => node.parentId !== to && node.id !== to);
+		const { notUpdated } = await client
+			.setFileNodes({ update: Object.fromEntries(moving.map((node) => [node.id, { parentId: to }])), accountId })
+			.catch(refuse);
+		await refreshBatch(nodes, to, accountId);
+		const failed = Object.keys(notUpdated).length + (ids.length - nodes.length);
+		return { done: moving.length - Object.keys(notUpdated).length, failed, reason: Object.values(notUpdated)[0] ?? null };
+	}
+);
+
+/** Delete several files and folders, each folder with everything in it, in one account. */
+export const deleteFiles = command(
+	schema<{ ids: string[]; account: string | null }>(),
+	async ({ ids, account }): Promise<BatchResult> => {
+		const client = await connect();
+		const accountId = fileAccount(client, account);
+		const nodes = (await client.getFileNodes(batchIds(ids), false, accountId)).map((node) => mapFileNode(node, accountId));
+		const { notDestroyed } = await client
+			.setFileNodes({ destroy: nodes.map((node) => node.id), onDestroyRemoveChildren: true, accountId })
+			.catch(refuse);
+		await refreshBatch(nodes, undefined, accountId);
+		// Those already gone before the call were what was asked for.
+		const failed = Object.keys(notDestroyed).length;
+		return { done: nodes.length - failed, failed, reason: Object.values(notDestroyed)[0] ?? null };
+	}
+);
+
 /** Who a file or folder of yours is shared with, named where the directory knows them. */
 export const fileSharing = query(
 	schema<{ id: string; account: string | null }>(),

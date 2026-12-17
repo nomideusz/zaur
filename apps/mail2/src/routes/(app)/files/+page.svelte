@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { Menu } from '@ark-ui/svelte/menu';
+	import { Portal } from '@ark-ui/svelte/portal';
 	import { ask } from '#lib/confirm.svelte.ts';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
@@ -14,14 +16,19 @@
 	import { attachmentBadge } from '#lib/mail/colors';
 	import { withoutBranch } from '#lib/mail/folders';
 	import { attachmentUrl, formatBytes, previewKind } from '#lib/mail/rows';
+	import { toggleSelection } from '#lib/mail/selection';
+	import { moveTargets, nextSort, readSort, sortFiles, unclaimed, type FileSort, type FileSortKey } from '#lib/files';
 	import { whoami } from '../../session.remote';
+	import { quota } from '../../mail.remote';
 	import {
 		addFile,
 		createFileFolder,
 		deleteFile,
+		deleteFiles,
 		fileFolders,
 		fileSharing,
 		folder,
+		moveFiles,
 		searchFiles,
 		shareFile,
 		unshareFile,
@@ -34,6 +41,11 @@
 	 * open, files preview (or download when there is nothing to preview), and
 	 * anything dropped on the list uploads into it. What others share with you
 	 * sits at the top level under your own; the search looks through both.
+	 *
+	 * Rows tick as Mail's do (the box over the glyph, Shift for a range, Select
+	 * on touch), and what is ticked downloads as one zip, moves or goes at once.
+	 * A row, or the ticked ones, can also be dragged onto a folder, a crumb of
+	 * the path or a place in the left column.
 	 */
 
 	const shell = getShell()!;
@@ -111,7 +123,7 @@
 	}
 
 	// A different folder, or a search, closes whatever was open in the last one
-	// — and what was said about it.
+	// — and what was said about it, and what was ticked in it.
 	$effect(() => {
 		void folderId;
 		void searching;
@@ -120,6 +132,8 @@
 		newFolder = null;
 		previewAt = null;
 		notice = null;
+		selection = new Set();
+		selectMode = false;
 	});
 
 	const isFolder = (node: FileNode) => node.nodeType === 'directory';
@@ -129,9 +143,6 @@
 		type: node.type || 'application/octet-stream',
 		size: node.size ?? 0
 	});
-	const previewable = $derived(
-		items.filter((node) => node.blobId && previewKind(asAttachment(node))).map(asAttachment)
-	);
 	const folderHref = (id: string | null, account: string | null = null) =>
 		id ? `/files?${new URLSearchParams({ folder: id, ...(account && { account }) })}` : '/files';
 	const isShared = (node: FileNode) => Object.keys(node.shareWith ?? {}).length > 0;
@@ -189,6 +200,9 @@
 		if (!(await ask({ title, body: folder ? 'Everything in it goes too.' : undefined, action: folder ? 'Delete folder' : 'Delete file' }))) return;
 		if (await run(() => deleteFile({ id: node.id, account: node.accountId }), `Deleted “${node.name}”`, 'That could not be deleted.')) {
 			editing = null;
+			selection = new Set();
+			void results?.refresh();
+			void quota().refresh();
 		}
 	}
 
@@ -220,6 +234,11 @@
 		const into = folderId;
 		const account = accountId;
 		const max = view?.maxUpload ?? Infinity;
+		// A name already in the folder is kept, and the new file takes the next free one: nothing is overwritten.
+		const taken = new Set(
+			(searching ? [] : (view?.items ?? [])).filter((node) => node.accountId === account).map((node) => node.name.toLowerCase())
+		);
+		const renamed: string[] = [];
 		let done = 0;
 		for (const file of files) {
 			const what = files.length > 1 ? `${done + 1} of ${files.length}` : `“${file.name}”`;
@@ -235,7 +254,9 @@
 						uploading = `Saving ${what}…`;
 					}
 				});
-				await addFile({ parentId: into, account, blobId: blob.blobId, name: file.name, type: blob.type });
+				const name = unclaimed(file.name, taken);
+				await addFile({ parentId: into, account, blobId: blob.blobId, name, type: blob.type });
+				if (name !== file.name) renamed.push(name);
 				done += 1;
 			} catch (cause) {
 				say(messageOf(cause, `“${file.name}” could not be uploaded.`));
@@ -243,31 +264,257 @@
 		}
 		uploading = null;
 		uploadPercent = null;
-		if (done === files.length) say(done === 1 ? `Uploaded “${files[0]!.name}”` : `Uploaded ${done} files`);
+		// The meter at the foot of the left column, at once rather than when the push comes.
+		if (done) void quota().refresh();
+		if (done < files.length) return;
+		if (done === 1) say(renamed.length ? `“${files[0]!.name}” was taken here, so it is “${renamed[0]}”` : `Uploaded “${files[0]!.name}”`);
+		else say(`Uploaded ${done} files${renamed.length ? `; ${renamed.length} renamed, as their names were taken` : ''}`);
+	}
+
+	/** The order, kept on this device: by name until a column's heading says otherwise. */
+	const SORT_KEY = 'zaur:files-sort';
+	let sort = $state<FileSort>(readSort(typeof localStorage === 'undefined' ? null : localStorage.getItem(SORT_KEY)));
+	function sortBy(key: FileSortKey) {
+		sort = nextSort(sort, key);
+		try {
+			localStorage.setItem(SORT_KEY, JSON.stringify(sort));
+		} catch {
+			// Storage refused (a private window): the order still holds until the page goes.
+		}
 	}
 
 	/** At the top level your own come first, then what others share with you, under a heading of its own. */
 	const split = $derived(!searching && !folderId && items.some((node) => node.accountId));
 	const lists = $derived(
-		split
+		(split
 			? [
 					{ label: null, nodes: items.filter((node) => !node.accountId) },
 					{ label: 'Shared with you', nodes: items.filter((node) => node.accountId) }
 				].filter((list) => list.nodes.length > 0)
 			: [{ label: null, nodes: items }]
+		).map((list) => ({ ...list, nodes: sortFiles(list.nodes, sort) }))
 	);
+	const shown = $derived(lists.flatMap((list) => list.nodes));
+
+	/** The preview steps through the files in the order they are listed. */
+	const previewable = $derived(shown.filter((node) => node.blobId && previewKind(asAttachment(node))).map(asAttachment));
+
+	/* ── Selection ─────────────────────────────────────────────────────── */
+
+	/** A node's own account and id: the same id can be in two accounts. */
+	const keyOf = (node: FileNode) => `${node.accountId ?? ''}/${node.id}`;
+	let selection = $state<Set<string>>(new Set());
+	/** Select was tapped with nothing ticked yet: a touch screen has no pointer over a row to show its box. */
+	let selectMode = $state(false);
+	const order = $derived(shown.map(keyOf));
+	/** What is ticked and still in the list: a row that went (deleted elsewhere, say) stops counting. */
+	const chosen = $derived(shown.filter((node) => selection.has(keyOf(node))));
+	const selecting = $derived(selectMode || chosen.length > 0);
+	const allChosen = $derived(shown.length > 0 && chosen.length === shown.length);
+	const chosenBytes = $derived(chosen.reduce((sum, node) => sum + (isFolder(node) ? 0 : (node.size ?? 0)), 0));
+	/** The one account everything ticked is in; `undefined` when it spans two (yours and a share, at the top level). */
+	const chosenAccount = $derived.by(() => {
+		const accounts = new Set(chosen.map((node) => node.accountId));
+		return accounts.size === 1 ? [...accounts][0]! : undefined;
+	});
+	const canMove = $derived(chosen.length > 0 && chosenAccount !== undefined && chosen.every((node) => node.myRights.mayRename));
+	const deletable = $derived(chosen.filter((node) => node.myRights.mayDelete));
+	/** Where the ticked can go, fetched once something is ticked that may move. */
+	const moveFolders = $derived(canMove ? fileFolders({ account: chosenAccount ?? null }) : undefined);
+	const moveChoices = $derived(moveTargets(moveFolders?.current ?? [], chosen));
+	const chosenOwner = $derived(chosenAccount ? (view?.owners[chosenAccount] ?? 'Someone') : null);
+
+	function toggle(node: FileNode, range: boolean) {
+		selection = toggleSelection(selection, order, keyOf(node), range);
+	}
+
+	function clearSelection() {
+		selection = new Set();
+		selectMode = false;
+	}
+
+	/** "3 files", "a folder", "2 folders and 5 files". */
+	function describe(nodes: FileNode[]): string {
+		const folders = nodes.filter(isFolder).length;
+		const files = nodes.length - folders;
+		const count = (n: number, one: string, many: string) => (n === 1 ? one : `${n} ${many}`);
+		return [folders && count(folders, 'a folder', 'folders'), files && count(files, 'a file', 'files')].filter(Boolean).join(' and ');
+	}
+
+	function zipHref(nodes: FileNode[], name: string): string {
+		const params = new URLSearchParams({ ids: nodes.map((node) => node.id).join(','), name });
+		if (nodes[0]?.accountId) params.set('account', nodes[0].accountId);
+		return `/z/zip?${params}`;
+	}
+
+	/** One zip of what is ticked (a single file downloads as itself); none across two owners. */
+	const downloadHref = $derived.by(() => {
+		if (!chosen.length || chosenAccount === undefined) return null;
+		const only = chosen.length === 1 ? chosen[0]! : null;
+		if (only && !isFolder(only)) return only.blobId ? attachmentUrl(only.blobId, only.name, only.type ?? '') : null;
+		return zipHref(chosen, searching ? 'Files' : (path.at(-1)?.name ?? 'Files'));
+	});
+
+	/** After a batch: what changed may be in the search's results and the left column's tree as well. */
+	function settle() {
+		selection = new Set();
+		selectMode = false;
+		void tree?.refresh();
+		void results?.refresh();
+		void quota().refresh();
+	}
+
+	async function moveNodes(nodes: FileNode[], to: string | null, toName: string) {
+		const moving = nodes.filter((node) => node.parentId !== to && node.id !== to);
+		if (!moving.length) return;
+		busy = true;
+		try {
+			const result = await moveFiles({ ids: moving.map((node) => node.id), account: moving[0]!.accountId, parentId: to });
+			say(
+				result.failed
+					? `Moved ${result.done}; ${result.failed} could not be moved${result.reason ? `: ${result.reason}` : ''}`
+					: `Moved ${describe(moving)} to “${toName}”`
+			);
+			settle();
+		} catch (cause) {
+			say(messageOf(cause, 'That could not be moved.'));
+		} finally {
+			busy = false;
+		}
+	}
+
+	async function removeChosen() {
+		const targets = deletable;
+		if (!targets.length) return;
+		if (targets.length === 1 && chosen.length === 1) return void (await remove(targets[0]!));
+		const folders = targets.filter(isFolder).length;
+		const kept = chosen.length - targets.length;
+		const body = [
+			folders ? `${folders === 1 ? 'The folder goes' : 'The folders go'} with everything in ${folders === 1 ? 'it' : 'them'}.` : '',
+			kept ? `${kept} of those selected ${kept === 1 ? 'is' : 'are'} not yours to delete, and stay${kept === 1 ? 's' : ''}.` : ''
+		]
+			.filter(Boolean)
+			.join(' ');
+		if (!(await ask({ title: `Delete ${describe(targets)}?`, body: body || undefined, action: `Delete ${targets.length}` }))) return;
+		const byAccount = new Map<string | null, FileNode[]>();
+		for (const node of targets) byAccount.set(node.accountId, [...(byAccount.get(node.accountId) ?? []), node]);
+		busy = true;
+		try {
+			const outcomes = await Promise.all(
+				[...byAccount].map(([account, nodes]) => deleteFiles({ ids: nodes.map((node) => node.id), account }))
+			);
+			const done = outcomes.reduce((sum, result) => sum + result.done, 0);
+			const failed = outcomes.reduce((sum, result) => sum + result.failed, 0);
+			const reason = outcomes.find((result) => result.reason)?.reason;
+			say(failed ? `Deleted ${done}; ${failed} could not be deleted${reason ? `: ${reason}` : ''}` : `Deleted ${describe(targets)}`);
+			settle();
+		} catch (cause) {
+			say(messageOf(cause, 'Those could not be deleted.'));
+		} finally {
+			busy = false;
+		}
+	}
+
+	/* ── Dragging onto a folder ────────────────────────────────────────── */
+
+	/** What is being dragged: the row, or every ticked row when it is one of them. */
+	let dragged = $state<{ account: string | null; nodes: FileNode[] } | null>(null);
+	/** The folder, crumb or place a drop would land on, by a key of its own. */
+	let dropAt = $state<string | null>(null);
+	/** Your own folders a drag from your own may land on in the left column: none inside what moves. */
+	const sideTargets = $derived(
+		dragged && dragged.account === null ? new Set(moveTargets(tree?.current ?? [], dragged.nodes).map((place) => place.id)) : null
+	);
+
+	function startDrag(event: DragEvent, node: FileNode) {
+		const nodes = selection.has(keyOf(node)) ? chosen : [node];
+		const movable = nodes.every((item) => item.myRights.mayRename) && new Set(nodes.map((item) => item.accountId)).size === 1;
+		if (!movable || busy || !event.dataTransfer) {
+			event.preventDefault();
+			return;
+		}
+		dragged = { account: node.accountId, nodes };
+		event.dataTransfer.effectAllowed = 'move';
+		event.dataTransfer.setData('application/x-zaur-files', nodes.map((item) => item.id).join(','));
+	}
+
+	function endDrag() {
+		dragged = null;
+		dropAt = null;
+	}
+
+	/**
+	 * A folder to drop onto. Not one being dragged, not the one all of it is
+	 * already in, and only within the same account: nothing moves between owners.
+	 */
+	function dropZone(key: string, target: string | null, account: string | null, name: string, side = false) {
+		const allowed = () =>
+			!!dragged &&
+			!busy &&
+			dragged.account === account &&
+			!dragged.nodes.some((node) => node.id === target) &&
+			!dragged.nodes.every((node) => node.parentId === target) &&
+			(!side || target === null || !!sideTargets?.has(target));
+		return {
+			'data-drop': dropAt === key ? 'true' : undefined,
+			ondragover: (event: DragEvent) => {
+				if (!allowed()) return;
+				event.preventDefault();
+				event.stopPropagation();
+				if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+				dropAt = key;
+			},
+			ondragleave: (event: DragEvent) => {
+				if (dropAt === key && !(event.currentTarget as Node).contains(event.relatedTarget as Node | null)) dropAt = null;
+			},
+			ondrop: (event: DragEvent) => {
+				if (!dragged || dropAt !== key) return;
+				event.preventDefault();
+				event.stopPropagation();
+				const nodes = dragged.nodes;
+				endDrag();
+				void moveNodes(nodes, target, name);
+			}
+		};
+	}
+
+	/* ── Keys ──────────────────────────────────────────────────────────── */
+
+	/** Esc lets go of the selection, Ctrl/⌘ A ticks every row, Delete deletes what is ticked. */
+	function onKey(event: KeyboardEvent) {
+		if (event.defaultPrevented || previewAt !== null || !view?.supported) return;
+		const target = event.target as HTMLElement | null;
+		if (target?.closest('input, textarea, select, [contenteditable="true"], [role="dialog"], [role="menu"]')) return;
+		if (event.key === 'Escape' && selecting) {
+			event.preventDefault();
+			clearSelection();
+		} else if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === 'a' && shown.length) {
+			event.preventDefault();
+			selection = new Set(order);
+		} else if ((event.key === 'Delete' || ((event.metaKey || event.ctrlKey) && event.key === 'Backspace')) && deletable.length && !busy) {
+			event.preventDefault();
+			void removeChosen();
+		}
+	}
+
+	const sortWords: Record<FileSortKey, [string, string]> = {
+		name: ['A to Z', 'Z to A'],
+		modified: ['oldest first', 'newest first'],
+		size: ['smallest first', 'largest first']
+	};
 </script>
 
 <svelte:head><title>{shell.title('Files')}</title></svelte:head>
+<svelte:window onkeydown={onKey} />
 
 {#snippet glyph(node: FileNode)}
 	{#if isFolder(node)}
-		<span class="grid size-[22px] shrink-0 place-items-center text-[var(--z-strong)]"><NavIcon name="folder" class="size-[18px]" /></span>
+		<span class="z-file-glyph grid size-[22px] shrink-0 place-items-center text-[var(--z-strong)]"><NavIcon name="folder" class="size-[18px]" /></span>
 	{:else}
 		{@const badge = attachmentBadge(node.type ?? '')}
 		<span
 			aria-hidden="true"
-			class="flex size-[22px] shrink-0 items-center justify-center rounded-[3px] border text-[8px] font-bold uppercase"
+			class="z-file-glyph flex size-[22px] shrink-0 items-center justify-center rounded-[3px] border text-[8px] font-bold uppercase"
 			style:background-color={badge.bg}
 			style:border-color={badge.border}
 			style:color={badge.text}
@@ -277,17 +524,17 @@
 	{/if}
 {/snippet}
 
-<!-- The places files are kept in, in the left column, as Mail's folders are. -->
+<!-- The places files are kept in, in the left column, as Mail's folders are. Each takes a dragged row. -->
 {#snippet side()}
 	<ul class="flex flex-col gap-[3px]" role="list">
-		<li>
+		<li class="z-file-place" {...dropZone('side:', null, null, 'All files', true)}>
 			<a href="/files" class="z-nav-row" aria-current={!folderId && !searching ? 'true' : undefined} data-sveltekit-preload-data="hover">
 				<span class="z-nav-glyph"><NavIcon name="files" class="size-[19px]" /></span>
 				<span class="min-w-0 flex-1 truncate">All files</span>
 			</a>
 		</li>
 		{#each tree?.current ?? [] as place (place.id)}
-			<li>
+			<li class="z-file-place" {...dropZone(`side:${place.id}`, place.id, null, place.name, true)}>
 				<a
 					href={folderHref(place.id)}
 					class="z-nav-row"
@@ -400,7 +647,30 @@
 		</li>
 	{:else}
 		{@const shareOpen = sharing?.id === node.id && sharing.account === node.accountId}
-		<li class="z-line z-file" data-state={shareOpen ? 'open' : undefined}>
+		{@const ticked = selection.has(keyOf(node))}
+		{@const zone = isFolder(node) ? dropZone(`row:${keyOf(node)}`, node.id, node.accountId, node.name) : {}}
+		<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+		<li
+			class="z-line z-file"
+			data-state={ticked ? 'selected' : shareOpen ? 'open' : undefined}
+			draggable={node.myRights.mayRename ? 'true' : undefined}
+			ondragstart={(event) => startDrag(event, node)}
+			ondragend={endDrag}
+			{...zone}
+		>
+			<!-- The box that ticks the row, over its glyph: under the pointer, or on every row once anything is ticked. -->
+			<button
+				type="button"
+				class="z-file-check"
+				role="checkbox"
+				aria-checked={ticked}
+				aria-label="Select {node.name}"
+				title={ticked ? 'Deselect (Shift for a range)' : 'Select (Shift for a range)'}
+				tabindex={selecting ? 0 : -1}
+				onclick={(event) => toggle(node, event.shiftKey)}
+			>
+				<span class="hobday-checkbox !size-4" data-checked={ticked} aria-hidden="true"></span>
+			</button>
 			{#snippet row()}
 				{@render glyph(node)}
 				<span class="min-w-0 flex-1">
@@ -417,20 +687,53 @@
 				</span>
 				{#if isShared(node)}<span class="z-chip max-md:hidden" title="Shared with other people">Shared</span>{/if}
 			{/snippet}
+			<!-- While anything is ticked (or with Shift held), a click on a row ticks it rather than opening it. -->
 			{#if isFolder(node)}
-				<a href={folderHref(node.id, node.accountId)} class="z-line-main">{@render row()}</a>
+				<a
+					href={folderHref(node.id, node.accountId)}
+					class="z-line-main"
+					aria-label={selecting ? `Select ${node.name}` : undefined}
+					onclick={(event) => {
+						if (!selecting && !event.shiftKey) return;
+						event.preventDefault();
+						toggle(node, event.shiftKey);
+					}}
+				>
+					{@render row()}
+				</a>
 			{:else if at >= 0}
-				<button type="button" class="z-line-main" title="Open {node.name}" onclick={() => openPreview(at)}>{@render row()}</button>
+				<button
+					type="button"
+					class="z-line-main"
+					title={selecting ? undefined : `Open ${node.name}`}
+					aria-label={selecting ? `Select ${node.name}` : undefined}
+					onclick={(event) => (selecting || event.shiftKey ? toggle(node, event.shiftKey) : openPreview(at))}
+				>
+					{@render row()}
+				</button>
 			{:else}
-				<a href={attachmentUrl(node.blobId ?? '', node.name, node.type ?? '')} download={node.name} class="z-line-main" title="Download {node.name}">
+				<a
+					href={attachmentUrl(node.blobId ?? '', node.name, node.type ?? '')}
+					download={node.name}
+					class="z-line-main"
+					title={selecting ? undefined : `Download ${node.name}`}
+					aria-label={selecting ? `Select ${node.name}` : undefined}
+					onclick={(event) => {
+						if (!selecting && !event.shiftKey) return;
+						event.preventDefault();
+						toggle(node, event.shiftKey);
+					}}
+				>
 					{@render row()}
 				</a>
 			{/if}
 			<span class="z-line-figure w-[104px] text-right max-md:hidden">{day(node.modified)}</span>
 			<span class="z-line-figure w-[58px] text-right max-md:hidden">{isFolder(node) ? '' : formatBytes(node.size ?? 0)}</span>
-			<!-- One width whatever a row may do, so the columns before it line up. -->
+			<!-- One width whatever a row may do, so the columns before it line up. While ticking, the row's own words step aside. -->
 			<span class="z-file-acts flex shrink-0 items-center justify-end md:w-[104px]">
-				{#if searching}
+				{#if selecting}
+					<!-- Nothing: the bar above acts on what is ticked. -->
+				{:else if searching}
 					{#if !node.accountId}
 						<a href={folderHref(node.parentId)} class="z-text-btn" title="Open the folder it is in">Folder</a>
 					{/if}
@@ -469,6 +772,108 @@
 			{#if shareOpen}{@render sharePanel(node)}{/if}
 		</li>
 	{/if}
+{/snippet}
+
+<!-- A column's heading: the order it gives, turned round on a second click. -->
+{#snippet sortHead(key: FileSortKey, label: string, className: string)}
+	{@const active = sort.key === key}
+	{@const next = nextSort(sort, key)}
+	<button
+		type="button"
+		class="z-file-sort {className}"
+		data-active={active || undefined}
+		aria-label="Sort by {label.toLowerCase()}, {sortWords[key][next.descending ? 1 : 0]}"
+		aria-pressed={active}
+		title="Sort by {label.toLowerCase()}"
+		onclick={() => sortBy(key)}
+	>
+		<span>{label}</span>
+		{#if active}
+			<svg class="size-[10px] shrink-0 transition-transform {sort.descending ? '' : 'rotate-180'}" viewBox="0 0 10 10" fill="none" aria-hidden="true">
+				<path d="M2 3.5l3 3 3-3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
+			</svg>
+		{/if}
+	</button>
+{/snippet}
+
+<!-- What is ticked, and what can be done with all of it at once. It takes the heading's place, so it stays in view while scrolling. -->
+{#snippet selectionBar()}
+	<div class="z-list-heading z-file-bar" role="toolbar" aria-label="Selected files">
+		<button type="button" class="z-icon-btn size-8 shrink-0 pointer-coarse:size-11" onclick={clearSelection} title="Clear selection (Esc)" aria-label="Clear selection">
+			<svg class="size-4" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+				<path d="M3.5 3.5l9 9M12.5 3.5l-9 9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+			</svg>
+		</button>
+		<span class="mr-auto min-w-0 truncate font-semibold tabular-nums" role="status">
+			{chosen.length} selected{#if chosenBytes}<span class="z-mono ml-1.5 text-[12px] font-normal text-[var(--z-soft)]">{formatBytes(chosenBytes)}</span>{/if}
+		</span>
+		<button type="button" class="z-text-btn" title="Ctrl/⌘ A" disabled={busy || !shown.length} onclick={() => (allChosen ? (selection = new Set()) : (selection = new Set(order)))}>
+			{allChosen ? 'Deselect all' : 'Select all'}
+		</button>
+		<span class="flex items-center gap-1.5">
+			{#if downloadHref && !busy}
+				<a
+					href={downloadHref}
+					download
+					class="btn-tactile !h-8 !px-2.5 pointer-coarse:!h-11"
+					title={chosen.length === 1 && !isFolder(chosen[0]!) ? 'Download' : 'Download as a .zip'}
+				>
+					Download
+				</a>
+			{:else}
+				<button
+					type="button"
+					class="btn-tactile !h-8 !px-2.5 pointer-coarse:!h-11"
+					disabled
+					title={chosen.length && chosenAccount === undefined ? 'Your own and shared files download separately' : undefined}
+				>
+					Download
+				</button>
+			{/if}
+			<Menu.Root positioning={{ placement: 'bottom-end', gutter: 6, overflowPadding: 12 }} lazyMount unmountOnExit>
+				<Menu.Trigger
+					class="btn-tactile !h-8 !px-2.5 pointer-coarse:!h-11"
+					disabled={busy || !canMove}
+					title={!chosen.length ? undefined : chosenAccount === undefined ? 'Your own and shared files move separately' : !canMove ? 'Some of these you may not move' : 'Move to a folder'}
+				>
+					Move to…
+				</Menu.Trigger>
+				<Portal>
+					<Menu.Positioner>
+						<Menu.Content class="z-menu z-40 w-64 max-h-[var(--available-height)] overflow-y-auto pointer-coarse:[&_.z-menu-item]:min-h-11">
+							<div class="z-menu-caption">Move {describe(chosen)} to</div>
+							{#if !chosen.every((node) => node.parentId === null)}
+								<Menu.Item class="z-menu-item" value="top" onSelect={() => void moveNodes(chosen, null, chosenOwner ? `${chosenOwner}’s files` : 'All files')}>
+									<NavIcon name="files" class="size-[15px] shrink-0 text-[var(--z-muted)]" />
+									<span class="truncate">{chosenOwner ? `${chosenOwner}’s files` : 'All files'}</span>
+								</Menu.Item>
+							{/if}
+							{#if !moveFolders?.current}
+								<div class="z-menu-caption" aria-live="polite">{moveFolders?.error ? 'The folders did not load' : 'Loading folders…'}</div>
+							{/if}
+							{#each moveChoices as choice (choice.id)}
+								<Menu.Item class="z-menu-item" value={choice.id} onSelect={() => void moveNodes(chosen, choice.id, choice.name)}>
+									<span class="flex min-w-0 items-center gap-2" style:padding-left="{choice.depth * 14}px">
+										<NavIcon name="folder" class="size-[15px] shrink-0 text-[var(--z-muted)]" />
+										<span class="truncate">{choice.name}</span>
+									</span>
+								</Menu.Item>
+							{/each}
+						</Menu.Content>
+					</Menu.Positioner>
+				</Portal>
+			</Menu.Root>
+			<button
+				type="button"
+				class="btn-tactile btn-danger ml-1 !h-8 !px-2.5 pointer-coarse:!h-11"
+				disabled={busy || !deletable.length}
+				title={chosen.length && !deletable.length ? 'None of these are yours to delete' : 'Delete (Del)'}
+				onclick={() => void removeChosen()}
+			>
+				Delete
+			</button>
+		</span>
+	</div>
 {/snippet}
 
 <SectionShell
@@ -526,44 +931,70 @@
 		</div>
 
 		<div class="min-h-0 flex-1 overflow-y-auto pb-3">
-			<div class="z-files-col">
-				<!-- Where you are, and at its far end what the folder can be given. -->
-				<div class="z-list-heading !items-center">
-					{#if searching}
-						<span class="truncate" aria-live="polite">
-							{results?.current ? `${items.length >= 50 ? '50+' : items.length} found` : results?.error ? 'Search' : 'Searching…'}
-						</span>
-					{:else}
-						<nav class="flex min-w-0 items-center gap-1.5" aria-label="Folder path">
-							{#each [{ id: null, name: 'All files' }, ...path] as crumb, at (crumb.id)}
-								{#if at > 0}<span class="text-[var(--z-faint)]" aria-hidden="true">/</span>{/if}
-								{#if at === path.length}
-									<span class="truncate text-[var(--z-ink)]" aria-current="page">{crumb.name}</span>
-								{:else}
-									<a href={folderHref(crumb.id, accountId)} class="truncate text-[var(--z-muted)] hover:text-[var(--z-ink)] hover:underline">{crumb.name}</a>
+			<div class="z-files-col" data-selecting={selecting || undefined}>
+				{#if selecting}
+					{@render selectionBar()}
+				{:else}
+					<!-- Where you are, and at its far end what the folder can be given. -->
+					<div class="z-list-heading !items-center">
+						{#if searching}
+							<span class="truncate" aria-live="polite">
+								{results?.current ? `${items.length >= 50 ? '50+' : items.length} found` : results?.error ? 'Search' : 'Searching…'}
+							</span>
+						{:else}
+							<nav class="flex min-w-0 items-center gap-1.5" aria-label="Folder path">
+								{#each [{ id: null, name: 'All files' }, ...path] as crumb, at (crumb.id)}
+									{#if at > 0}<span class="text-[var(--z-faint)]" aria-hidden="true">/</span>{/if}
+									{#if at === path.length}
+										<span class="truncate text-[var(--z-ink)]" aria-current="page">{crumb.name}</span>
+									{:else}
+										<!-- A crumb takes a dragged row too: up the path is where things most often go. -->
+										<a
+											href={folderHref(crumb.id, accountId)}
+											class="z-file-crumb truncate text-[var(--z-muted)] hover:text-[var(--z-ink)] hover:underline"
+											{...dropZone(`crumb:${crumb.id ?? ''}`, crumb.id, accountId, crumb.name)}
+										>
+											{crumb.name}
+										</a>
+									{/if}
+								{/each}
+								{#if accountId && view}
+									<span class="ml-1.5 shrink-0 truncate text-[13px] font-normal text-[var(--z-soft)]">shared by {view.owners[accountId] ?? 'someone else'}</span>
 								{/if}
-							{/each}
-							{#if accountId && view}
-								<span class="ml-1.5 shrink-0 truncate text-[13px] font-normal text-[var(--z-soft)]">shared by {view.owners[accountId] ?? 'someone else'}</span>
-							{/if}
-						</nav>
-					{/if}
-					<span class="flex min-w-0 items-center gap-3">
-						{#if uploading || notice}
-							<!-- A phone gives it the width: an error cut to "is alread…" says nothing. -->
-							<span class="min-w-0 truncate text-[13px] font-normal text-[var(--z-muted)] max-md:whitespace-normal" role="status">{uploading ?? notice}</span>
-							{#if uploading && uploadPercent !== null}
-								<span class="shrink-0 text-[13px] font-normal tabular-nums text-[var(--z-muted)]" aria-hidden="true">{uploadPercent}%</span>
-							{/if}
+							</nav>
 						{/if}
-						{#if !searching && canAdd}
-							<button type="button" class="z-head-word pointer-coarse:min-h-10" disabled={busy} onclick={() => (newFolder = '')}>
-								<NavIcon name="plus" class="size-[11px]" />
-								<span>New folder</span>
-							</button>
-						{/if}
-					</span>
-				</div>
+						<span class="flex min-w-0 items-center gap-3">
+							{#if uploading || notice}
+								<!-- A phone gives it the width: an error cut to "is alread…" says nothing. -->
+								<span class="min-w-0 truncate text-[13px] font-normal text-[var(--z-muted)] max-md:whitespace-normal" role="status">{uploading ?? notice}</span>
+								{#if uploading && uploadPercent !== null}
+									<span class="shrink-0 text-[13px] font-normal tabular-nums text-[var(--z-muted)]" aria-hidden="true">{uploadPercent}%</span>
+								{/if}
+							{/if}
+							{#if shown.length && view?.supported}
+								<button type="button" class="z-head-word pointer-coarse:min-h-10" title="Select files (Ctrl/⌘ A for all)" onclick={() => (selectMode = true)}>
+									Select
+								</button>
+							{/if}
+							{#if !searching && folderId && shown.length && path.length}
+								<a
+									href={zipHref([{ id: folderId, accountId } as FileNode], path.at(-1)!.name)}
+									download
+									class="z-head-word pointer-coarse:min-h-10 max-md:hidden"
+									title="Download this folder as a .zip"
+								>
+									Download
+								</a>
+							{/if}
+							{#if !searching && canAdd}
+								<button type="button" class="z-head-word pointer-coarse:min-h-10" disabled={busy} onclick={() => (newFolder = '')}>
+									<NavIcon name="plus" class="size-[11px]" />
+									<span>New folder</span>
+								</button>
+							{/if}
+						</span>
+					</div>
+				{/if}
 
 				{#if (searching ? results : resource)?.error}
 					{@const failed = (searching ? results : resource)?.error}
@@ -607,10 +1038,19 @@
 							</li>
 						</ul>
 					{/if}
+					{#if shown.length > 1}
+						<!-- The columns' headings, over the columns they sort. A phone has no columns: the same three, side by side. -->
+						<div class="z-file-cols" role="group" aria-label="Sort">
+							{@render sortHead('name', 'Name', 'md:flex-1')}
+							{@render sortHead('modified', 'Modified', 'md:w-[104px] md:justify-end')}
+							{@render sortHead('size', 'Size', 'md:w-[58px] md:justify-end')}
+							<span class="shrink-0 max-md:hidden md:w-[104px]" aria-hidden="true"></span>
+						</div>
+					{/if}
 					{#each lists as list (list.label)}
 						{#if list.label}<h2 class="z-list-heading !static">{list.label}</h2>{/if}
 						<ul role="list">
-							{#each list.nodes as node (`${node.accountId ?? ''}/${node.id}`)}
+							{#each list.nodes as node (keyOf(node))}
 								{@render line(node)}
 							{/each}
 						</ul>
@@ -677,9 +1117,124 @@
 		padding: 2px 0 12px 34px;
 	}
 
+	/*
+	 * The box over the glyph, where the row starts. Hidden at rest; shown under
+	 * the pointer, on a ticked row, and on every row while anything is ticked,
+	 * when the glyph under it steps aside.
+	 */
+	.z-file-check {
+		position: absolute;
+		top: 0;
+		bottom: 0;
+		left: 14px;
+		z-index: 1;
+		display: grid;
+		width: 22px;
+		place-items: center;
+		opacity: 0;
+		pointer-events: none;
+	}
+
+	.z-file-check:focus-visible {
+		opacity: 1;
+		outline: 1px solid var(--z-ink);
+		outline-offset: -1px;
+	}
+
+	[data-selecting] .z-file-check,
+	.z-file[data-state='selected'] .z-file-check {
+		opacity: 1;
+		pointer-events: auto;
+	}
+
+	[data-selecting] .z-file :global(.z-file-glyph),
+	.z-file[data-state='selected'] :global(.z-file-glyph) {
+		opacity: 0;
+	}
+
+	@media (hover: hover) {
+		.z-file:hover .z-file-check {
+			opacity: 1;
+			pointer-events: auto;
+		}
+
+		.z-file:hover :global(.z-file-glyph) {
+			opacity: 0;
+		}
+	}
+
+	/* Ticked: the selection's tint, edge to edge, and no seam drawn against it (as Mail's rows). */
+	.z-file[data-state='selected'] {
+		background: var(--z-accent-tint);
+	}
+
+	.z-file[data-state='selected']::before,
+	.z-file[data-state='selected']::after,
+	:global(.z-line[data-state='selected'] + .z-line)::before {
+		display: none;
+	}
+
+	/* A folder, crumb or place a dragged row would land on. */
+	[data-drop] {
+		background: var(--z-accent-tint);
+		outline: 1px solid var(--z-accent);
+		outline-offset: -1px;
+		border-radius: 4px;
+	}
+
+	.z-file-crumb[data-drop] {
+		padding-inline: 4px;
+		margin-inline: -4px;
+		color: var(--z-ink);
+	}
+
+	/* The bar that stands in for the heading while anything is ticked. */
+	.z-file-bar {
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: flex-start;
+		gap: 6px 10px;
+		padding-top: 9px;
+		padding-left: 6px;
+		color: var(--z-ink);
+	}
+
+	/* The columns' headings: the order the list is in, in the columns' own type and places. */
+	.z-file-cols {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		padding: 0 14px 4px 48px;
+	}
+
+	.z-file-sort {
+		display: inline-flex;
+		align-items: center;
+		gap: 3px;
+		flex-shrink: 0;
+		font-size: 11.5px;
+		color: var(--z-soft);
+	}
+
+	.z-file-sort:hover,
+	.z-file-sort[data-active] {
+		color: var(--z-ink);
+	}
+
 	@media (max-width: 767px) {
 		.z-file-panel {
 			padding-left: 0;
+		}
+
+		.z-file-cols {
+			justify-content: flex-end;
+			gap: 16px;
+			padding-left: 14px;
+		}
+
+		.z-file-sort {
+			min-height: 32px;
+			font-size: 13px;
 		}
 	}
 </style>

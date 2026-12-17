@@ -2,6 +2,15 @@
 
 Each version's section becomes its GitHub release. See "Releases" in the README.
 
+## 2.8.0
+
+- The space left in your account is always in view, at the foot of the left column in every section and in a phone's menu: how much is free, with a bar that turns amber when it runs low and red when it is full. Mail and Files share it, and it moves as soon as you upload or delete
+- Files does several at once. Tick files and folders with the box over their icon (Shift for a range, Select on a phone, Ctrl/⌘ A for all), then download them as one .zip, move them to a folder, or delete them together. Esc lets go and Delete deletes
+- Drag a file or folder, or everything ticked, onto a folder, onto a step of the path above the list, or onto a folder in the left column to move it there
+- A folder downloads whole as a .zip, from Download in its heading
+- Sort Files by name, date or size from the column headings; the order is remembered on that device
+- Uploading a file whose name is already in the folder keeps both: the new one is named “report (2).pdf”, and Files says so
+
 ## 2.7.1
 
 - Password & sign-in, App passwords and Devices load again in Settings. They had failed with “Could not load…” since the SvelteKit update of 11 December, for accounts signed in through Stalwart on a server with passkeys
