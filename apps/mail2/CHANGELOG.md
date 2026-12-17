@@ -2,6 +2,10 @@
 
 Each version's section becomes its GitHub release. See "Releases" in the README.
 
+## 2.8.1
+
+- The space left in your account shows for every account on Zaur's server. Stalwart only reports the quota when asked together with the mail and files it counts, so 2.8.0's meter, and the storage line in Settings and at the foot of Mail, stayed empty there
+
 ## 2.8.0
 
 - The space left in your account is always in view, at the foot of the left column in every section and in a phone's menu: how much is free, with a bar that turns amber when it runs low and red when it is full. Mail and Files share it, and it moves as soon as you upload or delete

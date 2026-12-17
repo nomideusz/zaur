@@ -61,3 +61,35 @@ test('a failure of the whole call throws, and nothing asked sends nothing', asyn
 	assert.deepEqual(await quiet.it.setFileNodes({}), { notUpdated: {}, notDestroyed: {} });
 	assert.equal(quiet.sent.length, 0);
 });
+
+test('the quota is asked for with what counts against it, as Stalwart lists it only then', async () => {
+	const it = Object.create(JMAPClient.prototype) as JMAPClient;
+	const inside = it as unknown as Record<string, unknown>;
+	let using: string[] = [];
+	inside.accountId = 'me';
+	inside.session = {
+		capabilities: {
+			'urn:ietf:params:jmap:core': {},
+			'urn:ietf:params:jmap:quota': {},
+			'urn:ietf:params:jmap:mail': {},
+			[URN]: {},
+			'urn:ietf:params:jmap:contacts': {}
+		}
+	};
+	inside.request = async (_calls: unknown[][], asked: string[]) => {
+		using = asked;
+		// Stalwart's rule: nothing for a request that uses only core and quota.
+		const counted = asked.some((urn) => /jmap:(mail|sieve|filenode|calendars|contacts)$/.test(urn));
+		const list = counted ? [{ id: '0', resourceType: 'octets', used: 1024, hardLimit: 26843545600, scope: 'account' }] : [];
+		return { methodResponses: [['Quota/get', { list }, 'q']] };
+	};
+	assert.deepEqual(await it.getStorageQuota(), { used: 1024, limit: 26843545600 });
+	// What the server offers, and nothing it does not (no Sieve, no calendars here).
+	assert.deepEqual(using, [
+		'urn:ietf:params:jmap:core',
+		'urn:ietf:params:jmap:quota',
+		'urn:ietf:params:jmap:mail',
+		URN,
+		'urn:ietf:params:jmap:contacts'
+	]);
+});

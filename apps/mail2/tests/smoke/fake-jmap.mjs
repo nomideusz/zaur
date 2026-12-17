@@ -493,7 +493,7 @@ let refreshGeneration = 0;
 const ownMailboxes = mailboxes;
 const ownEmails = emails;
 
-function handle([name, args, callId]) {
+function handle([name, args, callId], using = []) {
 	const ok = (data) => [name, { accountId: args.accountId ?? ACC, ...data }, callId];
 	const fail = (type, description) => ['error', { type, description }, callId];
 	// Mail calls act in whichever account they name: yours, or the team's.
@@ -744,6 +744,9 @@ function handle([name, args, callId]) {
 		case 'Identity/get':
 			return ok({ state: 'i1', list: identities, notFound: [] });
 		case 'Quota/get':
+			// As Stalwart: the quota is only listed to a request that also uses something
+			// counted against it (mail, Sieve, files, calendars, contacts). Core and quota alone get nothing.
+			if (![MAIL, SIEVE, FILENODE, CALENDARS, CONTACTS].some((urn) => using.includes(urn))) return ok({ state: 'q', list: [], notFound: [] });
 			// Mail and files share it, so what is in Files counts: an upload or a delete moves the meter.
 			return ok({ state: 'q', list: [{ id: 'q1', resourceType: 'octets', used: 123456789 + fileNodes.reduce((sum, node) => sum + (node.size ?? 0), 0), hardLimit: 5000000000, scope: 'account', name: 'mail', types: ['Email', 'FileNode'] }], notFound: [] });
 		case 'SieveScript/get':
@@ -1134,7 +1137,7 @@ http
 				const responses = [];
 				for (const call of request.methodCalls) {
 					const [name, args, callId] = call;
-					responses.push(handle([name, resolveRefs(args, responses), callId]));
+					responses.push(handle([name, resolveRefs(args, responses), callId], request.using ?? []));
 				}
 				log(request.methodCalls.map((c) => c[0]).join(', '), '→', responses.map((r) => r[0]).join(', '));
 				res.writeHead(200, { 'Content-Type': 'application/json' });

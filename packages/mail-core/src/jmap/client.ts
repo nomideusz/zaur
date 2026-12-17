@@ -1589,9 +1589,16 @@ export class JMAPClient {
 	async getStorageQuota(): Promise<{ used: number; limit: number } | null> {
 		if (!this.hasQuota()) return null;
 
+		// Stalwart lists the quota only for a request that also uses a capability
+		// whose data counts against it (mail, Sieve, files, calendars, contacts):
+		// with just core and quota its list is empty. So every one of those the
+		// server offers goes into `using` too.
+		const counted = [MAIL_URN, SIEVE_URN, FILENODE_URN, CALENDARS_URN, CONTACTS_URN].filter(
+			(urn) => !!this.session?.capabilities?.[urn]
+		);
 		const response = await this.request(
 			[['Quota/get', { accountId: this.accountId, ids: null }, 'q']],
-			[...QUOTA_USING]
+			[...QUOTA_USING, ...counted]
 		);
 
 		const first = response.methodResponses?.[0];
