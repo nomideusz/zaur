@@ -2,6 +2,11 @@
 
 Each version's section becomes its GitHub release. See "Releases" in the README.
 
+## 2.8.5
+
+- An event with a Zoom, Microsoft Teams, Google Meet, Webex, Jitsi or Whereby link gets the Video call card with Join, in the event and in the line at the foot of Calendar, whether the link is in the location or only in the notes, as Teams and Google invitations put it. The card names the app, and a room typed as the place still shows under Where
+- A Teams or Webex link with `/meet/` in it no longer gets a Join that opens a Zaur Meet room of the same name
+
 ## 2.8.4
 
 - An event booked through a booking page or settled by a poll on Zaur's server shows its video call with a Join button, in the event and in the line at the foot of Calendar, as a call made in Mail does. A booking's link had shown as plain text, and a poll's not at all

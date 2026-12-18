@@ -467,7 +467,9 @@ const events = new Map([
 	// A booking made on a Stalwart booking page: the call is a signed /video/ link, not a /meet/ room.
 	['e10', { id: 'e10', uid: 'urn:uuid:e10', calendarIds: { cal1: true }, title: 'Intro call: Ewa Zielińska', start: slot(1, 11, 0), duration: 'PT30M', timeZone: 'Europe/Warsaw', showWithoutTime: false, locations: { l1: { name: 'https://mail.zaur.app/video/AbC_d-0123456789xyzXYZ0123456789abcdEFGH' } } }],
 	// A poll settled on Stalwart: the place stays the location, the call is a virtual location (iCalendar CONFERENCE).
-	['e11', { id: 'e11', uid: 'urn:uuid:e11', calendarIds: { cal1: true }, title: 'Team lunch', start: slot(1, 13, 0), duration: 'PT1H', timeZone: 'Europe/Warsaw', showWithoutTime: false, locations: { l1: { name: 'Café Rio' } }, virtualLocations: { v1: { '@type': 'VirtualLocation', uri: 'https://mail.zaur.app/video/ZyX_w-9876543210abcABC9876543210zyxwVUTS', features: { audio: true, video: true } } } }]
+	['e11', { id: 'e11', uid: 'urn:uuid:e11', calendarIds: { cal1: true }, title: 'Team lunch', start: slot(1, 13, 0), duration: 'PT1H', timeZone: 'Europe/Warsaw', showWithoutTime: false, locations: { l1: { name: 'Café Rio' } }, virtualLocations: { v1: { '@type': 'VirtualLocation', uri: 'https://mail.zaur.app/video/ZyX_w-9876543210abcABC9876543210zyxwVUTS', features: { audio: true, video: true } } } }],
+	// An invitation from Outlook: the Teams link is only in the description, the place is a room.
+	['e12', { id: 'e12', uid: 'urn:uuid:e12', calendarIds: { cal2: true }, title: 'Client sync', start: slot(1, 9, 0), duration: 'PT30M', timeZone: 'Europe/Warsaw', showWithoutTime: false, locations: { l1: { name: 'Room 2' } }, description: 'Microsoft Teams meeting\nJoin the meeting now<https://teams.microsoft.com/l/meetup-join/19%3ameeting_NjQ%40thread.v2/0?context=%7b%22Tid%22%3a%22a1%22%7d>\nMeeting ID: 284 726 193 9' }]
 ]);
 
 let totpUrl = null;

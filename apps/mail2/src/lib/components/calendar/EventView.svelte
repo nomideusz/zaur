@@ -2,7 +2,7 @@
 	import type { Calendar, CalendarEvent } from '@zaur/mail-core';
 	import { calendarKey, isRecurringInstance, recurrenceFrom } from '@zaur/mail-core';
 	import { formatEventTime } from '@zaur/mail-core/utils/dates';
-	import { meetingJoinHref } from '@zaur/mail-core/utils/meet';
+	import { findEventCall } from '@zaur/mail-core/utils/meet';
 	import { describeRepeat } from '#lib/calendar/schedule';
 	import { isHolidays } from '#lib/calendar/holidays';
 	import { isFeed } from '#lib/calendar/feeds';
@@ -47,11 +47,11 @@
 		const first = medium.format(event.start);
 		return `${last.toDateString() === event.start.toDateString() ? first : `${first} – ${medium.format(last)}`} · All day`;
 	});
-	// The call is in the location text (Mail's own, a booking's), or only in the
-	// event's virtual location (a poll's, an invitation from elsewhere): then a
-	// typed place still shows under Where.
-	const inPlace = $derived(meetingJoinHref(event.location) !== null);
-	const meeting = $derived(meetingJoinHref(event.location, event.conference));
+	// The call: Mail's own or a booking's in the location, a poll's or Google's
+	// as the event's conference link, or a Zoom or Teams link in the location
+	// or the description. When it is not the location, the place still shows
+	// under Where.
+	const call = $derived(findEventCall(event));
 	const repeats = $derived(
 		describeRepeat(recurrenceFrom(event.recurrenceRule, event.start), event.start) ??
 			(isRecurringInstance(event) ? 'Repeats' : null)
@@ -138,19 +138,19 @@
 				</div>
 			{/if}
 
-			{#if meeting}
+			{#if call}
 				<div class="flex items-center gap-2.5 rounded-[5px] border border-[var(--z-accent-stroke)] bg-[var(--z-accent-tint)] p-3 text-[var(--z-accent-ink)]">
 					<span class="flex size-[30px] shrink-0 items-center justify-center rounded-[3px] border border-current/40 bg-[var(--z-surface)]">
 						<MeetIcon name="cam" />
 					</span>
 					<span class="min-w-0 flex-1">
-						<span class="block text-[13.5px] font-semibold">Video call</span>
-						<span class="z-mono block truncate text-[11.5px] opacity-85">{inPlace ? event.location : event.conference}</span>
+						<span class="block text-[13.5px] font-semibold">Video call{call.provider ? ` · ${call.provider}` : ''}</span>
+						<span class="z-mono block truncate text-[11.5px] opacity-85">{call.text}</span>
 					</span>
-					<a class="btn-tactile btn-primary !h-[30px] shrink-0" href={meeting} target="_blank" rel="noopener">Join</a>
+					<a class="btn-tactile btn-primary !h-[30px] shrink-0" href={call.href} target="_blank" rel="noopener">Join</a>
 				</div>
 			{/if}
-			{#if event.location && !inPlace}
+			{#if event.location && !call?.inLocation}
 				<div>
 					<h3 class={label}>Where</h3>
 					<p class="text-[13.5px] text-[var(--z-body)]">{event.location}</p>

@@ -1954,8 +1954,15 @@ not in the event. A poll keeps its place as the location and writes the link
 as iCalendar `CONFERENCE`, which JMAP gives as a virtual location:
 `mapCalendarEvent` puts the first web link there (one marked for video first)
 in `conference`, and Join falls back on it, as it does for a conference link
-in an invitation from another app. The editor's switch still reads only the
-location.
+in an invitation from another app. `findEventCall` picks an event's call for
+the event view and the status line: ours in the location first, then the
+conference link, then a Zoom, Teams, Google Meet, Webex, Jitsi or Whereby
+join link in the location or the description (matched by host and path, so
+a product page is no call), and names the app on the card. Those apps' own
+`/meet/` links are kept out of `extractMeetingGroup`, which otherwise takes
+`/meet/{room}` on any host for ours. The editor's Video call switch reads
+only our calls in the location (`meetingJoinHref`), as it makes and clears
+only those.
 
 - **Outside the `(app)` gate.** A guest with the link has no account: the
   lobby asks for a name, and `joinCall` (`meet.remote.ts`) mints a token as

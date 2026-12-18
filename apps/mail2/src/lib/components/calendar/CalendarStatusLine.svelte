@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { CalendarEvent } from '@zaur/mail-core';
-	import { meetingJoinHref } from '@zaur/mail-core/utils/meet';
+	import { findEventCall } from '@zaur/mail-core/utils/meet';
 	import { span, type DayVoice } from '#lib/calendar/day-shape';
 	import KeysSheet from '../ui/KeysSheet.svelte';
 
@@ -45,7 +45,7 @@
 		tomorrow.setDate(tomorrow.getDate() + 1);
 		return date.toDateString() === tomorrow.toDateString() ? 'Tomorrow' : date.toLocaleDateString(undefined, { weekday: 'long' });
 	};
-	const meeting = $derived(voice?.kind === 'now' ? meetingJoinHref(voice.event.location, voice.event.conference) : voice && voice.kind !== 'clear' && voice.kind !== 'later' ? meetingJoinHref(voice.next.location, voice.next.conference) : null);
+	const meeting = $derived((voice?.kind === 'now' ? findEventCall(voice.event) : voice && voice.kind !== 'clear' && voice.kind !== 'later' ? findEventCall(voice.next) : null)?.href ?? null);
 	// A call is worth a button from ten minutes before it starts.
 	const joinable = $derived(meeting && (voice?.kind === 'now' || (voice?.kind === 'free' && voice.minutes <= 10)));
 </script>

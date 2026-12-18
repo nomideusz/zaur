@@ -5,6 +5,7 @@ import {
 	extractMeetingGroup,
 	extractVideoLink,
 	isMeetGroupId,
+	findEventCall,
 	meetingJoinHref,
 	isMeetingUrl,
 	meetingJoinPath,
@@ -51,6 +52,15 @@ describe('meet helpers', () => {
 		assert.equal(extractMeetingGroup('Studio A'), null);
 	});
 
+	it("takes Teams' and Webex's /meet/ links for theirs, not our rooms", () => {
+		assert.equal(extractMeetingGroup('https://teams.microsoft.com/meet/2847261939?p=xYz123'), null);
+		assert.equal(extractMeetingGroup('https://teams.live.com/meet/9876543210'), null);
+		assert.equal(extractMeetingGroup('https://acme.webex.com/meet/jkowalski'), null);
+		assert.equal(meetingJoinHref('https://teams.microsoft.com/meet/2847261939?p=xYz123'), null);
+		// Ours still found beside one of theirs.
+		assert.equal(extractMeetingGroup('https://mail.zaur.app/meet/zaur-room1 or https://teams.live.com/meet/98765'), 'zaur-room1');
+	});
+
 	it('creates a same-origin join URL', () => {
 		const url = createMeetingUrl('https://webmail.zaur.app/');
 		assert.match(url, /^https:\/\/webmail\.zaur\.app\/meet\/zaur-[a-z0-9]{12}$/);
@@ -84,16 +94,61 @@ describe('meet helpers', () => {
 		assert.equal(meetingJoinHref(''), null);
 	});
 
-	it("falls back on the event's conference link when the location has no call", () => {
+	it("finds an event's call in its location, its conference link, then its description", () => {
 		const token = 'AbC_d-0123456789xyzXYZ0123456789abcdEFGH';
 		const poll = `https://mail.zaur.app/video/${token}`;
-		assert.equal(meetingJoinHref('Café Rio', poll), poll);
-		assert.equal(meetingJoinHref(undefined, 'https://mail.zaur.app/meet/z288m7lfp8c1w935019aa'), '/meet/z288m7lfp8c1w935019aa');
-		assert.equal(meetingJoinHref(undefined, 'https://call.example.com/r/abc'), 'https://call.example.com/r/abc');
-		// The location's own call wins.
-		assert.equal(meetingJoinHref('https://mail.zaur.app/meet/zaur-room1', poll), '/meet/zaur-room1');
-		assert.equal(meetingJoinHref(undefined, 'tel:+48123456789'), null);
-		assert.equal(meetingJoinHref(undefined, 'javascript:alert(1)'), null);
-		assert.equal(meetingJoinHref('Studio A', ''), null);
+		assert.deepEqual(findEventCall({ location: 'https://mail.zaur.app/meet/zaur-room1' }), {
+			href: '/meet/zaur-room1', text: 'https://mail.zaur.app/meet/zaur-room1', provider: null, inLocation: true
+		});
+		assert.deepEqual(findEventCall({ location: 'Café Rio', conference: poll }), { href: poll, text: poll, provider: null, inLocation: false });
+		assert.equal(findEventCall({ conference: 'https://mail.zaur.app/meet/z288m7lfp8c1w935019aa' })?.href, '/meet/z288m7lfp8c1w935019aa');
+		assert.deepEqual(findEventCall({ conference: 'https://call.example.com/r/abc' }), {
+			href: 'https://call.example.com/r/abc', text: 'https://call.example.com/r/abc', provider: null, inLocation: false
+		});
+		// The location's call wins over the others.
+		assert.equal(findEventCall({ location: 'https://mail.zaur.app/meet/zaur-room1', conference: poll })?.href, '/meet/zaur-room1');
+		assert.equal(findEventCall({ conference: 'tel:+48123456789' }), null);
+		assert.equal(findEventCall({ conference: 'javascript:alert(1)' }), null);
+		assert.equal(findEventCall({ location: 'Studio A', conference: '', description: 'Bring the backlog.' }), null);
+		assert.equal(findEventCall({}), null);
+	});
+
+	it("knows other apps' join links, as their invitations write them", () => {
+		const cases: Array<[string, string, string]> = [
+			['Zoom', 'https://us02web.zoom.us/j/81234567890?pwd=aBcD1234', 'https://us02web.zoom.us/j/81234567890?pwd=aBcD1234'],
+			['Zoom', 'Join Zoom Meeting\nhttps://zoom.us/j/123456789.\nMeeting ID: 123 456 789', 'https://zoom.us/j/123456789'],
+			['Zoom', 'https://acme.zoom.us/my/jan.kowalski', 'https://acme.zoom.us/my/jan.kowalski'],
+			['Microsoft Teams',
+				'Join the meeting now<https://teams.microsoft.com/l/meetup-join/19%3ameeting_NjQ%40thread.v2/0?context=%7b%22Tid%22%3a%22a1%22%7d>',
+				'https://teams.microsoft.com/l/meetup-join/19%3ameeting_NjQ%40thread.v2/0?context=%7b%22Tid%22%3a%22a1%22%7d'],
+			['Microsoft Teams', 'https://teams.microsoft.com/meet/2847261939?p=xYz123', 'https://teams.microsoft.com/meet/2847261939?p=xYz123'],
+			['Microsoft Teams', 'https://teams.live.com/meet/9876543210', 'https://teams.live.com/meet/9876543210'],
+			['Google Meet', 'Join with Google Meet: https://meet.google.com/abc-defg-hij', 'https://meet.google.com/abc-defg-hij'],
+			['Webex', 'https://acme.webex.com/meet/jkowalski', 'https://acme.webex.com/meet/jkowalski'],
+			['Webex', 'https://acme.webex.com/acme/j.php?MTID=m1234abcd', 'https://acme.webex.com/acme/j.php?MTID=m1234abcd'],
+			['Jitsi Meet', '(https://meet.jit.si/SprintReview)', 'https://meet.jit.si/SprintReview'],
+			['Whereby', 'https://whereby.com/acme-standup', 'https://whereby.com/acme-standup']
+		];
+		for (const [provider, location, href] of cases) {
+			assert.deepEqual(findEventCall({ location }), { href, text: location.trim(), provider, inLocation: true }, location);
+			assert.deepEqual(findEventCall({ description: location }), { href, text: href, provider, inLocation: false }, location);
+		}
+	});
+
+	it('takes no web page for a call', () => {
+		for (const text of [
+			'https://zoom.us/pricing',
+			'https://www.zoom.com/en/products/',
+			'https://teams.microsoft.com/v2/',
+			'https://meet.google.com/',
+			'https://meet.google.com/landing',
+			'https://www.webex.com/pricing',
+			'https://meet.jit.si/',
+			'http://zoom.us/j/123',
+			'https://zoom.us.evil.example/j/123',
+			'https://example.com/?u=https://zoom.us/j/123'
+		]) {
+			assert.equal(findEventCall({ location: text, description: text }), null, text);
+		}
 	});
 });
