@@ -261,7 +261,7 @@ Square everything: fields, bands, windows, cards and the fold toggle are sharp-c
 ### Site Row
 - **Style:** a 2px-framed picture, then title and a short description, then a Details fold flush right in its own column, holding the spec list. One ruled row each. The picture opens the site, as the name does; where only its owner can sign in (Stats), it opens itself at 1920 wide instead, with the zoom cursor and the orange edge the panel screens have.
 
-- **Products:** the picture is the site itself, running at 1280 wide scaled into a column of 22vw (14rem at least), to look at and not to use: no toolbar, no hand-off, the whole picture links out. The capture shows until the site has drawn, and stays for good on phones, with data saving on, and for a site that refuses framing (Jobs). The sites start one at a time, as their rows come near.
+- **Products:** the picture is the site itself, running at 1280 wide scaled into a column of 22vw (14rem at least), to look at and not to use: no toolbar, no hand-off, the whole picture links out. The capture shows until the site has drawn, and stays for good on phones, with data saving on, and for a site that refuses framing. The sites start one at a time, as their rows come near.
 
 ### Details Fold
 - **Style:** a native `<details>`: "Details" in 700 with a small square plus and minus (1.5rem), opened instantly. Under a case it sits on a 2px rule, its label left and the toggle at the far right; in a row both stand flush right.
