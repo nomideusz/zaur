@@ -6,6 +6,7 @@
 	import { shapesOf } from '#lib/shapes';
 	import { GeometrizedImage } from '@nomideusz/svelte-geometrize';
 	import Live from '#lib/Live.svelte';
+	import Mini from '#lib/Mini.svelte';
 	import BookingMachine from '#lib/BookingMachine.svelte';
 	import Darkroom from '#lib/Darkroom.svelte';
 	import Sky from '#lib/Sky.svelte';
@@ -93,10 +94,12 @@
 		demos?: { id: string; href: string; name: string; label?: string; note: string }[];
 		/** Back-office screens with their names and captions: a product that has them leads the poster. */
 		panels?: { src: string; name: string; note: string }[];
+		/** The page its small live window shows, when its home is not the product. */
+		view?: string;
 		/** Not launched yet: shown folded under Work in progress, not among the products. */
 		wip?: boolean;
 	};
-	type WorkFacts = Pick<Work, 'id' | 'name' | 'href' | 'site' | 'source' | 'uses' | 'wip' | 'also'> & { demos?: { id: string; href: string; label?: string }[] };
+	type WorkFacts = Pick<Work, 'id' | 'name' | 'href' | 'site' | 'source' | 'uses' | 'wip' | 'also' | 'view'> & { demos?: { id: string; href: string; label?: string }[] };
 	const facts: WorkFacts[] = [
 		{
 			id: 'szkolyjogi',
@@ -127,7 +130,7 @@
 		{ id: 'tanialociara', name: 'Tania Lociara', href: 'https://tanialociara.zaur.app', wip: true, uses: [] },
 		// The product itself is private, behind a sign-in: this is its open demo, with a made-up person.
 		{ id: 'jobs', name: 'Jobs', href: 'https://jobs-demo.zaur.app', uses: [] },
-		{ id: 'kino', name: 'Kino', href: 'https://kino.net.pl', uses: ['svelte-i18n', 'svelte-notify'] },
+		{ id: 'kino', name: 'Kino', href: 'https://kino.net.pl', view: 'https://kino.net.pl/tarnow', uses: ['svelte-i18n', 'svelte-notify'] },
 		{ id: 'kompi', name: 'Kompi', href: 'https://kompi.pl', uses: [] },
 		{ id: 'festivals', name: 'Friendly Festivals', href: 'https://festivals.zaur.app', uses: ['zaur-world', 'svelte-search', 'svelte-i18n', 'svelte-media', 'svelte-notify'] },
 		{ id: 'kruk', name: 'Kruk', href: 'https://kruk.zaur.app', uses: [] }
@@ -309,12 +312,13 @@
 			.map((g) => ({ ...g, items: g.items.filter((tp) => rank.has(tp.slug)).sort((a, b) => rank.get(b.slug)! - rank.get(a.slug)!) }))
 			.filter((g) => g.items.length);
 	});
-	// Every smaller project renders as the same ruled row: a capture, then the facts.
-	// Live windows are kept for the flagships, so the page stays short.
-	type Card = { id: string; name: string; href: string; img?: string; full?: string; desc: string; specs: [string, string][]; uses?: string[] };
+	// Every smaller project renders as the same ruled row: a picture, then the facts.
+	// A product's picture is its site running small (lib/Mini) where it can be framed,
+	// and its capture where it can't; a window to use is kept for the flagships.
+	type Card = { id: string; name: string; href: string; img?: string; view?: string; full?: string; desc: string; specs: [string, string][]; uses?: string[] };
 	const others: Card[] = products
 		.filter((w) => !w.built)
-		.map((w) => ({ id: w.id, name: w.site ?? host(w.href), href: w.href, img: shot(w.id), desc: w.what, specs: w.proof ?? [], uses: w.uses }));
+		.map((w) => ({ id: w.id, name: w.site ?? host(w.href), href: w.href, img: shot(w.id), view: isLive(w.view ?? w.href) ? (w.view ?? w.href) : undefined, desc: w.what, specs: w.proof ?? [], uses: w.uses }));
 	const siteCards = (basket: Site['basket']): Card[] =>
 		websites.filter((w) => w.basket === basket && !w.live).map((w) => ({ ...w, img: platesFor(w.id, w.name)?.frames[0].src, full: panelShots[`../lib/panels/${w.id}-1.webp`] }));
 	const clients = siteCards('client');
@@ -513,6 +517,9 @@
 			<!-- The picture goes where the name does, unless nobody else can open the site: then it opens itself, full size. -->
 			{#if c.full}
 				<a class="shot zoom" href={c.full} aria-label={t('sites.enlarge', { name: c.name })}>{@render still(c.img)}</a>
+			{:else if c.view}
+				{@const img = c.img}
+				<Mini src={c.view} href={c.href} on={!shapes.on}>{@render still(img)}</Mini>
 			{:else}
 				<a class="shot" href={c.href} tabindex="-1" aria-hidden="true">{@render still(c.img)}</a>
 			{/if}
@@ -692,7 +699,7 @@
 	<section class="work" id="work" aria-labelledby="work-h">
 		<div class="strip"><h2 id="work-h">{t('work.heading')} <span class="n">· {products.length}</span></h2></div>
 		{#each flagships as w (w.id)}{@render study(w)}{/each}
-		<ul class="sites">
+		<ul class="sites products">
 			{#each others as c (c.id)}{@render card(c)}{/each}
 		</ul>
 	</section>
@@ -1893,10 +1900,14 @@
 		align-items: start;
 		padding: 1.1rem 1.39vw 1.3rem;
 	}
+	/* A running site needs more room than a capture to be read as one. */
+	.products > li {
+		grid-template-columns: minmax(14rem, 22vw) minmax(0, 1.2fr) minmax(0, 1fr);
+	}
 	.sites > li + li {
 		border-top: var(--rule) solid var(--ink);
 	}
-	.shot {
+	.sites :global(.shot) {
 		display: block;
 		overflow: hidden;
 		border: var(--rule) solid var(--ink);
@@ -2233,7 +2244,7 @@
 			display: flow-root;
 			padding: 1rem 1rem 1.25rem;
 		}
-		.shot {
+		.sites :global(.shot) {
 			float: left;
 			width: 7.5rem;
 			margin: 0.25rem 1rem 0.5rem 0;
@@ -2314,7 +2325,10 @@
 			grid-template-columns: minmax(0, 1fr) minmax(0, 3fr);
 			gap: 0 1.25rem;
 		}
-		.shot {
+		.products > li {
+			grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+		}
+		.sites :global(.shot) {
 			grid-row: 1 / span 2;
 			float: none;
 			width: auto;

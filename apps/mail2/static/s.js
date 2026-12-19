@@ -17,6 +17,8 @@
 	var me = document.currentScript;
 	var nav = navigator;
 	if (!me || nav.webdriver || !nav.sendBeacon || !window.crypto || !crypto.randomUUID) return;
+	// A small live window on zaur.app (apps/web/src/lib/Mini.svelte) is a picture, not a visit.
+	if (window.name === 'zaur-preview' && window.top !== window) return;
 	if (/^(localhost|127\.|\[)/.test(location.hostname)) return;
 
 	var attr = function (name) {

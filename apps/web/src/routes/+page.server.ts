@@ -5,9 +5,10 @@ import { loadUsage } from '#lib/usage';
 // numbers; the page refreshes them from npm on load.
 const names = ['zaur-world', 'svelte-calendar', 'svelte-search', 'svelte-i18n', 'svelte-geometrize', 'svelte-qr', 'svelte-media', 'svelte-scheduler', 'svelte-payments', 'svelte-notify'];
 
-// The sites the page can show live: the flagships and the Zaur demos. Each is checked at prerender, and only one whose headers let
+// The sites the page can show live: the flagships, the Zaur demos and the
+// smaller products' rows. Each is checked at prerender, and only one whose headers let
 // zaur.app frame it gets a live window; the rest keep their capture.
-const sites = ['https://szkolyjogi.pl', 'https://thebest.travel', 'https://tanialociara.zaur.app', 'https://demo.zaur.app'];
+const sites = ['https://szkolyjogi.pl', 'https://thebest.travel', 'https://tanialociara.zaur.app', 'https://demo.zaur.app', 'https://kino.net.pl/tarnow', 'https://kompi.pl', 'https://festivals.zaur.app', 'https://kruk.zaur.app'];
 
 /** Whether these response headers let https://zaur.app put the page in a frame. */
 export function _framable(h: Headers) {
