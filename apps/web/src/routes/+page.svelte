@@ -129,7 +129,8 @@
 		{ id: 'jobs', name: 'Jobs', href: 'https://jobs-demo.zaur.app', uses: [] },
 		{ id: 'kino', name: 'Kino', href: 'https://kino.net.pl', uses: ['svelte-i18n', 'svelte-notify'] },
 		{ id: 'kompi', name: 'Kompi', href: 'https://kompi.pl', uses: [] },
-		{ id: 'festivals', name: 'Friendly Festivals', href: 'https://festivals.zaur.app', uses: ['zaur-world', 'svelte-search', 'svelte-i18n', 'svelte-media', 'svelte-notify'] }
+		{ id: 'festivals', name: 'Friendly Festivals', href: 'https://festivals.zaur.app', uses: ['zaur-world', 'svelte-search', 'svelte-i18n', 'svelte-media', 'svelte-notify'] },
+		{ id: 'kruk', name: 'Kruk', href: 'https://kruk.zaur.app', uses: [] }
 	];
 	// Panels are captures of local copies filled with invented people, schools and
 	// orders: never a production screen.
@@ -240,8 +241,7 @@
 		{ id: 'kurcz', name: 'kurcz.pl', href: 'https://kurcz.pl', basket: 'client', uses: ['svelte-i18n'] },
 		{ id: 'radiobartek', name: 'radiobartek.com', href: 'https://radiobartek.com', basket: 'side', live: true, uses: ['zaur-world'] },
 		// Only its owner can sign in, so it opens at its code; the capture is of invented sites.
-		{ id: 'stats', name: 'Stats', href: 'https://github.com/nomideusz/zaur/tree/main/apps/stats', basket: 'side' },
-		{ id: 'kruk', name: 'kruk.zaur.app', href: 'https://kruk.zaur.app', basket: 'side' }
+		{ id: 'stats', name: 'Stats', href: 'https://github.com/nomideusz/zaur/tree/main/apps/stats', basket: 'side' }
 	];
 	const websites: Site[] = siteFacts.map((s) => ({
 		...s,

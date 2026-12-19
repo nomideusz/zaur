@@ -19,6 +19,7 @@ export const sources: Record<string, { repo: string; dirs: string[] }> = {
 	kino: { repo: 'nomideusz/asini', dirs: ['apps/kino'] },
 	kompi: { repo: 'nomideusz/asini', dirs: ['apps/kompi'] },
 	festivals: { repo: 'nomideusz/asini', dirs: ['apps/festivals'] },
+	kruk: { repo: 'nomideusz/rzeczywiscie', dirs: [''] },
 	// The client's own repo, not mine: reading it needs a token with access to it.
 	fixtar: { repo: 'nataliya-varna/fixtar', dirs: [''] },
 	radiobartek: { repo: 'nomideusz/radiobartek', dirs: [''] },

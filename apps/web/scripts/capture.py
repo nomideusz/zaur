@@ -23,7 +23,6 @@ SITES = {
     'intertech': 'https://intertechpoland.pl',
     'polaczenie': 'https://gabinet-polaczenie.pl',
     'kurcz': 'https://kurcz.pl',
-    'kruk': 'https://kruk.zaur.app',
     'arteterapia': 'https://arteterapia.zaur.app',
 }
 # Products shown in a live window: the capture stands in until the site loads.
@@ -35,6 +34,7 @@ WINDOWS = {
     'kino': 'https://kino.net.pl/tarnow',
     'kompi': 'https://kompi.pl',
     'festivals': 'https://festivals.zaur.app',
+    'kruk': 'https://kruk.zaur.app',
     'mail-demo': 'https://demo.zaur.app',
     # The product is behind a sign-in; its open demo has a made-up person in it.
     'jobs': 'https://jobs-demo.zaur.app',

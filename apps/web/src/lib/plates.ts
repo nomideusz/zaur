@@ -40,7 +40,6 @@ const screens: Record<string, string[]> = {
 	],
 	fixtar: ['the shop home page'],
 	tutitutu: ['the home page', 'the realisations gallery', 'a showroom realisation'],
-	kruk: ['the KRUK home page', 'the real-time drawing board', 'the kanban board'],
 	wibroakustyka: ['the Graal acoustic chair', 'how vibroacoustics works', 'what an acoustic chair is'],
 	intertech: ['the home page for Picarro and UGT', 'CRDS spectroscopy', 'gas leak detection from the air'],
 	polaczenie: ['the acupuncture clinic home page', 'the therapist at work'],
