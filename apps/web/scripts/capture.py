@@ -7,11 +7,15 @@ Pages: whole pages for sites that cannot be framed, scrolled through in the
 window instead (windows/<id>-page.webp at 1280 wide, <id>-page-phone.webp at 780).
 Clock: a site whose look follows the time of day is shot at a set local hour.
 Each file gets a .webp.json provenance note, as DESIGN.md asks.
+
+.github/workflows/refresh-captures.yml runs it weekly and publishes the result
+unseen, so a site that answers with an error or a blank page keeps its old
+captures and fails the run, and a picture that looks the same is not rewritten.
 """
 import io, json, re, sys
 from datetime import datetime, timezone
 from pathlib import Path
-from PIL import Image
+from PIL import Image, ImageChops, ImageStat
 from playwright.sync_api import sync_playwright
 
 LIB = Path(__file__).resolve().parent.parent / 'src/lib'
@@ -56,7 +60,10 @@ def shoot(browser, url, w, h, full=False, hour=None):
                             is_mobile=w < 500, has_touch=w < 500, bypass_csp=True)
     if hour is not None:
         page.clock.install(time=datetime.now().replace(hour=hour, minute=0, second=0, microsecond=0))
-    page.goto(url, wait_until='load', timeout=60000)
+    res = page.goto(url, wait_until='load', timeout=60000)
+    if not res or not res.ok:
+        page.close()
+        raise RuntimeError(f'{url} answered {res.status if res else "nothing"}')
     page.add_style_tag(content=HIDE)
     for b in page.get_by_role('button').all():
         try:
@@ -72,9 +79,26 @@ def shoot(browser, url, w, h, full=False, hour=None):
         page.evaluate('scrollTo(0, 0)'); page.wait_for_timeout(1000)
     png = page.screenshot(full_page=full)
     page.close()
-    return Image.open(io.BytesIO(png))
+    img = Image.open(io.BytesIO(png)).convert('RGB')
+    # Nearly one flat colour: the page never drew.
+    if ImageStat.Stat(img.convert('L')).stddev[0] < 4:
+        raise RuntimeError(f'{url} came out blank at {w}x{h}')
+    return img
+
+def same(img, path):
+    """Whether the capture on disk already looks like this one, compression noise aside."""
+    if not path.exists():
+        return False
+    old = Image.open(path).convert('RGB')
+    if old.size != img.size:
+        return False
+    small = (300, round(300 * img.height / img.width))
+    diff = ImageChops.difference(old.resize(small, Image.BOX), img.resize(small, Image.BOX)).convert('L')
+    return ImageStat.Stat(diff).mean[0] < 0.5
 
 def save(img, name, note, dir='plates'):
+    if same(img, LIB / dir / f'{name}.webp'):
+        return print('same', f'{dir}/{name}')
     img.save(LIB / dir / f'{name}.webp', quality=82, method=6)
     (LIB / dir / f'{name}.webp.json').write_text(json.dumps(
         {'prompt': f'Live capture, not generated: {note}', 'createdAt': datetime.now(timezone.utc).isoformat()}, indent=2) + '\n')
@@ -86,21 +110,36 @@ def page_shot(img, w):
 ids = sys.argv[1:] or [*SITES, *WINDOWS]
 day = datetime.now().date().isoformat()
 desk = lambda url, w, h, clock='': f'{url} screenshotted with Playwright Chromium at {w}x{h}, DPR 2, scrollbars hidden, consent banner dismissed, on {day}{clock}; scaled to 1200x750 webp.'
+
+def capture(browser, id):
+    """Shoot every picture of a site first, then save them, so a failure leaves them all as they were."""
+    url = SITES.get(id) or WINDOWS[id]
+    hour = CLOCK.get(id)
+    clock = f', browser clock set to {hour}:00 that day' if hour is not None else ''
+    out = []
+    if id in WINDOWS:
+        out.append((shoot(browser, url, 1280, 800, hour=hour).resize((1200, 750), Image.LANCZOS), id, desk(url, 1280, 800, clock), 'windows'))
+    for n, u in enumerate(FRAMES.get(id) or ([url] if id in SITES else []), 1):
+        out.append((shoot(browser, u, 1440, 900).resize((1200, 750), Image.LANCZOS), f'{id}-{n}', desk(u, 1440, 900)))
+    out.append((shoot(browser, url, 390, 844, hour=hour), f'{id}-phone',
+                f'{url} screenshotted with Playwright Chromium at a 390x844 phone viewport, DPR 2, scrollbars hidden, consent banner dismissed, on {day}{clock}; kept at 780x1688 webp.'))
+    if id in PAGES:
+        note = lambda w: f'{url} whole page screenshotted with Playwright Chromium at {w} wide, DPR 2, lazy images scrolled in, scrollbars hidden, consent banner dismissed, cut at {CAP}px tall, on {day}'
+        out.append((page_shot(shoot(browser, url, 1280, 800, True), 1280), f'{id}-page', note(1280) + '; scaled to 1280 wide webp.', 'windows'))
+        out.append((page_shot(shoot(browser, url, 390, 844, True), 780), f'{id}-page-phone', note(390) + '; kept at 780 wide webp.', 'windows'))
+    for picture in out:
+        save(*picture)
+
+failed = []
 with sync_playwright() as p:
     browser = p.chromium.launch()
     for id in ids:
-        url = SITES.get(id) or WINDOWS[id]
-        hour = CLOCK.get(id)
-        clock = f', browser clock set to {hour}:00 that day' if hour is not None else ''
-        if id in WINDOWS:
-            save(shoot(browser, url, 1280, 800, hour=hour).resize((1200, 750), Image.LANCZOS), id, desk(url, 1280, 800, clock), 'windows')
-        for n, u in enumerate(FRAMES.get(id) or ([url] if id in SITES else []), 1):
-            save(shoot(browser, u, 1440, 900).resize((1200, 750), Image.LANCZOS), f'{id}-{n}', desk(u, 1440, 900))
-        save(shoot(browser, url, 390, 844, hour=hour), f'{id}-phone',
-             f'{url} screenshotted with Playwright Chromium at a 390x844 phone viewport, DPR 2, scrollbars hidden, consent banner dismissed, on {day}{clock}; kept at 780x1688 webp.')
-        if id in PAGES:
-            note = lambda w: f'{url} whole page screenshotted with Playwright Chromium at {w} wide, DPR 2, lazy images scrolled in, scrollbars hidden, consent banner dismissed, cut at {CAP}px tall, on {day}'
-            save(page_shot(shoot(browser, url, 1280, 800, True), 1280), f'{id}-page', note(1280) + '; scaled to 1280 wide webp.', 'windows')
-            save(page_shot(shoot(browser, url, 390, 844, True), 780), f'{id}-page-phone', note(390) + '; kept at 780 wide webp.', 'windows')
-        print('ok', id)
+        try:
+            capture(browser, id)
+            print('ok', id)
+        except Exception as err:
+            failed.append(id)
+            print('FAILED', id, err, file=sys.stderr)
     browser.close()
+if failed:
+    sys.exit(f'kept the old captures of {", ".join(failed)}')
