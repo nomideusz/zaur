@@ -13,7 +13,6 @@ Root scripts live in `package.json`; see `README.md` for the canonical list.
 
 | App | Dev command | Default port | Notes |
 |-----|-------------|--------------|-------|
-| `@zaur/web` (landing) | `pnpm dev:web` | 5173 | Fully standalone; no backend needed |
 | `@zaur/mail2` | `pnpm dev:mail2` | 5175 | Mail 2.0 rebuild ([ADR-0005](docs/decisions/0005-mail-2.0.md)); remote functions + light tokens; own `/signin` (Stalwart OAuth in prod, password fallback in dev) via `@zaur/server-auth`; 1.0 session sharing remains as a fallback |
 | `@zaur/music` | `pnpm dev:music` | 5176 | Zaur Music PWA over Navidrome (music.zaur.app); Zaur sign-in as an OIDC client of mail2, one Navidrome user per address; "Add from YouTube" runs yt-dlp + ffmpeg into `<MUSIC_DIR>/YouTube`. See `apps/music/.env.example` |
 | `@zaur/register` | `pnpm dev:register` | 3000 | Express; needs Stalwart admin creds for real signups. Styled with the suite's design system: `src/app.css` imports `@zaur/ui`'s `tokens.css`/`base.css` by path, built to the committed `public/app.css` by `pnpm --filter @zaur/register build:css` (no build step in Docker, so rebuild and commit after touching either side) |
@@ -34,8 +33,7 @@ Web Push. The detailed integration boundary is in
 ### Env files
 
 - `mail2` and `register` read `.env` (copy from each app's `.env.example`). A `SESSION_SECRET`
-  is only strictly required when `NODE_ENV=production`; in dev the apps boot without it. `@zaur/web`
-  needs no env. These `.env` files are gitignored and are NOT recreated by the update script — copy
+  is only strictly required when `NODE_ENV=production`; in dev the apps boot without it. These `.env` files are gitignored and are NOT recreated by the update script — copy
   them from `.env.example` when setting up. `@zaur/mail2` reads its session variables
   (`SESSION_SECRET`, `STORE_DB_PATH`, `SESSION_COOKIE_DOMAIN`) through `@zaur/server-auth`, which
   reads `process.env` directly — SvelteKit does **not** put `.env` values there, so mail2's dev
@@ -67,6 +65,6 @@ Web Push. The detailed integration boundary is in
 ### Lint / test / build
 
 Commands are defined in root `package.json` (`check:mail2`, `test:mail2`, `build:mail2`,
-`build:web`). `test:mail2` uses `node --test`; e2e (`test:register`) uses Playwright and points at
+`test:tracker`). `test:mail2` uses `node --test`; e2e (`test:register`) uses Playwright and points at
 running/remote instances.
 

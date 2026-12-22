@@ -7,13 +7,12 @@ Monorepo for the Zaur suite — Mail, Meet and Music.
 
 The suite lives across subdomains: **Mail** (`register.zaur.app` + `mail.zaur.app`),
 **Meet** (LiveKit Cloud, joined from webmail `/meet/{group}`) and **Music** (`music.zaur.app`).
-The apex `zaur.app` is the marketing landing site (`@zaur/web`).
+The [zaur.app portfolio](https://github.com/nomideusz/zaur-web) and [Stats](https://github.com/nomideusz/zaur-stats) live in separate repositories. Mail, Music and Register serve local copies of the Stats tracker. Run `pnpm test:tracker` after updating those files and the pinned checksum in `infra/stats`.
 
 ## Apps
 
 | App | Package | URL | Deploy |
 |-----|---------|-----|--------|
-| **Web** (landing) | `@zaur/web` | [zaur.app](https://zaur.app/?r=readme-zaur) | CapRover |
 | **Webmail** | `@zaur/mail2` | [mail.zaur.app](https://mail.zaur.app) (webmail.zaur.app and mail2.zaur.app redirect) | Dokploy |
 | **Music** | `@zaur/music` | [music.zaur.app](https://music.zaur.app) | Dokploy |
 | **Register** | `@zaur/register` | [register.zaur.app](https://register.zaur.app) | Dokploy |
@@ -49,7 +48,6 @@ pnpm install
 ### Development
 
 ```sh
-pnpm dev:web           # http://localhost:5173 (landing site)
 pnpm dev:mail2         # http://localhost:5175 (mail.zaur.app)
 pnpm dev:music         # http://localhost:5176 (Zaur Music, over Navidrome)
 pnpm dev:register       # http://localhost:3000
@@ -67,7 +65,6 @@ pnpm test:mail2
 
 ```
 apps/
-  web/           SvelteKit static landing site (zaur.app)
   mail2/         SvelteKit JMAP client, serves mail.zaur.app (see docs/decisions/0005-mail-2.0.md)
   music/         Zaur Music PWA over Navidrome, with Add from YouTube
   register/      Stalwart account registration portal

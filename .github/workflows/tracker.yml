@@ -1,0 +1,17 @@
+name: Check pinned Stats trackers
+on:
+  push:
+    branches: [main]
+    paths: ['apps/**/s.js', 'infra/stats/**', '.github/workflows/tracker.yml']
+  pull_request:
+    paths: ['apps/**/s.js', 'infra/stats/**', '.github/workflows/tracker.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: node infra/stats/check.mjs
