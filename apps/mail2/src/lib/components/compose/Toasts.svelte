@@ -85,7 +85,8 @@
 			transform: none;
 			align-items: flex-start;
 		}
-		.z-toasts[data-focused='true'] {
+		.z-toasts[data-focused='true'],
+		:global(body:has(.z-reader[aria-modal])) .z-toasts:not([data-writing='true']) {
 			bottom: 96px;
 		}
 		/* With the formatting row open over the bar, above that row too (it is 41px). */

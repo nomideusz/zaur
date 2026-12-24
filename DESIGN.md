@@ -448,6 +448,7 @@ The open message, with nothing around it.
 - **Notes and folds:** a line of 14px context between seams (images held back, earlier messages), never a card.
 - **Actions** follow the same order for one conversation and a selection. Archive, Read or Unread, Flag, Important, Move and Spam sit at the foot of the reader, with Delete set apart at the end. The reader uses muted icons with accessible names and tooltips. Bulk selection keeps the labels. The flag and importance marks fill with their row colours when set. In Junk, Not spam returns mail to the inbox.
 - **Reply, Reply all and Forward** are three arrows at the start of the reader footer. The letter scrolls independently so the footer never covers the text.
+- **Reading focus** uses the Compose focus button beside the date on desktop. The conversation keeps its footer and opens at the same size as a focused draft, over the same veil. Leave focus stays in the top right while the letter scrolls. Esc or a press on the veil also returns to the inbox.
 - **On a phone the letter has no footer.** Its one bar (52px) is Back at the left and Archive, Delete and ⋯ at the right; everything else is in the menu, in words. The bar slides away over 200ms as you read down and returns when you scroll up, and shows its seam only over text. Reply, Reply all and Forward are 44px outlined buttons after the letter's end. The Flagged and Important marks stand beside the date. Touch targets are at least 44px square.
 
 ### Inputs / Fields

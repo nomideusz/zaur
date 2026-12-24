@@ -44,7 +44,7 @@
 		DEFAULT_PREFS
 	} from '#lib/settings.svelte.ts';
 	import { accountPrefs, identities, setAccountPrefs } from '../settings.remote';
-	import { openingPosition } from '#lib/compose/layout';
+	import { focusRect, openingPosition } from '#lib/compose/layout';
 	import { draftSeed } from '#lib/compose/quote';
 	import { compose } from '#lib/compose/store.svelte.ts';
 	import { viewport } from '#lib/viewport.svelte.ts';
@@ -107,6 +107,13 @@
 
 	const reader = readerThread();
 	const openThreadId = $derived(reader.id);
+	let focusedThread = $state<string | null>(null);
+	const readingFocus = $derived(focusedThread !== null && focusedThread === openThreadId && !viewport.phone);
+
+	// Focus lasts for this visit to a conversation. A phone already shows just the letter.
+	$effect(() => {
+		if (!readingFocus || !threadResource?.current?.length) focusedThread = null;
+	});
 
 	// What a phone's bottom edge holds: the selection's actions, or the end of the list or the letter.
 	$effect(() => {
@@ -612,6 +619,10 @@
 		mode: 'reply' | 'replyAll' | 'forward',
 		message: MessageDetail
 	) {
+		if (readingFocus) {
+			focusedThread = null;
+			await tick();
+		}
 		// Beside the letter it answers; a forward too, which is written with the letter in view.
 		const position = panelPosition(true);
 		// A forward is sent from your mailbox, so a shared one's files are copied into it first.
@@ -880,12 +891,12 @@
 	 * is one, otherwise the action lands on the row under the cursor.
 	 */
 	function runRowShortcut(action: BulkAction, mailboxId?: string) {
-		if (selecting) {
+		if (!readingFocus && selecting) {
 			if (selection.size) void runBulk(action, mailboxId);
 			return;
 		}
 		// No cursor (a phone, or a thread opened by link): the keys act on what is being read.
-		const target = cursorId ?? openThreadId;
+		const target = shortcutCursor ?? openThreadId;
 		if (!target) return;
 		void runBulk(action, mailboxId, [target]);
 	}
@@ -905,8 +916,10 @@
 					}
 				: null)
 	);
-	// What the s, i and u keys read: the cursor row, or without a cursor the conversation being read.
-	const cursorRow = $derived(cursorId ? flatRows.find((row) => row.threadId === cursorId) : (openRowState ?? undefined));
+	// In Focus, neither a cursor nor a selection behind the letter owns the shortcuts.
+	const shortcutCursor = $derived(readingFocus ? null : cursorId);
+	const shortcutSelection = $derived(!readingFocus && selection.size > 0);
+	const cursorRow = $derived(shortcutCursor ? flatRows.find((row) => row.threadId === shortcutCursor) : openRowState);
 	const archiveTarget = $derived(
 		mailboxList?.find((box) => box.kind === 'archive' && (acrossFolders || box.id !== activeMailbox?.id)) ?? null
 	);
@@ -1057,6 +1070,16 @@
 		}
 		// An open menu, popover or link dialog keeps Escape and what is typed into it (type-ahead).
 		const inLayer = !!target?.closest?.('[data-scope][data-part="content"], [data-trix-dialog], dialog');
+		if (readingFocus) {
+			if (inLayer) return;
+			if (event.key === 'Escape') {
+				event.preventDefault();
+				focusedThread = null;
+				return;
+			}
+			// Only the letter's own actions. Never move the hidden cursor or act on a draft.
+			if (!['r', 'a', 'f', 's', 'i', 'u', 'e', '#'].includes(event.key)) return;
+		}
 		if (event.key === 'Escape' && !inLayer) {
 			const front = compose.frontPanel();
 			if (front) {
@@ -1080,7 +1103,7 @@
 		if (inLayer || drawerOpen) return;
 		// A compose panel owns the keyboard wherever in it the focus is (its title bar, a button), and
 		// still does when focus fell out of it to <body>: letters meant for a message archived mail.
-		if (target?.closest?.('[role="dialog"]') || (target === document.body && compose.holdsKeys())) return;
+		if (!readingFocus && (target?.closest?.('[role="dialog"]') || (target === document.body && compose.holdsKeys()))) return;
 		if (target && (target.matches?.('input, textarea, select') || target.isContentEditable)) return;
 		// Select only loaded conversations. Leave the browser's Select All alone
 		// in the reader, in fields, and outside the list.
@@ -1138,7 +1161,7 @@
 			case 's': {
 				event.preventDefault();
 				// Mirrors the bulk bar: act on the majority state of what is targeted.
-				const starred = selection.size > 0
+				const starred = shortcutSelection
 					? flatRows.filter((row) => selection.has(row.threadId)).every((row) => row.starred)
 					: (cursorRow?.starred ?? false);
 				runRowShortcut(starred ? 'unstar' : 'star');
@@ -1146,7 +1169,7 @@
 			}
 			case 'i': {
 				event.preventDefault();
-				const important = selection.size > 0
+				const important = shortcutSelection
 					? flatRows.filter((row) => selection.has(row.threadId)).every((row) => row.important)
 					: (cursorRow?.important ?? false);
 				runRowShortcut(important ? 'unimportant' : 'important');
@@ -1154,7 +1177,7 @@
 			}
 			case 'u': {
 				event.preventDefault();
-				const seen = selection.size > 0
+				const seen = shortcutSelection
 					? flatRows.filter((row) => selection.has(row.threadId)).every((row) => !row.unread)
 					: !(cursorRow?.unread ?? false);
 				runRowShortcut(seen ? 'unread' : 'read');
@@ -1335,6 +1358,8 @@
 
 		<Reader
 			class={openThreadId ? '' : 'max-md:hidden'}
+			focus={readingFocus ? focusRect(rootW, rootH) : null}
+			onFocus={(active) => (focusedThread = active ? openThreadId : null)}
 			messages={threadResource?.current}
 			preview={openListRow}
 			busy={bulkBusy}
@@ -1364,12 +1389,14 @@
 		/>
 	</main>
 
-	{#each compose.drafts as draft (draft.id)}
-		{#if draft.stage !== 'minimized'}
-			<ComposePanel {draft} {rootW} {rootH} />
-		{/if}
-	{/each}
-	<ComposeDock />
+	<div class={readingFocus ? 'hidden' : 'contents'}>
+		{#each compose.drafts as draft (draft.id)}
+			{#if draft.stage !== 'minimized'}
+				<ComposePanel {draft} {rootW} {rootH} />
+			{/if}
+		{/each}
+		<ComposeDock />
+	</div>
 {/if}
 
 <!-- The status line itself is gone; what stays of it is the sheet of keys behind `?`. -->

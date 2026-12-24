@@ -56,9 +56,11 @@
 		lightSurface?: boolean;
 		/** The mail is laid out at its height and can be shown. */
 		onready?: () => void;
+		/** A key pressed inside the mail does not bubble to the reader. */
+		onEscape?: () => void;
 	}
 
-	let { html, plain, remote = false, lightSurface = false, onready }: Props = $props();
+	let { html, plain, remote = false, lightSurface = false, onready, onEscape }: Props = $props();
 
 	let frame: HTMLIFrameElement | undefined = $state();
 	let observer: ResizeObserver | undefined;
@@ -153,6 +155,9 @@
 	function prepare(doc: Document) {
 		if (doc === prepared) return;
 		prepared = doc;
+		doc.addEventListener('keydown', (event) => {
+			if (event.key === 'Escape' && !event.defaultPrevented) onEscape?.();
+		});
 
 		observer?.disconnect();
 		observer = new ResizeObserver(measure);

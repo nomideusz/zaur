@@ -15,12 +15,17 @@
 	import ReaderBar from './ReaderBar.svelte';
 	import AttachmentPreview from './AttachmentPreview.svelte';
 	import NavIcon from './NavIcon.svelte';
+	import FocusButton from '../ui/FocusButton.svelte';
+	import { getShell } from '#lib/shell.svelte.ts';
+	import type { focusRect } from '#lib/compose/layout';
 	import { backLayer } from '#lib/back-layer.svelte.ts';
 	import type { BulkAction } from '../../../routes/mail.remote';
 
 	interface Props {
 		/** The page hides this pane on a phone until a thread is open. */
 		class?: string;
+		focus: ReturnType<typeof focusRect> | null;
+		onFocus: (active: boolean) => void;
 		messages: MessageDetail[] | undefined;
 		loading: boolean;
 		error: unknown;
@@ -55,6 +60,8 @@
 
 	let {
 		class: className = '',
+		focus,
+		onFocus,
 		messages,
 		loading,
 		error,
@@ -74,6 +81,30 @@
 		arrived = null,
 		onShowArrived
 	}: Props = $props();
+
+	const shell = getShell();
+	function leaveFocus() {
+		onFocus(false);
+	}
+
+	// Keep the same scroller and mail frames. Only the panes behind the veil
+	// leave the tab order. Portalled menus and attachment dialogs stay live.
+	function isolateReader(reader: HTMLElement) {
+		const panes: HTMLElement[] = [];
+		const toggle = reader.querySelector<HTMLButtonElement>('.z-focus-toggle');
+		for (let node = reader; node.parentElement && node.parentElement !== shell?.frame; node = node.parentElement) {
+			for (const sibling of node.parentElement.children) {
+				if (!(sibling instanceof HTMLElement) || sibling === node || sibling.inert || sibling.hasAttribute('data-veil')) continue;
+				sibling.inert = true;
+				panes.push(sibling);
+			}
+		}
+		toggle?.focus({ preventScroll: true });
+		return () => {
+			for (const pane of panes) pane.inert = false;
+			toggle?.focus({ preventScroll: true });
+		};
+	}
 
 	let earlierExpanded = $state(false);
 	/** The sender card's address line, opened into the full To / Cc / Bcc. */
@@ -299,8 +330,23 @@
 	</div>
 {/snippet}
 
+{#if focus}
+	<div
+		data-veil
+		class="fixed inset-0 z-30 bg-[var(--z-veil)] backdrop-blur-[3px]"
+		aria-hidden="true"
+		onclick={leaveFocus}
+	></div>
+{/if}
 <section
-	class="z-reader @container relative flex h-full min-h-0 flex-col select-none {className}"
+	class="z-reader @container flex min-h-0 flex-col select-none {focus
+		? 'fixed inset-0 z-30 m-auto overflow-hidden rounded-[7px] border border-[var(--z-float-edge)]'
+		: 'relative h-full'} {className}"
+	style:width={focus ? `${focus.w}px` : undefined}
+	style:height={focus ? `min(100%, ${focus.h}px)` : undefined}
+	role={focus ? 'dialog' : undefined}
+	aria-modal={focus ? true : undefined}
+	{@attach focus && isolateReader}
 	aria-label="Message reader"
 	aria-busy={waiting}
 	data-bar={onBack ? '' : undefined}
@@ -399,6 +445,14 @@
 						<time class="z-mono text-[13px] whitespace-nowrap text-[var(--z-ink)] @max-md:text-[13px]" datetime={latest.receivedAt}>
 							{formatReaderTime(latest.receivedAt)}
 						</time>
+						{#if !onBack}
+							<FocusButton
+								focused={!!focus}
+								subject="conversation"
+								class={focus ? 'absolute top-4 right-2 pointer-coarse:!size-11' : '-my-2 max-md:hidden pointer-coarse:!size-11'}
+								onclick={() => onFocus(!focus)}
+							/>
+						{/if}
 					</div>
 				</div>
 
@@ -466,7 +520,7 @@
 									</span>
 								</div>
 								<div class="z-letter-text mt-1.5 !text-[15px] !leading-[22px] text-[var(--z-strong)]">
-									<EmailHtmlFrame html={item.html} plain={!item.isHtml} remote={showImages} lightSurface={item.lightSurface} />
+									<EmailHtmlFrame html={item.html} plain={!item.isHtml} remote={showImages} lightSurface={item.lightSurface} onEscape={focus ? leaveFocus : undefined} />
 								</div>
 								{#if message.attachments.length > 0}
 									<div class="mt-3">{@render chips(message.attachments)}</div>
@@ -514,6 +568,7 @@
 							plain={!rendered.isHtml}
 							remote={showImages}
 							lightSurface={rendered.lightSurface}
+							onEscape={focus ? leaveFocus : undefined}
 							onready={() => (readyFor = id)}
 						/>
 					{/key}
