@@ -44,7 +44,7 @@
 		DEFAULT_PREFS
 	} from '#lib/settings.svelte.ts';
 	import { accountPrefs, identities, setAccountPrefs } from '../settings.remote';
-	import { autoHeight, besideLetter, openingPosition, type AnchorRect } from '#lib/compose/layout';
+	import { openingPosition } from '#lib/compose/layout';
 	import { draftSeed } from '#lib/compose/quote';
 	import { compose } from '#lib/compose/store.svelte.ts';
 	import { viewport } from '#lib/viewport.svelte.ts';
@@ -548,53 +548,23 @@
 		return () => observer.disconnect();
 	});
 
-	function newMessageAnchor(): AnchorRect {
-		const el = document.querySelector<HTMLElement>('[data-new-message]');
-		if (!el) {
-			return {
-				left: Math.max(12, rootW - 584),
-				top: 68,
-				right: Math.max(24, rootW - 24),
-				bottom: 102
-			};
-		}
-		const rect = el.getBoundingClientRect();
-		return inFrame({ left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom });
-	}
-
-	/**
-	 * A viewport rect in the frame panels are placed in. The frame is the app
-	 * column, centred once the window is wider than its cap, so on a big desk the
-	 * two disagree by the margin either side.
-	 */
-	function inFrame(rect: AnchorRect): AnchorRect {
-		const frame = rootEl?.getBoundingClientRect();
-		if (!frame) return rect;
-		return { left: rect.left - frame.left, top: rect.top - frame.top, right: rect.right - frame.left, bottom: rect.bottom - frame.top };
-	}
-
-	/** Phone compose is a full-screen sheet — there is no window to place. */
-	function panelPosition(anchor?: AnchorRect | null) {
-		if (viewport.phone) return undefined;
+	/** Panels use the app frame's coordinates, even on a wide, centred desktop. */
+	function panelPosition(besideLetter = false) {
+		if (viewport.phone || !rootEl) return undefined;
+		const letter = besideLetter ? rootEl.querySelector('.z-letter-head') : null;
+		const letterLeft = letter
+			? letter.getBoundingClientRect().left - rootEl.getBoundingClientRect().left
+			: undefined;
 		return openingPosition(
-			anchor ? inFrame(anchor) : newMessageAnchor(),
-			rootW,
-			rootH,
+			rootW || rootEl.clientWidth,
+			rootH || rootEl.clientHeight,
 			compose.openPanels().length,
-			undefined,
-			autoHeight(rootH)
+			letterLeft
 		);
 	}
 
-	/** A reply opens beside the letter it answers, where the shell has the room. */
-	function replyPosition() {
-		const position = panelPosition();
-		const letter = document.querySelector('.z-letter-head')?.getBoundingClientRect();
-		return position && letter ? besideLetter(position, inFrame(letter).left) : position;
-	}
-
-	function openCompose(anchor?: AnchorRect | null) {
-		compose.newDraft(panelPosition(anchor));
+	function openCompose() {
+		compose.newDraft(panelPosition());
 	}
 
 	/**
@@ -643,7 +613,7 @@
 		message: MessageDetail
 	) {
 		// Beside the letter it answers; a forward too, which is written with the letter in view.
-		const position = replyPosition();
+		const position = panelPosition(true);
 		// A forward is sent from your mailbox, so a shared one's files are copied into it first.
 		if (mailAccount && mode === 'forward' && message.attachments.length > 0) {
 			const copied = await copyAttachments({
@@ -1112,6 +1082,14 @@
 		// still does when focus fell out of it to <body>: letters meant for a message archived mail.
 		if (target?.closest?.('[role="dialog"]') || (target === document.body && compose.holdsKeys())) return;
 		if (target && (target.matches?.('input, textarea, select') || target.isContentEditable)) return;
+		// Select only loaded conversations. Leave the browser's Select All alone
+		// in the reader, in fields, and outside the list.
+		if ((event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'a'
+			&& (target?.closest('.z-list') || (target === document.body && selecting))) {
+			event.preventDefault();
+			if (!bulkBusy && flatRowIds.length) selection = new Set(flatRowIds);
+			return;
+		}
 		if (event.metaKey || event.ctrlKey || event.altKey) return;
 		// A reply is about to open: what is typed meanwhile is for it, not for the list.
 		if (awaitedReply) {
@@ -1270,7 +1248,7 @@
 			filter={listFilter}
 			onFilter={setFilter}
 			counts={countsResource?.current}
-			onNewMessage={(anchor) => openCompose(anchor)}
+			onNewMessage={openCompose}
 		/>
 	{/if}
 	<main
@@ -1349,7 +1327,7 @@
 			onBulk={(action, mailboxId) => void runBulk(action, mailboxId)}
 			busy={bulkBusy}
 			onRetry={() => listResource?.refresh()}
-			onNewMessage={(anchor) => openCompose(anchor)}
+			onNewMessage={openCompose}
 			onEmpty={() => void emptyOpenFolder()}
 		/>
 

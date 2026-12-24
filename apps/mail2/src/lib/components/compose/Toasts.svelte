@@ -20,27 +20,12 @@
 	 * a notice must never land on it. Same store, so this costs no plumbing.
 	 */
 	const docked = $derived(compose.drafts.some((draft) => draft.stage === 'minimized'));
-	/**
-	 * A window in Focus reaches almost to the bottom edge, and on a phone every
-	 * open draft is a sheet whose action bar is the bottom edge: a notice there
-	 * sat on Send for as long as it stayed. In Focus it stands above the bar; on
-	 * a phone, under the sheet's head.
-	 */
 	const focused = $derived(compose.drafts.some((draft) => draft.stage === 'maximized'));
 	const writing = $derived(compose.drafts.some((draft) => draft.stage !== 'minimized'));
 </script>
 
 {#if compose.toasts.length > 0}
-	<!--
-		Centred, because the bottom right is the compose dock's, and the left is
-		the sidebar's sections and account. The middle is the one strip of the
-		bottom edge that nothing persistent occupies, and a notice that covers a
-		message row for three seconds costs nothing.
-
-		Above every compose panel and the popovers a panel opens (one over its
-		own `z`, which climbs each time a panel is raised): Undo send is a
-		notice's button, and a tall panel reaches the bottom centre.
-	-->
+	<!-- Keep Undo above panels and popovers, clear of the active draft's controls. -->
 	<div class="z-toasts absolute flex flex-col items-center gap-2" style:z-index={compose.zTop + 2} data-docked={docked} data-focused={focused} data-writing={writing}>
 		{#each compose.toasts as toast (toast.id)}
 			{@const tone = TONE[toast.tone ?? 'info']}
@@ -81,7 +66,6 @@
 	.z-toasts {
 		left: 50%;
 		transform: translateX(-50%);
-		/* Clear of the status line, which is 36px. */
 		bottom: 46px;
 		transition: bottom 160ms ease;
 	}
@@ -92,7 +76,15 @@
 	}
 
 	/* Focus: the window ends 32px from the edge and its action bar is 53px. */
-	@media (min-width: 768px) {
+	@media (min-width: 768px) and (min-height: 520px) {
+		/* The first 60px are above even the shortest floating window. */
+		.z-toasts[data-writing='true'][data-focused='false'] {
+			top: 6px;
+			bottom: auto;
+			left: 12px;
+			transform: none;
+			align-items: flex-start;
+		}
 		.z-toasts[data-focused='true'] {
 			bottom: 96px;
 		}
@@ -119,15 +111,15 @@
 		.z-toasts[data-docked='true'] {
 			bottom: calc(var(--z-foot-h, 0px) + 68px);
 		}
+	}
 
-		/*
-		 * A sheet's bottom edge is its action bar, the formatting grid above it,
-		 * and the keyboard over both: a notice goes under the sheet's head, the
-		 * one place that is on screen and holds no button.
-		 */
+	/* Sheets leave 8px above the 64px action bar, plus the 97px formatting grid when open. */
+	@media (max-width: 767px), (max-height: 519px) {
 		.z-toasts[data-writing='true'] {
-			top: calc(env(safe-area-inset-top, 0px) + 68px);
-			bottom: auto;
+			bottom: 72px;
+		}
+		:global(body:has([role='dialog'][data-formatting])) .z-toasts[data-writing='true'] {
+			bottom: calc(72px + 97px);
 		}
 	}
 </style>

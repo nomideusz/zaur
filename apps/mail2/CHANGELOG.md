@@ -2,6 +2,13 @@
 
 Each version's section becomes its GitHub release. See "Releases" in the README.
 
+## 2.9.0
+
+- New messages open in the centre. Replies and forwards sit beside the original when there’s room. Subject has its own labelled field below the recipients.
+- Tab accepts a recipient and moves to the next field. Cancelling the empty-subject warning takes you back to Subject. The New message button stays available on tablets and with the sidebar closed.
+- The checkbox above the list selects all loaded conversations. Its menu selects groups such as unread or flagged mail. Ctrl+A or ⌘A works when the list has focus.
+- Bulk actions share a compact toolbar, along the bottom on touchscreens. Open More actions for Flag, Important and Spam. Selecting mail in Trash keeps the rows in place and shows a reminder that deletion is permanent.
+
 ## 2.8.5
 
 - An event with a Zoom, Microsoft Teams, Google Meet, Webex, Jitsi or Whereby link gets the Video call card with Join, in the event and in the line at the foot of Calendar, whether the link is in the location or only in the notes, as Teams and Google invitations put it. The card names the app, and a room typed as the place still shows under Where

@@ -5,6 +5,7 @@
 	import { channelStyle, mailboxChannel } from '#lib/mail/colors';
 	import { getShell, useShellBar } from '#lib/shell.svelte.ts';
 	import ActionIcon from './ActionIcon.svelte';
+	import NewAction from './NewAction.svelte';
 
 	interface Props {
 		/** The page hides the whole bar on a phone while a thread is being read. */
@@ -269,4 +270,7 @@
 			</svg>
 		</button>
 	{/if}
+
+	<!-- When search moves out of the list, New message moves with it. -->
+	<NewAction site="bar" class="pointer-coarse:!size-11" />
 {/snippet}

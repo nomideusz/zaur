@@ -26,16 +26,16 @@ import {
 	withSignature
 } from '../src/lib/compose/quote.ts';
 import {
-	computeStep,
+	draftFocus,
 	AUTO_H,
 	autoHeight,
-	besideLetter,
 	focusRect,
 	openingPosition,
 	clampPanel,
 	fitPanel,
 	PANEL_DEFAULT_W,
-	PANEL_TYPICAL_H
+	PANEL_TOP,
+	EDGE
 } from '../src/lib/compose/layout.ts';
 import { owesAttachment } from '../src/lib/compose/attachments.ts';
 import { normalizeLinkAddress, trailingAddress } from '../src/lib/compose/links.ts';
@@ -340,14 +340,16 @@ test('formatWhen renders medium date + short time', () => {
 
 // --- layout ---
 
-test('computeStep follows the quiet-guidance ladder', () => {
-	assert.equal(computeStep(draft()), 0);
-	assert.equal(computeStep(draft({ to: [chip('a@x.com')] })), 1);
-	assert.equal(computeStep(draft({ to: [chip('a@x.com')], subject: 'Hi' })), 2);
+test('a restored draft focuses the first missing field, then the message', () => {
+	assert.equal(draftFocus(draft()), 'to');
+	assert.equal(draftFocus(draft({ to: [chip('a@x.com')] })), 'subject');
+	assert.equal(draftFocus(draft({ cc: [chip('a@x.com')], subject: '  ' })), 'subject');
+	assert.equal(draftFocus(draft({ bcc: [chip('a@x.com')], subject: 'Hi' })), 'body');
+	assert.equal(draftFocus(draft({ to: [chip('a@x.com')], subject: 'Hi' })), 'body');
 });
 
 test('AUTO_H: a new message opens at one height and keeps it', () => {
-	// 45 header + 44 To + 45 subject + 340 message + 53 actions
+	// 46 header and border + 43 To + 54 subject + 331 message + 53 actions
 	assert.equal(AUTO_H, 527);
 });
 
@@ -359,51 +361,34 @@ test('focusRect: the middle of the shell, as tall as it allows', () => {
 	assert.deepEqual(focusRect(2400, 1400), { x: 800, y: 200, w: 800, h: 1000 });
 });
 
-test('openingPosition: leans from the shell centre toward the button, cascades', () => {
-	const shell = { w: 1400, h: 900 };
-	const centreX = (shell.w - PANEL_DEFAULT_W) / 2; // 320
-	const centreY = (shell.h - PANEL_TYPICAL_H) / 2; // 185
-
-	const fromLeft = openingPosition({ left: 180, top: 100, right: 200, bottom: 134 }, shell.w, shell.h, 0);
-	assert.deepEqual(fromLeft, { x: 95, y: 120 });
-	const fromRight = openingPosition(
-		{ left: 1240, top: 100, right: 1300, bottom: 134 },
-		shell.w,
-		shell.h,
-		0
-	);
-	assert.deepEqual(fromRight, { x: 462, y: 120 });
-
-	// The lean follows the button, but never travels all the way to it.
-	assert.ok(fromLeft.x < centreX && fromRight.x > centreX, 'each leans toward its button');
-	assert.ok(Math.abs(fromLeft.x - centreX) < Math.abs(-190 - centreX), 'but stays nearer the centre');
-	assert.ok(Math.abs(fromRight.x - centreX) < Math.abs(890 - centreX), 'but stays nearer the centre');
-	assert.ok(fromLeft.y > centreY - PANEL_TYPICAL_H / 2, 'and does not ride the top edge');
-
-	const cascaded = openingPosition({ left: 180, top: 100, right: 200, bottom: 134 }, shell.w, shell.h, 1);
-	assert.deepEqual(cascaded, { x: 121, y: 146 });
+test('the first draft is centred using the actual opening height', () => {
+	assert.deepEqual(openingPosition(1440, 900, 0), { x: 340, y: 90, w: 760 });
+	assert.deepEqual(openingPosition(1280, 720, 0), { x: 260, y: 70, w: 760 });
+	assert.deepEqual(openingPosition(800, 900, 0), { x: 32, y: 90, w: 736 });
 });
 
-test('openingPosition: a corner button still opens fully inside the shell', () => {
-	for (const button of [
-		{ left: 0, top: 0, right: 30, bottom: 30 },
-		{ left: 1370, top: 0, right: 1400, bottom: 30 },
-		{ left: 1370, top: 870, right: 1400, bottom: 900 },
-		{ left: 0, top: 870, right: 30, bottom: 900 }
-	]) {
-		for (const openCount of [0, 1, 2, 3, 4]) {
-			const { x, y } = openingPosition(button, 1400, 900, openCount);
-			assert.ok(x >= 8 && x + PANEL_DEFAULT_W <= 1392, `x in shell: ${x}`);
-			assert.ok(y >= 12 && y + PANEL_TYPICAL_H <= 892, `y in shell: ${y}`);
+test('a reply leaves the original visible where two columns fit', () => {
+	assert.deepEqual(openingPosition(1440, 900, 0, 736), { x: 32, y: 90, w: 680 });
+	assert.deepEqual(openingPosition(1900, 900, 0, 950), { x: 166, y: 90, w: 760 });
+	assert.deepEqual(openingPosition(1024, 700, 0, 536), { x: 32, y: 70, w: 480 });
+	assert.deepEqual(openingPosition(980, 720, 0, 480), openingPosition(980, 720, 0));
+});
+
+test('extra drafts cascade within the frame, clear of the header and letter', () => {
+	for (const [width, height] of [[1440, 900], [1100, 700], [800, 540]]) {
+		for (const letter of [undefined, 610]) {
+			const seen = new Set<string>();
+			for (let n = 0; n <= 4; n++) {
+				const next = openingPosition(width, height, n, letter);
+				const { x, y, w, h } = fitPanel({ ...next, h: autoHeight(height) }, width, height);
+				seen.add(`${x},${y}`);
+				assert.ok(x >= EDGE && x + w <= width - EDGE);
+				assert.ok(y >= PANEL_TOP && y + h <= height - EDGE);
+				if (letter) assert.ok(x + w <= letter - 24);
+			}
+			assert.equal(seen.size, 5);
 		}
 	}
-});
-
-test('openingPosition: never over the top bar, even on a short shell', () => {
-	// 1024x700, the sidebar's New message button: the first panel's cascade used to put it at y=39.
-	const { y } = openingPosition({ left: 12, top: 640, right: 228, bottom: 674 }, 1024, 700, 0);
-	assert.ok(y >= 64, `below the 52px bar: ${y}`);
-	assert.equal(openingPosition({ left: 0, top: 0, right: 30, bottom: 30 }, 1024, 700, 0).y, 64);
 });
 
 test('fitPanel: a stored rect slides back into a shrunken shell, and shrinks only if it must', () => {
@@ -555,13 +540,4 @@ test('autoHeight: a window opens taller on a tall shell, within 527 and 720', ()
 	assert.equal(autoHeight(700), 560);
 	assert.equal(autoHeight(600), AUTO_H);
 	assert.equal(autoHeight(1400), 720);
-});
-
-test('besideLetter: a reply stands a gap short of the letter, narrowed if need be', () => {
-	// 1440 wide: the letter's column starts at 739, so the window narrows to fit beside it.
-	assert.deepEqual(besideLetter({ x: 340, y: 90 }, 739), { x: 8, y: 90, w: 717 });
-	// A wide desk: full width, its right edge 14px from the letter.
-	assert.deepEqual(besideLetter({ x: 580, y: 90 }, 950), { x: 176, y: 90, w: 760 });
-	// No room beside the letter: where any message opens.
-	assert.deepEqual(besideLetter({ x: 100, y: 90 }, 480), { x: 100, y: 90 });
 });

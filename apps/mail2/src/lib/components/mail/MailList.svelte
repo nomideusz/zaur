@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onDestroy } from 'svelte';
+	import { MediaQuery } from 'svelte/reactivity';
 	import { online } from 'svelte/reactivity/window';
 	import { Menu } from '@ark-ui/svelte/menu';
 	import { Portal } from '@ark-ui/svelte/portal';
@@ -52,7 +53,7 @@
 		onBulk: (action: BulkAction, mailboxId?: string) => void;
 		busy?: boolean;
 		onRetry: () => void;
-		onNewMessage: (anchor: { left: number; top: number; right: number; bottom: number }) => void;
+		onNewMessage: () => void;
 		/** Older mail than the list holds. */
 		hasMore?: boolean;
 		onLoadMore?: () => void;
@@ -167,10 +168,10 @@
 
 	const flatRows = $derived((groups ?? []).flatMap((group) => group.rows));
 	const selectedRows = $derived(flatRows.filter((row) => selection.has(row.threadId)));
-	const toolsAtTop = $derived(!viewport.compact && showSearch);
+	const coarse = new MediaQuery('pointer: coarse');
+	const toolsBelow = $derived(viewport.phone || coarse.current);
 	const allSelected = $derived(flatRows.length > 0 && selectedRows.length === flatRows.length);
 	const source = $derived(searchQuery && searchAll ? null : mailbox);
-	const destroys = $derived(source?.kind === 'trash');
 
 	$effect(() => {
 		if (!cursorId || !listContainer) return;
@@ -294,17 +295,85 @@
 </script>
 
 {#snippet selectionTools()}
-	<div class="z-bulk shrink-0" class:stacked={toolsAtTop}>
-		<MessageTools
-			bulk
-			{mailboxes}
-			{source}
-			unread={selectedRows.some((row) => row.unread)}
-			starred={!!selectedRows.length && selectedRows.every((row) => row.starred)}
-			important={!!selectedRows.length && selectedRows.every((row) => row.important)}
-			onAction={onBulk}
-			disabled={busy || !selectedRows.length}
-		/>
+	<MessageTools
+		bulk
+		{mailboxes}
+		{source}
+		unread={selectedRows.some((row) => row.unread)}
+		starred={!!selectedRows.length && selectedRows.every((row) => row.starred)}
+		important={!!selectedRows.length && selectedRows.every((row) => row.important)}
+		onAction={onBulk}
+		disabled={busy || !selectedRows.length}
+	/>
+{/snippet}
+
+{#snippet selectControl()}
+	{@const label = allSelected ? 'Deselect all' : hasMore ? 'Select all loaded conversations' : 'Select all'}
+	<div class="z-select-control" role="group" aria-label="Select conversations">
+		<button
+			type="button"
+			class="z-icon-btn z-master"
+			role="checkbox"
+			aria-checked={allSelected ? true : selectedRows.length ? 'mixed' : false}
+			aria-label={label}
+			title={allSelected ? label : `${label} (${flatRows.length})`}
+			disabled={busy || !flatRows.length}
+			onclick={allSelected ? selectNone : selectAll}
+		>
+			<span class="hobday-checkbox !size-4" data-checked={!!selectedRows.length} aria-hidden="true"></span>
+			<span class="md:hidden">{hasMore && !allSelected ? `Select ${flatRows.length}` : label}</span>
+		</button>
+		<Menu.Root positioning={{ placement: 'bottom-start', gutter: 6, overflowPadding: 12 }} lazyMount unmountOnExit>
+			<Menu.Trigger class="z-icon-btn z-presets" disabled={busy || !flatRows.length} aria-label="Selection options" title="Selection options">
+				<svg class="size-3.5" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+					<path d="M3.5 6l4.5 4.5L12.5 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+				</svg>
+			</Menu.Trigger>
+			<Portal>
+				<Menu.Positioner>
+					<Menu.Content class="z-menu z-40 w-56 max-h-[var(--available-height)] overflow-y-auto pointer-coarse:[&_.z-menu-item]:min-h-11">
+						<div class="z-menu-caption">{hasMore ? 'Select from loaded mail' : 'Select conversations'}</div>
+						<Menu.Item class="z-menu-item" value="all" onSelect={selectAll}>
+							All
+							<span class="z-mono ml-auto text-[12px] text-[var(--z-soft)]">{flatRows.length}</span>
+						</Menu.Item>
+						{#each subsets as subset (subset.label)}
+							{@const rows = flatRows.filter(subset.matches)}
+							<Menu.Item
+								class="z-menu-item"
+								value={subset.label}
+								disabled={!rows.length}
+								onSelect={() => onSetSelection(new Set(rows.map((row) => row.threadId)))}
+							>
+								{subset.label}
+								<span class="z-mono ml-auto text-[12px] text-[var(--z-soft)]">{rows.length}</span>
+							</Menu.Item>
+						{/each}
+						{#if !selecting}
+							<div class="my-1 border-t border-[var(--z-hairline)]" role="separator"></div>
+							<Menu.Item class="z-menu-item" value="individual" onSelect={onStartSelection}>Select individually</Menu.Item>
+						{/if}
+					</Menu.Content>
+				</Menu.Positioner>
+			</Portal>
+		</Menu.Root>
+	</div>
+{/snippet}
+
+{#snippet selectionStatus()}
+	<div class="z-selection-status">
+		<span class="truncate font-semibold tabular-nums" role="status" aria-atomic="true">
+			{#if selection.size}
+				{selection.size}<span class="z-count-label">{' selected'}</span>
+			{:else}
+				Select messages
+			{/if}
+		</span>
+		<button type="button" class="z-icon-btn z-clear" disabled={busy} onclick={selectNone} title="Clear selection (esc)" aria-label="Clear selection">
+			<svg class="size-4" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+				<path d="M3.5 3.5l9 9M12.5 3.5l-9 9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+			</svg>
+		</button>
 	</div>
 {/snippet}
 
@@ -313,51 +382,11 @@
 	aria-label="Message list"
 >
 	<h1 class="sr-only">{searchQuery ? `Search results for ${searchQuery}` : (mailbox?.name ?? 'Mail')}</h1>
-	{#if selecting}
-		<div class="z-selection" class:stacked={toolsAtTop}>
-			<button type="button" class="z-icon-btn size-8 shrink-0 max-md:size-11 pointer-coarse:size-11" onclick={selectNone} title="Clear selection (esc)" aria-label="Clear selection">
-				<svg class="size-4" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-					<path d="M3.5 3.5l9 9M12.5 3.5l-9 9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
-				</svg>
-			</button>
-			<span class="mr-auto font-semibold whitespace-nowrap tabular-nums" role="status">
-				{selection.size} <span class={destroys || selection.size > 99 ? '@max-[365px]:sr-only' : ''}>selected</span>
-			</span>
-			<button type="button" class="z-text-btn" title={hasMore && !allSelected ? 'Select all loaded conversations' : undefined} disabled={busy || !flatRows.length} onclick={allSelected ? selectNone : selectAll}>
-				{allSelected ? 'Deselect all' : hasMore ? `Select ${flatRows.length}` : 'Select all'}
-			</button>
-			<Menu.Root positioning={{ placement: 'bottom-end', gutter: 6, overflowPadding: 12 }} lazyMount unmountOnExit>
-				<Menu.Trigger class="z-icon-btn size-8 shrink-0 max-md:size-11 pointer-coarse:size-11" disabled={busy} aria-label="Selection options" title="Selection options">
-					<svg class="size-3.5" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-						<path d="M3.5 6l4.5 4.5L12.5 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
-					</svg>
-				</Menu.Trigger>
-				<Portal>
-					<Menu.Positioner>
-						<Menu.Content class="z-menu z-40 w-56 max-h-[var(--available-height)] overflow-y-auto pointer-coarse:[&_.z-menu-item]:min-h-11">
-							<div class="z-menu-caption">Select from list</div>
-							{#each subsets as subset (subset.label)}
-								{@const rows = flatRows.filter(subset.matches)}
-								<Menu.Item
-									class="z-menu-item"
-									value={subset.label}
-									disabled={!rows.length}
-									onSelect={() => onSetSelection(new Set(rows.map((row) => row.threadId)))}
-								>
-									{subset.label}
-									<span class="z-mono ml-auto text-[12px] text-[var(--z-soft)]" aria-hidden="true">{rows.length}</span>
-								</Menu.Item>
-							{/each}
-						</Menu.Content>
-					</Menu.Positioner>
-				</Portal>
-			</Menu.Root>
-			<button type="button" class="btn-tactile btn-danger ml-2 !h-8 shrink-0 !px-2.5 max-md:!h-11"
-				disabled={busy || !selection.size} title={destroys ? 'Delete forever (#)' : 'Delete (#)'} onclick={() => onBulk('delete')}>
-				{destroys ? 'Delete forever' : 'Delete'}
-			</button>
+	{#if selecting && viewport.phone}
+		<div class="z-selection">
+			{@render selectionStatus()}
+			{@render selectControl()}
 		</div>
-		{#if toolsAtTop}{@render selectionTools()}{/if}
 	{:else if showSearch && onSearch}
 		<div class="z-list-head flex items-center gap-2 max-lg:hidden">
 			<label class="z-search">
@@ -403,7 +432,7 @@
 	<!-- Scrollable list -->
 	<div
 		bind:this={listContainer}
-		class="min-h-0 flex-1 overflow-y-auto pb-3 [scroll-padding-top:44px] overscroll-contain"
+		class="min-h-0 flex-1 overflow-y-auto pb-3 overscroll-contain"
 		data-selecting={selecting || undefined}
 		aria-busy={loading && !groups}
 		onscroll={cancelHold}
@@ -453,18 +482,23 @@
 				{#if filter !== 'all'}
 					<button type="button" class="btn-tactile mt-3 !h-8 max-md:!h-11 max-md:!px-4" onclick={() => onFilter('all')}>Show all</button>
 				{:else}
-					<button type="button" class="btn-tactile mt-3 !h-8 max-md:!h-11" onclick={(event) => onNewMessage(event.currentTarget.getBoundingClientRect())}>
+					<button type="button" class="btn-tactile mt-3 !h-8 max-md:!h-11" onclick={onNewMessage}>
 						New message
 					</button>
 				{/if}
 			</div>
 		{:else if groups}
-			{#if !selecting && onEmpty && !searchQuery && (mailbox?.kind === 'trash' || mailbox?.kind === 'junk')}
-				<div class="z-list-line">
-					<span class="min-w-0 flex-1">Empty {mailbox.name} to delete everything in it for good.</span>
-					<button type="button" class="btn-tactile btn-danger !h-7 shrink-0 !px-2.5 max-md:!h-11 max-md:!px-3.5" disabled={busy} onclick={onEmpty}>
-						Empty {mailbox.name}
-					</button>
+			{#if onEmpty && !searchQuery && (mailbox?.kind === 'trash' || mailbox?.kind === 'junk')}
+				<!-- Keep rows still and the whole-folder action out of selection mode. -->
+				<div class="z-list-line min-h-10 max-md:min-h-14 pointer-coarse:min-h-14">
+					{#if selecting}
+						<span>{mailbox.kind === 'trash' ? 'Deleting from Trash is permanent.' : 'Delete moves selected mail to Trash.'}</span>
+					{:else}
+						<span class="min-w-0 flex-1">This can’t be undone.</span>
+						<button type="button" class="btn-tactile btn-danger !h-7 shrink-0 !px-2.5 max-md:!h-11 pointer-coarse:!h-11" disabled={busy} onclick={onEmpty}>
+							Empty {mailbox.name}
+						</button>
+					{/if}
 				</div>
 			{/if}
 			{#if searchQuery && onSearchAll}
@@ -480,20 +514,27 @@
 					</div>
 				</div>
 			{/if}
-			<!-- One sticky set of controls shared by every day, including after scrolling. -->
-			{#if !selecting}
-				<div class="z-list-tools">
-					<button type="button" class="z-select-mode" title="Select conversations" onclick={onStartSelection}>Select</button>
-					{#if !searchQuery}
-						<span class="inline-flex max-md:hidden">
-							<FilterMenu {filter} {onFilter} {counts} unseen={mailbox?.unread ?? 0} />
-						</span>
+			<!-- One sticky control row. Keep the master directly above the row checkboxes. -->
+			{#if viewport.phone}
+				{#if !selecting}
+					<div class="z-list-tools">
+						<button type="button" class="z-select-mode" title="Select conversations" onclick={onStartSelection}>Select</button>
+					</div>
+				{/if}
+			{:else}
+				<div class="z-list-tools" class:active={selecting}>
+					{@render selectControl()}
+					{#if selecting}
+						{@render selectionStatus()}
+						{#if selection.size && !toolsBelow}{@render selectionTools()}{/if}
+					{:else if !searchQuery}
+						<FilterMenu {filter} {onFilter} {counts} unseen={mailbox?.unread ?? 0} />
 					{/if}
 				</div>
 			{/if}
-			{#each groups as group (group.label)}
+			{#each groups as group, day (group.label)}
 				<div role="list" aria-label={group.label}>
-					<div class="z-list-day" aria-hidden="true">{group.label}</div>
+					<div class="z-list-day" class:first-day={day === 0} aria-hidden="true">{group.label}</div>
 					{#each group.rows as row (row.threadId)}
 						{@const isCursor = row.threadId === cursorId}
 						{@const isOpen = row.threadId === openThreadId}
@@ -600,12 +641,16 @@
 			{/if}
 		{/if}
 	</div>
-	{#if selecting && !toolsAtTop}{@render selectionTools()}{/if}
+	{#if selecting && toolsBelow}
+		<div class="z-bulk-bottom">{@render selectionTools()}</div>
+	{/if}
 </section>
 
 <style>
 	.z-list {
 		background: var(--z-canvas);
+		--selection-height: 42px;
+		--day-inset: 74px;
 	}
 
 	/* 13px above the field, 32px of field: the first day's heading starts under it. */
@@ -615,110 +660,160 @@
 		padding: 13px 14px 0;
 	}
 
-	/* The tools sit on the same baseline as the date, without taking a row. */
+	/* Share the first date's line so that picking a conversation never moves the next one. */
 	.z-list-tools {
 		position: sticky;
 		top: 0;
 		z-index: calc(var(--z-splitter) + 1);
 		display: flex;
-		align-items: baseline;
-		gap: 16px;
-		width: fit-content;
-		height: 0;
-		margin-left: auto;
-		padding-right: 14px;
-		line-height: 20px;
+		align-items: center;
+		justify-content: space-between;
+		height: var(--selection-height);
+		margin-bottom: calc(-1 * var(--selection-height));
+		padding: 8px 14px 0 6px;
 	}
 
-	.z-list-tools > span,
-	.z-select-mode {
-		margin-top: 15px;
+	.z-list-tools.active {
+		padding-right: 6px;
+		background: var(--z-canvas);
 	}
 
-	.z-select-mode {
-		position: relative;
-		font-size: 13px;
-		font-weight: 500;
-		color: var(--z-muted);
+	.z-bulk-bottom {
+		flex-shrink: 0;
+		background: var(--z-surface);
+		border-top: 1px solid var(--z-hairline);
+		padding: 5px 8px 6px;
 	}
 
-	@media (min-width: 768px) {
-		.z-select-mode + span {
-			padding-left: 14px;
-			border-left: 1px solid var(--z-line);
-		}
-	}
-
-	.z-select-mode::after {
-		content: '';
-		position: absolute;
-		inset: -13px -7px -9px;
-	}
-
-	.z-select-mode:hover {
-		color: var(--z-ink);
-	}
-
+	.z-select-control,
+	.z-selection-status,
 	.z-selection {
 		display: flex;
 		align-items: center;
 		flex-shrink: 0;
-		height: 42px;
-		padding: 0 14px 0 6px;
-		font-size: 14px;
 		color: var(--z-ink);
+		font-size: 13px;
 	}
 
-	/* A desktop list trades its search and first date for two rows of
-	   actions at the same combined height. On touch the tools sit below. */
-	.z-selection.stacked {
-		background: var(--z-surface);
+	.z-master,
+	.z-clear,
+	.z-select-control :global(.z-presets) {
+		width: 32px;
+		height: 32px;
+		flex-shrink: 0;
 	}
 
-	.z-bulk.stacked :global(.z-tools) {
-		border-top: none;
-		min-height: 45px;
-		border-bottom: 1px solid var(--z-hairline);
+	.z-select-control :global(.z-presets) {
+		width: 24px;
 	}
 
-	.z-bulk.stacked :global(.z-tool) {
-		height: 44px;
+	.z-master[aria-checked='mixed'] > .hobday-checkbox::before {
+		mask: none;
+		height: 2px;
+		width: 9px;
+		border-radius: 1px;
+	}
+
+	.z-selection-status {
+		min-width: 0;
+		flex: 1;
+		gap: 4px;
+		margin-left: 12px;
 	}
 
 	@media (min-width: 768px) {
-		[data-selecting] > [role='list']:first-child > .z-list-day {
-			display: none;
+		[data-selecting] .z-list-day {
+			position: static;
+		}
+
+		[data-selecting] .first-day {
+			visibility: hidden;
 		}
 	}
 
-	@media (max-width: 767px) {
-		.z-selection {
-			height: 56px;
-			padding-top: 0;
-			background: var(--z-surface);
-			border-bottom: 1px solid var(--z-hairline);
-		}
-	}
-
-	@media (pointer: coarse) {
-		.z-selection button {
-			min-height: 44px;
-		}
-
+	@media (pointer: coarse), (max-width: 767px) {
 		.z-row {
 			-webkit-user-select: none;
 			user-select: none;
 		}
 
-		.z-selection {
-			min-height: 52px;
+		.z-master,
+		.z-clear,
+		.z-select-control :global(.z-presets) {
+			width: 44px;
+			height: 44px;
+		}
+
+		.z-list-tools {
+			padding-left: 0;
+			padding-top: 0;
+		}
+
+		.z-selection-status {
+			margin-left: 4px;
 		}
 	}
 
-	@container (max-width: 365px) {
+	@media (pointer: coarse) and (min-width: 768px) {
+		.z-list {
+			--selection-height: 48px;
+			--day-inset: 96px;
+		}
+	}
+
+	@media (max-width: 767px) {
+		.z-list-tools {
+			justify-content: flex-end;
+			padding-right: 0;
+			width: fit-content;
+			margin-left: auto;
+		}
+
+		.z-select-mode {
+			min-height: 44px;
+			padding: 8px 14px 0;
+			font-size: 14px;
+			font-weight: 600;
+			color: var(--z-strong);
+		}
+
 		.z-selection {
-			padding-inline: 2px 6px;
-			font-size: 13px;
+			height: 56px;
+			padding: 0 6px;
+			background: var(--z-surface);
+			border-bottom: 1px solid var(--z-hairline);
+		}
+
+		.z-selection-status {
+			flex-direction: row-reverse;
+			justify-content: flex-end;
+			margin: 0;
+			font-size: 15px;
+		}
+
+		.z-master {
+			width: auto;
+			gap: 8px;
+			padding-inline: 8px;
+			white-space: nowrap;
+			font-weight: 500;
+		}
+	}
+
+	@media (min-width: 768px) and (pointer: fine) {
+		@container (max-width: 390px) {
+			.z-selection-status {
+				margin-left: 4px;
+				gap: 0;
+			}
+
+			.z-count-label {
+				position: absolute;
+				width: 1px;
+				height: 1px;
+				overflow: hidden;
+				clip-path: inset(50%);
+			}
 		}
 	}
 
@@ -747,7 +842,8 @@
 		position: sticky;
 		top: 0;
 		z-index: var(--z-splitter);
-		padding: 15px 14px 7px;
+		padding: 15px 14px 7px var(--day-inset);
+		min-height: var(--selection-height);
 		background: var(--z-canvas);
 		font-size: 14px;
 		font-weight: 500;
@@ -791,6 +887,13 @@
 	 * seam above each row is inset to the text, so the open row's lighter
 	 * ground can run edge to edge.
 	 */
+	/* Only rows need to clear the sticky toolbar. Padding the scrollport
+	   itself scrolls the list when focus moves between toolbar buttons. */
+	.z-row,
+	.z-row-open {
+		scroll-margin-top: var(--selection-height);
+	}
+
 	.z-row {
 		-webkit-touch-callout: none;
 		position: relative;
@@ -1022,17 +1125,6 @@
 	@media (prefers-reduced-motion: no-preference) {
 		.z-row {
 			transition: background-color 100ms ease;
-		}
-
-		.z-bulk {
-			animation: z-bulk-in 160ms cubic-bezier(0.16, 1, 0.3, 1);
-		}
-	}
-
-	@keyframes z-bulk-in {
-		from {
-			opacity: 0;
-			transform: translateY(-3px);
 		}
 	}
 </style>

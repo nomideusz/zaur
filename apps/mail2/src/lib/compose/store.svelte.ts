@@ -31,7 +31,7 @@ import {
 	updateOutboxEntry,
 	withOutboxLock
 } from './outbox';
-import { PANEL_DEFAULT_W } from './layout';
+import { draftFocus, PANEL_DEFAULT_W } from './layout';
 import { formatScheduleTime } from './schedule';
 import { commitRecipient, isDuplicate, outgoingRecipients, splitRecipients, uniqueRecipients } from './recipients';
 import { answerLink, forwardSeed, replyAllRecipients, replyRecipients, replySeed, signatureBlock, withSignature } from './quote';
@@ -441,7 +441,7 @@ class ComposeStore {
 	#reopenClosed(kept: Draft, emailId: string | null) {
 		const draft = this.#find(this.newDraft({ kind: kept.kind }));
 		if (!draft) return;
-		Object.assign(draft, kept, { id: draft.id, z: draft.z, jmapDraftId: emailId, focusTarget: 'body' });
+		Object.assign(draft, kept, { id: draft.id, z: draft.z, jmapDraftId: emailId, focusTarget: draftFocus(kept) });
 		// It is what Drafts holds: nothing to save until it changes.
 		if (emailId) this.#savedSignatures.set(draft.id, draftContentSignature(draft));
 	}
@@ -464,6 +464,7 @@ class ComposeStore {
 		const draft = this.#find(id);
 		if (!draft) return;
 		draft.stage = 'default';
+		draft.focusTarget = draftFocus(draft);
 		draft.z = ++this.zTop;
 	}
 
@@ -934,7 +935,7 @@ class ComposeStore {
 			attachments: seed.attachments,
 			jmapDraftId: seed.jmapDraftId,
 			answers: seed.answers,
-			focusTarget: seed.to.length === 0 ? 'to' : seed.subject.trim() ? 'body' : 'subject'
+			focusTarget: draftFocus(seed)
 		});
 		const draft = this.#find(id);
 		if (draft) {
@@ -1020,6 +1021,7 @@ class ComposeStore {
 				action: draft.sendAt ? 'Schedule anyway' : 'Send anyway',
 				tone: 'neutral'
 			});
+			if (!send && untitled) draft.focusTarget = 'subject';
 			if (!send || draft.sending) return;
 		}
 

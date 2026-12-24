@@ -18,7 +18,7 @@
 		onFilter: (value: ListFilter) => void;
 		/** What each filter would show of the open folder. */
 		counts?: FilterCounts;
-		onNewMessage: (anchor: { left: number; top: number; right: number; bottom: number }) => void;
+		onNewMessage: () => void;
 	}
 
 	let {
@@ -157,7 +157,7 @@
 			type="button"
 			class="btn-tactile btn-primary size-11 shrink-0 p-0"
 			aria-label="New message"
-			onclick={(event) => onNewMessage(event.currentTarget.getBoundingClientRect())}
+			onclick={onNewMessage}
 		>
 			<!-- The glyph the desk's New message wears, so the action looks the same wherever it is found. -->
 			<NavIcon name="compose" class="size-[18px]" />

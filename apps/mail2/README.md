@@ -713,20 +713,14 @@ and offered to delete a message that was no longer in it.
 
 ### Compose is a sheet
 
-A phone has no window manager either, so the panel drops its geometry and
-fills the shell: no drag, no resize, no maximize — and **Send moves up into
-the header**, because the action bar sits under the on-screen keyboard. The
-same happens whenever the shell is under 520px tall (a phone in landscape, a
-squat desktop window): a floating window needs room to float.
+Compose fills the shell on phones and whenever the shell is under 520px tall.
+A sheet has no drag, resize or Focus controls. Close sits at the left of the
+header and Minimise at the right. Send sits above the keyboard in the action
+bar until space gets tight.
 
-That header is the reader's bar again, for the same reasons. The way out — ✕ —
-is **alone at the left edge** and Send is at the **right**, both thumb-sized,
-with Minimise between them. The bar says **what kind of message this is**
-("Reply", "Forward", "Draft"), not the subject: a sheet has the subject in a
-field two rows down, so the title was spending the widest line on screen
-repeating it, truncated. A window keeps the subject as its title — several can
-be open at once and it is the only thing that tells them apart — so the panel
-carries a `kind` and the two headers read it differently.
+The header names the kind of message on every screen. **Subject** is a
+labelled input below the recipients, including on replies. The dock uses the
+subject to distinguish minimised drafts.
 
 On a phone the sheet is a whole screen, so it is a history entry (see
 [Back closes the layer on top](#back-closes-the-layer-on-top)): Back puts the
@@ -737,9 +731,8 @@ keyboard up leaves it some 150px, and its two bars alone are 124. While the
 message has the focus and the shell is under 300px tall, the address rows and
 the subject step out; under 240px the action bar goes too, and the sheet is its
 header (with Send) and the message. They return with the height. The
-attachment strip scrolls with the message in a sheet, where a window pins it
-above the action bar: pinned, one file and the keyboard left the message no
-height at all.
+attachment strip scrolls with the message on sheets and in windows under
+420px tall. Taller windows pin it above the action bar.
 
 **Cc and Bcc left the chip row.** They used to sit inside it, so the first
 recipient pushed them onto a line of their own; they hold the row's right edge
@@ -843,13 +836,10 @@ chip is therefore its own way back in, and the one icon it keeps is Close.
   `@media (hover: none) and (pointer: coarse)`: `kbd` hints hide, and icon
   buttons and header controls get a 40px minimum. It is keyed on the pointer
   and not the width, so a tablet gets it and a narrow desktop window does not.
-- Selection actions live in the list header rather than a bar of their own, so
-  they cost no height and need no wrapping (see "Bulk actions"). At the 380px
-  minimum list width the word "selected" drops to `sr-only` and the row of
-  icons still fits with room to spare.
-- New message stays the tactile `+` in the list header. A floating action
-  button is a different design language, and the header button is already
-  there.
+- The list keeps its rows in place when selection starts. With a mouse the
+  actions sit beside the count. On touchscreens they sit along the bottom.
+- The **New message** pencil moves with Search from the list header to
+  the top bar on tablets and when the desktop sidebar is collapsed.
 - No swipe-to-archive on rows and no pull-to-refresh — the latter would be
   meaningless anyway, since JMAP is live.
 
@@ -1130,55 +1120,37 @@ message to flag is then found by its Message-ID. The server takes none of it on 
 `cleanAnswers` in `compose.remote.ts` passes on only well-formed Message-IDs and the last 50
 references, and the flag goes only on a message whose own Message-ID matches.
 
-**Focus.** A new message and a forward start in To; a reply starts in the body, above the quote.
-The panel focuses a frame late: a menu that opened it (Reply all, Forward) hands focus back to its
-trigger as it closes, in a microtask after the panel's effect. Tab stays in the panel (`wrapTab`):
-past the last control it comes round to the title bar's buttons, and Shift+Tab goes the other
-way, rather than out onto the page underneath, where the next key would be a shortcut.
+**Focus.** A new message and a forward start in To. A reply starts above
+the quote. Tab accepts an address or highlighted suggestion and advances
+through any open Cc and Bcc fields, Subject, the message and Send. Enter in
+Subject moves to the message. Cancelling a send with an empty subject returns
+to that field. Restoring a draft focuses the first missing field or the message
+when it already has a recipient and subject.
 
 ## Compose panel geometry
 
-`#lib/compose/layout` owns the window maths:
+`#lib/compose/layout` places floating windows in the app frame.
 
-- **Default size and chrome:** new panels open 760 wide (`PANEL_DEFAULT_W`)
-  and the message box opens at 340 once it is being written in, with the writing measure
-  unchanged — the editor itself reaches the pane's edge, so its scrollbar sits there; the action bar keeps attach/schedule on
-  the left and discard + Send on the right, and the header shows the autosave
-  state (`Saving…` / `Saved HH:MM`) next to the title.
-
-- **Opening position** blends two spots. The *anchored* spot is squarely under
-  the button that opened the panel; the *centred* spot is the middle of the
-  shell, sized for the height a draft settles at (`PANEL_TYPICAL_H`). The
-  panel opens a third of the way (`CENTRE_PULL`) from centre toward the button
-  — near the middle where it is comfortable to write, still visibly coming
-  from the button. The cascade for a stack of panels is symmetric about the
-  centre so panels spread through the middle rather than into a corner.
-- **Maximize** fills the content pane — everything between the top bar and the
-  status line — capped at `PANEL_MAX_W`, and the message box flexes to fill
-  the extra height instead of stopping at a fixed step.
-- **The stored rect is a wish, not a position.** It is what the person chose
-  in a window that may since have shrunk, so a panel is drawn through
-  `fitPanel`: slid back inside the shell as it is now, and shrunk only when
-  the shell is smaller than the panel. The stored rect is left alone, so the
-  panel returns to it when the window grows. A drag starts from where the
-  panel is drawn, which may not be where the draft says.
-- **A panel stays under the top bar.** `fitPanel` draws none higher than
-  `PANEL_TOP`, whatever its stored rect says, where a panel could be parked
-  over the bar and the tabs. An opening panel is never placed over it either,
-  which on a short shell the cascade used to do.
-- **Toasts sit above every panel** (`compose.zTop + 2`, which climbs each time
-  a panel is raised). Undo send is a toast's button, and a tall panel reaches
-  the bottom centre where toasts are. At most three show at once (`pushToast`
-  in the compose store): every action says something, and six of them stood
-  over the list. A notice said again, as by a key held down, replaces itself,
-  and the oldest go first, one with a button last of all, which is an Undo
-  still good for its few seconds. Quick triage leaves the last three Undos.
+- **New message** opens in the centre at up to 760px wide and 720px tall.
+  The opening height stays fixed as recipients and attachments are added.
+- **Reply, Reply all and Forward** open 24px to the left of the original text
+  when at least 480px of writing space fits with a 32px outer margin.
+  Otherwise they open in the centre. Subsequent windows are offset so their
+  edges remain available for switching drafts.
+- **Focus** centres the window over a dimmed background and gives the editor
+  the available height. The text follows the same measure as the reader.
+- **Resizing the app** fits each window to the available space below the
+  top bar. `fitPanel` preserves the stored position and dimensions so the
+  window can return to them when the app grows. A drag starts at the
+  position currently on screen.
+- **Undo** appears above floating windows or above the action bar on phones
+  and in Focus. The notice stays clickable when another draft opens.
 
 ## Live updates
 
-There is no Refresh button — the message list header carries the **New message**
-`+` where one used to sit (it is the compose anchor, `[data-new-message]`), the
-status line has no "Synced HH:MM", and `ThreadListDTO` carries no `syncedAt`.
+The message list header has a **New message** button beside Search.
+There is no Refresh button or sync time in the status line, and
+`ThreadListDTO` carries no `syncedAt`.
 
 That was justified here for a long time with "JMAP is live, so there is nothing
 to refresh by hand", **which was not true of this app**: mail2 subscribed to
@@ -1336,10 +1308,11 @@ The rest of the row:
 - **Whose name:** received mail shows the sender; mail I sent shows "To …"
   (To, then Cc), "Bcc …" when it had only Bcc recipients, and an empty draft
   "No recipients". That is why list fetches ask for `bcc` too.
-- **Group dividers stick,** with the caption on the left and a mono count on
-  the right of the rule, so `TODAY · 4` pins while its rows pass under it.
-- **On a phone** the checkbox column goes: the row is tile plus text, and
-  selection lives in the header's Select menu.
+- **Day headings** stay visible while scrolling. On desktop the selection
+  checkbox and filter share their line. During selection, the controls stay
+  pinned as later day headings scroll by.
+- **On a phone** use Select or hold a row. Checkboxes take the place of the time.
+
 
 ## The reader wears the row it came from
 
@@ -1473,14 +1446,28 @@ Back then had to be pressed twice to leave a plain-text message in dark mode.
 
 ## Bulk actions
 
-Selecting rows (checkbox, `x`, or the Select menu) **swaps the list header's
-contents** — the All/Unseen filter and the conversation count step out, and the
-count of what is selected, the actions, and a ✕ step in. Selection is by
-**thread**; `selectedEmailIds` expands it back into the message ids the folder
-view holds. Everything funnels through one `bulk` command in `mail.remote.ts` —
-they are all an `Email/set` over a batch of ids. Delete means move-to-Trash
-everywhere except Trash, where it destroys (and the bin turns red at rest there,
-since the icon carries no label).
+Selection works on **conversations**. Hover over a time to tick its row,
+press `x` on the keyboard, or hold a row on a touchscreen. Shift-click or
+Shift-X selects a range from the last tick, even across days. In selection
+mode, clicking anywhere on a row toggles it. Escape or the × clears the selection.
+
+The checkbox above the time column selects all **loaded** conversations.
+A dash means some are selected, including when another page has loaded
+since Select all. With focus in the list, Ctrl+A or ⌘A selects the loaded
+rows. The arrow beside the checkbox offers subsets such as Unread, Flagged
+or With attachments. Each choice replaces the selection. The filter on
+the right changes which conversations appear.
+
+The count and actions share one line on desktop. Touchscreens keep the
+actions along the bottom. Archive, Mark read or unread, Move, and Delete
+are direct actions. **More actions** holds Flag, Important and Spam.
+Delete moves mail to Trash. In Trash the red bin asks for confirmation
+before permanently deleting the selected messages.
+
+`selectedEmailIds` expands each selected conversation into the message IDs
+the folder holds. The `bulk` command in `mail.remote.ts` applies the change
+to those IDs with `Email/set`.
+
 
 The reader's toolbar goes through the same command, but takes the open
 conversation's message ids from the reader (the thread query says which folders
@@ -1490,30 +1477,10 @@ A conversation opened by link may also have been filed elsewhere since. Then
 nothing of it is in this folder to act on, and the toolbar says so ("This
 conversation is no longer in Inbox") instead of being a row of dead buttons.
 
-It swaps rather than opening a second bar because a bar pushes the list down,
-and the moment you tick a box is the worst possible moment to move the rows you
-are ticking. Floating it over the pane was the other option, and the bottom edge
-is contested: the sidebar's New message button, the compose dock, and the toast
-this very action produces all live there. The header is the one place that is
-free, costs no height, and moves nothing.
+Keyboard actions prefer the selection, then the cursor row. `runBulk`
+also accepts explicit thread IDs. Only a selection-wide action clears
+the selection afterwards.
 
-Everything else about it falls out of that:
-
-- The actions are the **same four icons a row shows on hover**, because they are
-  the same four actions — one `ActionIcon` component draws all of them, for the
-  row, this header and the reader's toolbar alike, so they cannot drift. They sit
-  in a segmented group built like the All/Unseen control they replace, so the
-  header keeps its shapes: a menu trigger, then a group, then one trailing
-  button.
-- The Select menu trigger is the one control both modes keep — it is how you go
-  from one row to all of them, and its checkbox already shows the selection.
-- **New message** leaves the header while a selection is up. It is still on the
-  sidebar and still on `c`.
-
-The row's own buttons and the `s` / `e` / `#` shortcuts are the same command
-with one thread's ids: `runBulk` takes an optional `threadIds`, and only the
-selection-wide call clears the selection afterwards. A shortcut prefers the
-selection when there is one, and falls back to the row under the cursor.
 
 - **Every move can be undone** — Archive, Move to, Spam, Delete-to-Trash: the
   toast's Undo files each message back into the folder it came from (across
@@ -2356,6 +2323,18 @@ the payloads it receives, which is how the shapes were checked. The seeded
 password is `not-a-real-password`. Point `SMOKE_JMAP_URL` at a dead port to see
 every error state instead. `FAKE_JMAP_PORT` runs a second copy beside the
 shared one.
+
+To check composing in the fake mailbox, repeat these steps on a wide desktop,
+at tablet width and on a phone.
+
+1. Open **New message**, enter `ada@example.com` and press Tab. The address
+   becomes a chip and Subject takes focus. Enter a subject and press Enter.
+2. Type a message, minimise the draft and reopen it. Check the recipient,
+   subject and message, then send.
+3. Open Annie Hobday's message and reply while Undo is visible. Check that
+   Send and Subject are accessible and the caret starts above the quote.
+4. Edit Subject and the reply, then send. Check both `EmailSubmission created`
+   entries in the fake server log for the expected subjects and text.
 
 `POST http://127.0.0.1:9911/smoke/deliver` (optional `{"subject","from","fromName"}`)
 drops a new unseen message into the inbox, moves the Email state on and sends a

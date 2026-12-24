@@ -58,6 +58,12 @@
 	</Menu.Item>
 {/snippet}
 
+{#snippet filterIcon()}
+	<svg class="size-4 shrink-0" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+		<path d="M2 4h12M4 8h8M6 12h4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+	</svg>
+{/snippet}
+
 <Menu.Root positioning={{ placement: 'bottom-end', gutter: 6, overflowPadding: 12 }} lazyMount unmountOnExit>
 	{#if phone}
 		<Menu.Trigger
@@ -68,23 +74,18 @@
 			{#if on}
 				{filterName(filter)}
 			{:else}
-				<svg class="size-[18px] text-[var(--z-strong)]" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-					<path d="M2.5 4.5h11M4.5 8h7M6.5 11.5h3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
-				</svg>
+				{@render filterIcon()}
 			{/if}
 		</Menu.Trigger>
 	{:else}
-		<!-- The word says what the list is showing; narrowed, it stands in the ink, underlined. -->
+		<!-- Keep filtering distinct from selecting all conversations. -->
 		<Menu.Trigger
-			class="inline-flex shrink-0 items-baseline gap-[5px] text-[13px] transition-colors hover:text-[var(--z-ink)] {on
-				? 'font-semibold text-[var(--z-ink)]'
-				: 'font-medium text-[var(--z-soft)]'}"
+			class="z-icon-btn -mr-2 h-8 w-auto min-w-8 max-w-[46%] gap-1.5 px-2 text-[13px] pointer-coarse:min-h-11 pointer-coarse:min-w-11 {on ? 'font-semibold text-[var(--z-ink)]' : ''}"
 			aria-label="Filter, {filterName(filter)}"
+			title="Filter conversations"
 		>
-			<span class={on ? 'underline decoration-1 underline-offset-[0.22em]' : ''}>{filterName(filter)}</span>
-			<svg class="size-[9px] translate-y-[-1px]" viewBox="0 0 10 10" fill="none" aria-hidden="true">
-				<path d="M1.8 3.6L5 6.8l3.2-3.2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
-			</svg>
+			{@render filterIcon()}
+			{#if on}<span class="truncate">{filterName(filter)}</span>{/if}
 		</Menu.Trigger>
 	{/if}
 	<Portal>
