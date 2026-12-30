@@ -2,6 +2,11 @@
 
 Each version's section becomes its GitHub release. See "Releases" in the README.
 
+## 2.10.0
+
+- Focus opens a conversation on its own in the centre, with the rest of Mail dimmed behind it. Use the Focus button beside the subject; Escape or a click outside goes back. Phones already show a conversation this way.
+- An event shows who organises it again on Stalwart 1.4, which marks the organiser differently. Earlier versions work as before.
+
 ## 2.9.0
 
 - New messages open in the centre. Replies and forwards sit beside the original when there’s room. Subject has its own labelled field below the recipients.
