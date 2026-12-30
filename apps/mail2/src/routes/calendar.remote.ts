@@ -27,6 +27,7 @@ import {
 	type JMAPPrincipal
 } from '@zaur/mail-core';
 import { connect, requireAccount } from '#lib/server/account';
+import { isOrganizer, type ParticipantRoles } from '#lib/calendar/participants';
 import { pickPrincipal } from '#lib/share';
 
 const LOCAL_DATETIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/;
@@ -104,12 +105,11 @@ export interface EventParticipant {
 	me: boolean;
 }
 
-interface RawParticipant {
+interface RawParticipant extends ParticipantRoles {
 	name?: string;
 	email?: string;
 	calendarAddress?: string;
 	sendTo?: Record<string, string>;
-	roles?: Record<string, boolean>;
 	participationStatus?: string;
 }
 
@@ -146,7 +146,7 @@ export const eventParticipants = query(
 					name: person.name?.trim() || email,
 					email,
 					status: status === 'accepted' || status === 'declined' || status === 'tentative' ? status : 'needs-action',
-					organizer: Boolean(person.roles?.owner || person.roles?.chair),
+					organizer: isOrganizer(person),
 					me: email.toLowerCase() === me
 				};
 			})
