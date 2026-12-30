@@ -2308,13 +2308,14 @@ export class JMAPClient {
 		return (first[1].copied as Record<string, string> | null) ?? {};
 	}
 
-	async createMailbox(name: string, parentId?: string | null): Promise<string> {
+	async createMailbox(name: string, parentId?: string | null, role?: string): Promise<string> {
 		const trimmed = name.trim();
 		if (!trimmed) throw new Error('Folder name cannot be empty');
 
 		const creationId = 'new-folder';
-		const data: { name: string; parentId?: string } = { name: trimmed };
+		const data: { name: string; parentId?: string; role?: string } = { name: trimmed };
 		if (parentId) data.parentId = parentId;
+		if (role) data.role = role;
 
 		const response = await this.request([
 			[
@@ -2973,10 +2974,7 @@ export class JMAPClient {
 	): Promise<void> {
 		const mailboxes = await this.getMailboxes();
 		const sentMailbox = mailboxes.find((mb) => mb.role === 'sent');
-		const draftsMailbox = mailboxes.find((mb) => mb.role === 'drafts');
-		const scheduledMailbox = mailboxes.find((mb) => mb.role === 'scheduled');
 		if (!sentMailbox) throw new Error('No sent mailbox found');
-		if (options?.sendAt && !scheduledMailbox) throw new Error('No scheduled mailbox found');
 
 		let identityId = options?.identityId;
 		if (!identityId) {
@@ -2990,10 +2988,7 @@ export class JMAPClient {
 		// Immediate sends are created in Sent so a failed mailbox patch cannot
 		// leave the copy with no mailboxes (JMAP destroys those). Scheduled
 		// mail still holds in Scheduled until reconcileScheduledEmails.
-		const holdingMailboxId = options?.sendAt
-			? (scheduledMailbox!.id ?? draftsMailbox?.id ?? sentMailbox.id)
-			: sentMailbox.id;
-		const targetMailboxId = options?.sendAt ? scheduledMailbox!.id : sentMailbox.id;
+		const mailboxId = options?.sendAt ? await this.ensureScheduledMailbox(mailboxes) : sentMailbox.id;
 
 		// Phase 1: make sure the outgoing email exists on the server exactly once.
 		// On retry, check whether a previous attempt already submitted it — a lost
@@ -3016,7 +3011,7 @@ export class JMAPClient {
 				bodyText: body,
 				bodyHtml: options?.bodyHtml,
 				format: options?.format,
-				mailboxIds: { [holdingMailboxId]: true },
+				mailboxIds: { [mailboxId]: true },
 				keywords: options?.sendAt ? { $draft: true } : { $seen: true },
 				attachments: options?.attachments,
 				...answerHeaders(options?.answers)
@@ -3052,7 +3047,7 @@ export class JMAPClient {
 						create: { '1': submission },
 						onSuccessUpdateEmail: {
 							'#1': {
-								mailboxIds: { [targetMailboxId]: true },
+								mailboxIds: { [mailboxId]: true },
 								'keywords/$draft': null,
 								'keywords/$seen': true
 							}
@@ -3072,6 +3067,19 @@ export class JMAPClient {
 		this.throwOnSetErrors(response, 'Failed to send email');
 		// The message has gone; a flag that could not be set is not a failed send.
 		if (options?.answers) await this.markAnswered(options.answers).catch(() => undefined);
+	}
+
+	/**
+	 * The folder delayed sends wait in. Stalwart does not make one for a new
+	 * account, so the first delayed send does. A folder of the user's own that
+	 * is already called Scheduled is left alone: reconcileScheduledEmails moves
+	 * mail out of the one with the role.
+	 */
+	private async ensureScheduledMailbox(mailboxes: JMAPMailbox[]): Promise<string> {
+		const existing = mailboxes.find((mb) => mb.role === 'scheduled');
+		if (existing) return existing.id;
+		const taken = mailboxes.some((mb) => !mb.parentId && mb.name.trim().toLowerCase() === 'scheduled');
+		return this.createMailbox(taken ? 'Scheduled mail' : 'Scheduled', null, 'scheduled');
 	}
 
 	/**

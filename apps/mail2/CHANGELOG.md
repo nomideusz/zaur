@@ -2,6 +2,10 @@
 
 Each version's section becomes its GitHub release. See "Releases" in the README.
 
+## 2.10.1
+
+- Schedule send works on accounts that have no Scheduled folder, as new Stalwart accounts don't. The first scheduled message creates it. A folder of your own called Scheduled is left as it is.
+
 ## 2.10.0
 
 - Focus opens a conversation on its own in the centre, with the rest of Mail dimmed behind it. Use the Focus button beside the subject; Escape or a click outside goes back. Phones already show a conversation this way.

@@ -109,3 +109,41 @@ test('an accepted send keeps its copy even when filing it fails', async () => {
 		restore();
 	}
 });
+
+/** A delayed send against the given folders: the folder made for it, if any, and where the message went. */
+async function sendLater(folders: Record<string, unknown>[]) {
+	const answer = sendStub({ created: { '1': { id: 's1' } } });
+	const { client, calls, restore } = await stubbedClient((name, args) => {
+		if (name === 'Mailbox/get') return { list: folders };
+		if (name === 'Mailbox/set') return { created: { 'new-folder': { id: 'made' } } };
+		return answer(name, args);
+	});
+	try {
+		await client.sendEmail(['a@b.test'], 'Hi', 'Hello', { sendAt: new Date(Date.now() + 3600e3).toISOString() });
+	} finally {
+		restore();
+	}
+	const args = (name: string) => calls.find(([called]) => called === name)?.[1];
+	const made = args('Mailbox/set')?.create as Record<string, unknown> | undefined;
+	const written = args('Email/set')?.create as Record<string, { mailboxIds: unknown }>;
+	const moved = args('EmailSubmission/set')?.onSuccessUpdateEmail as Record<string, { mailboxIds: unknown }>;
+	assert.deepEqual(Object.values(written)[0]?.mailboxIds, moved['#1']?.mailboxIds);
+	return { made: made?.['new-folder'], filed: moved['#1']?.mailboxIds };
+}
+
+const sent = { id: 'sent', role: 'sent', name: 'Sent Items' };
+
+test('the first delayed send makes the Scheduled folder', async () => {
+	assert.deepEqual(await sendLater([sent]), { made: { name: 'Scheduled', role: 'scheduled' }, filed: { made: true } });
+});
+
+test('a delayed send uses the Scheduled folder there is', async () => {
+	const folders = [sent, { id: 'later', role: 'scheduled', name: 'Zaplanowane' }];
+	assert.deepEqual(await sendLater(folders), { made: undefined, filed: { later: true } });
+});
+
+test("a delayed send leaves the user's own Scheduled folder alone", async () => {
+	const { made, filed } = await sendLater([sent, { id: 'own', role: null, name: 'scheduled' }]);
+	assert.deepEqual(made, { name: 'Scheduled mail', role: 'scheduled' });
+	assert.deepEqual(filed, { made: true });
+});
