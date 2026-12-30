@@ -8,7 +8,21 @@ Stalwart runs as a **deployed binary**, not application source in this repo. Thi
 |---------|----------|
 | Webmail client | `apps/mail2` |
 | Account registration | `apps/register` |
-| Stalwart | Dokploy compose `mail` on contabo, image `stalwartlabs/stalwart` (not vendored here) |
+| Stalwart | MAM, Compose service `mail` in the `zaur-mail` project, image `stalwartlabs/stalwart` |
+
+## Current production deployment
+
+MAM has been the only live mail host since 2026-12-23. Caddy routes requests to
+Stalwart and Mail2. Use `mail-ctl ps` on MAM. The container is `zaur-mail-mail`.
+The Contabo, Dokploy and Traefik instructions below describe the previous deployment.
+Do not run the old backup job or start the old server. That would start a second writer.
+
+On 2026-12-24 the host rebooted with a changed instance ID. Cloud-init regenerated
+the SSH host keys, so both off-host key holders refused to send the mail encryption
+key. After verifying the new host identity, both holders were updated. The existing
+VM now preserves its unique host keys across instance ID changes. Keep this setting
+and those keys out of VM templates. On a future boot, check both key delivery timers
+and `/healthz/ready` before troubleshooting individual accounts.
 
 ## Related URLs
 
@@ -114,7 +128,28 @@ Both were recreated with `stalwart-cli create` (listener mirrors the 465 one wit
 
 ## Version and upgrades
 
-Production runs Stalwart v1.3.1 (v1.0.2 on 2026-11-03, moved from v0.16.27; v1.0.3 on 2026-11-05;
+Production runs [Stalwart v1.4.0](https://github.com/stalwartlabs/stalwart/releases/tag/v1.4.0)
+since 2026-12-30, rehearsed first on an offline copy of the store. The first start had
+`STALWART_UPDATE_ROLE_PERMISSIONS=true`, which added the calendar link permissions to the default
+roles; the second start ran without it. Caddy also sends `/calfeed/*` (published calendars) to Stalwart.
+
+- **Going back to 1.3.2 needs more than the old image.** 1.3.2 cannot read roles that hold the new
+  permissions, so everyone except the recovery admin gets a 500. While 1.4.0 still runs, remove
+  `calendarLinkPublish` and the five `sysCalendarLink…` permissions from the User, Group and System
+  Administrator roles, then swap the image. Mail is kept. Rehearsed both ways.
+- 1.4.0 answers 400 to a proxied request whose `X-Forwarded-For` is a loopback address, so a check
+  through Caddy with `--resolve …:127.0.0.1` fails while the server is fine. Use the public name.
+
+Before that, v1.3.2 ran from 2026-12-24. The pre-upgrade backup passed its seven-file restore check.
+Only the mail container was recreated, with the same ports, mounts and network.
+The recovery image archive and Compose configuration were updated and restored for
+verification. The spam filter's `updateRules` task added the Safe Links lookup and
+updated the Spamhaus IP mapping. The existing rules and scores were preserved.
+Both OAuth redirect checks, SMTP TLS on 25, 465, 587 and 2465, and IMAPS on 993 passed.
+
+### Historical Contabo upgrades
+
+Contabo ran Stalwart v1.3.1 (v1.0.2 on 2026-11-03, moved from v0.16.27; v1.0.3 on 2026-11-05;
 v1.1.0 on 2026-11-11; v1.2.0 on 2026-11-24; v1.2.1 on 2026-11-26; v1.2.4 on 2026-12-11; v1.3.1 on
 2026-12-17, skipping v1.3.0). The compose lives in Dokploy
 (`mail`), on contabo at `/etc/dokploy/compose/compose-synthesize-primary-system-czuxfp/code/docker-compose.yml`.
@@ -340,6 +375,15 @@ the management JMAP API. Do not run the retired PostgreSQL or Logto migration
 scripts against production.
 
 ## Backup
+
+On MAM, `zaur-mail-backup.timer` runs at 03:30 Europe/Warsaw. The service briefly
+stops Stalwart and search for a consistent copy, restarts them, then uploads an
+encrypted Restic snapshot to Dedi and verifies seven restored files. Check the
+service result and the timestamp in `/var/backups/zaur-mail.ok`. Restore into a
+separate private directory. The staging copy shares immutable files with the live
+store and must never be edited. Keep the blob key off disk.
+
+### Retired Contabo backup procedure
 
 Nightly at 03:30, `/root/backup_mail.sh` on contabo (`/etc/cron.d/backup-mail`, log
 `/var/log/backup_mail.log`) stops the `mail` container for ~2 s, copies the
