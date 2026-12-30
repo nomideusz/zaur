@@ -267,11 +267,20 @@ this repo's `main`, so `apps/mail2/Dockerfile` has to keep working here.
 Major means self-hosters must change something when they update (a variable, a
 volume, a store format); minor is a new feature; patch is a fix.
 
-## Deploying (Dokploy)
+## Deploying
 
-A Dokploy service builds `apps/mail2/Dockerfile` from the repo root on every
-push to `main` (git auto-deploy), with `.github/workflows/deploy-mail2.yml` as
-the pre-deploy quality gate. Since 2026-09-26 it serves `webmail.zaur.app` as
+**A push to `main` does not deploy.** Until 2026-12-23 Dokploy built every push;
+since then Webmail runs under Docker Compose on the mail server and is updated
+by hand, once `.github/workflows/deploy-mail2.yml` is green:
+
+1. Build `apps/mail2/Dockerfile` from the repo root at that commit (`git archive`,
+   so nothing uncommitted gets in) and tag the image with the version and commit.
+2. Keep the running image under its own tag, to switch back to.
+3. Recreate the public demo on the new image and check it in a browser.
+4. Recreate Webmail and check `/health`. Between releases the version there stays
+   the same; `/_app/version.json` tells two builds apart.
+
+Since 2026-09-26 it serves `webmail.zaur.app` as
 well as `mail2.zaur.app`; the 1.0 webmail service is stopped, with auto-deploy
 off and no domains (see *Taking over webmail.zaur.app* below).
 

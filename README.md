@@ -13,9 +13,9 @@ The [zaur.app portfolio](https://github.com/nomideusz/zaur-web) and [Stats](http
 
 | App | Package | URL | Deploy |
 |-----|---------|-----|--------|
-| **Webmail** | `@zaur/mail2` | [mail.zaur.app](https://mail.zaur.app) (webmail.zaur.app and mail2.zaur.app redirect) | Dokploy |
-| **Music** | `@zaur/music` | [music.zaur.app](https://music.zaur.app) | Dokploy |
-| **Register** | `@zaur/register` | [register.zaur.app](https://register.zaur.app) | Dokploy |
+| **Webmail** | `@zaur/mail2` | [mail.zaur.app](https://mail.zaur.app) (webmail.zaur.app and mail2.zaur.app redirect) | By hand |
+| **Music** | `@zaur/music` | [music.zaur.app](https://music.zaur.app) | By hand |
+| **Register** | `@zaur/register` | [register.zaur.app](https://register.zaur.app) | By hand |
 | **Native Mail** (planned) | `apps/mobile` | iOS + Android | App Store + Google Play |
 
 Mail server (`mail.zaur.app`) is Stalwart — config and ops notes live in [`infra/mail/`](infra/mail/).
@@ -85,9 +85,10 @@ infra/
 
 ## Deploy
 
-All apps deploy via Dokploy, which auto-builds their Dockerfiles on push to
-`main` — no manual deploy step. Webmail CI gates changes with checks, unit
-tests, a production build, and browser smoke tests.
+Since 2026-12-23 the apps no longer run on Dokploy, and a push to `main` does
+not deploy anything: each app's image is built from a commit and switched on
+the server by hand. Webmail CI gates changes with checks, unit tests and a
+production build; see [Deploying](apps/mail2/README.md#deploying) for Webmail.
 
 ## License
 

@@ -1,7 +1,7 @@
 name: Mail 2.0 CI
 
-# Deployment is owned by Dokploy (git auto-deploy builds apps/mail2/Dockerfile
-# on push to main). This workflow is the pre-deploy quality gate.
+# This workflow does not deploy: it is the quality gate before a deploy by hand
+# (apps/mail2/README.md → Deploying).
 
 on:
   push:
